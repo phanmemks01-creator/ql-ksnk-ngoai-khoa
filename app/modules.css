@@ -1,0 +1,102 @@
+.hub{max-width:1240px;margin:auto;padding:20px clamp(12px,3vw,40px) 90px;color:#102d50;overflow-wrap:anywhere}
+.hub :is(h1,h2,h3,p),.scope-board :is(h3,p){margin:6px 0}
+.hub h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.035em;font-weight:750}
+.hub h2{font-size:21px;font-weight:700}
+.hub h3,.scope-board h3{font-size:16px;font-weight:700}
+.hub p{white-space:pre-line}
+.hub svg{display:inline-block;width:18px;height:18px;flex:none;vertical-align:middle}
+.hub :is(nav,header,.hub-tools,footer,.hub-meta),.scope-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hub header,.hub-meta{justify-content:space-between}
+.hub header{background:linear-gradient(112deg,#102b52,#16539b);padding:clamp(16px,3vw,32px);border-radius:20px;margin:16px 0;color:white}
+.hub header :is(p,small){color:#d7e9ff}
+.hub header small{font-weight:650;letter-spacing:.1em}
+.hub header h1{color:white}
+.hub :is(button,a),.scope-tabs button,.scope-board button,.config-nav button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;min-height:42px;border-radius:10px;background:white;color:#1c4577;border:1px solid #d4e0f1;font-size:14px;font-weight:600;cursor:pointer;line-height:1.35;text-decoration:none}
+.hub :is(button,a):hover,.scope-tabs button:hover{background:#e9f3ff}
+.hub :is([aria-pressed=true],[aria-current=true],.primary),.scope-tabs button[aria-pressed=true],.config-nav button[aria-pressed=true]{background:#145bc2;color:white;border-color:#145bc2}
+.hub header button.primary{background:white;color:#0e4a99;border:none;padding:14px 20px}
+.hub button:disabled{opacity:.55;cursor:default}
+.hub-tools{margin:14px 0}
+.hub-tools label{display:flex;align-items:center;gap:10px;flex:1 1 225px;background:white;border:1px solid #d4e0f1;border-radius:10px;padding:0 12px}
+.hub-tools input{height:43px;outline:none;border:0;flex:1}
+.hub-layout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:18px;align-items:start}
+.hub-layout aside,.hub article,.hub-empty,.calendar,.scope-board,.config-body{background:white;border:1px solid #dbe5f1;border-radius:16px;padding:clamp(12px,2vw,20px);box-shadow:0 4px 14px #19345d06;min-width:0}
+.hub-layout aside{padding:8px}
+.hub-layout aside button{display:flex;width:100%;text-align:left;justify-content:flex-start;border:none}
+.hub article,.calendar,.scope-board{margin-bottom:14px}
+.hub article .hub-tools{margin-bottom:0}
+.hub-empty{text-align:center;padding:58px 12px;color:#526784}
+.hub-empty svg{width:34px;height:34px}
+.hub-meta span,.scope-tag{background:#e7f2ff;color:#165199;font-weight:650;padding:5px 10px;border-radius:8px;font-size:12px}
+.hub :is(summary,.hub-people){cursor:pointer;color:#16497f;font-weight:600;padding:9px 0}
+.hub :is(.hub-note,.invite){background:#f0f6fc;padding:14px;border-radius:12px;margin:14px 0}
+.hub-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.hub-days button{min-height:78px;display:block;padding:6px;align-content:start;text-align:left}
+.hub-days span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#155ebe;background:#e8f1ff;padding:4px;border-radius:6px;margin-top:6px}
+.hub-days em{font-style:normal}
+.hub-days .today{outline:2px solid #2970cb}
+.hub-days .outside{opacity:.62}
+.hub dialog{position:fixed;inset:0;width:min(710px,96vw);max-height:94dvh;border:0;padding:20px 20px 0;border-radius:18px;margin:auto;color:#132e50;overflow:auto;background:white}
+.hub dialog::backdrop{background:#0b2047a8}
+.hub form label{display:block;font-weight:600;margin:10px 0}
+.hub form :is(input:not([type=checkbox]),textarea,select),.scope-tabs :is(input,select){display:block;background:white;width:100%;min-width:0;min-height:46px;margin-top:4px;border:1px solid #cad9eb;padding:10px;border-radius:10px;color:#0e2c52;font-size:16px;font-weight:450}
+.hub-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hub footer{position:sticky;bottom:0;border-top:1px solid #dce3ef;background:white;padding:12px 0 max(14px,env(safe-area-inset-bottom));justify-content:flex-end}
+.hub [role=alert]{color:#9d2333;background:#fff3f4;padding:8px;width:100%}
+.hub .roster{max-height:200px;overflow:auto}
+.hub .roster label{display:flex;align-items:center;gap:8px;background:white;margin:4px;padding:10px;border-radius:8px}
+.hub .roster input{height:19px;width:19px}
+.scope-tabs{margin-bottom:12px}
+.scope-tabs :is(input,select){width:auto;max-width:100%;min-height:42px;margin:0;font-size:14px}
+.scope-tabs input{flex:1 1 185px}
+.scope-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:12px}
+.scope-cards article{min-width:0;border:1px solid #dce5f1;border-left:4px solid #2366bf;padding:14px;background:#fafdff;border-radius:12px;overflow-wrap:anywhere}
+.scope-cards article.late{border-left-color:#c44c34}
+.scope-cards small,.scope-board small{color:#4a627d;font-size:13px}
+.scope-cards progress{width:100%;height:10px;accent-color:#1967cf}
+.scope-board summary{cursor:pointer;color:#1e569b;font-weight:650}
+.config-grid{display:grid;grid-template-columns:218px minmax(0,1fr);gap:16px}
+.config-nav{display:flex;gap:7px;flex-direction:column}
+.config-nav button{text-align:left;justify-content:start}
+.app-main .module-toolbar{border-bottom:1px solid #d5e2f3;padding:16px 0;gap:12px}
+.app-main .panel-card:not(.screen-export){border:1px solid #dae4f0;border-radius:15px;box-shadow:0 3px 16px #13385c05}
+.app-main .table-wrap :is(th,td){text-align:left;padding:12px;vertical-align:middle;border-color:#e0eaf4}
+.app-main .table-wrap th{background:#ebf2fb;color:#153d6b;font-size:13px}
+.app-main .table-wrap tr:hover td{background:#f3f9ff}
+.app-main :is(.checklist-tabs,.task-view-tabs,.task-layout-switch,.card-actions){display:flex;flex-wrap:wrap;gap:6px}
+.app-main :is(.checklist-tabs,.task-view-tabs) button{min-height:42px;border-radius:10px}
+.app-main :is(.checklist-tabs,.task-view-tabs) button[aria-selected=true],.app-main .task-view-tabs button[aria-pressed=true]{background:#125cc2;color:white}
+.nk-edit .form-title h3{font-size:19px;color:#133460}
+.nk-edit .form-field{min-width:0}
+.nk-edit .form-actions button,.app-main .card-actions button{min-height:42px;border-radius:9px}
+.app-main .reminder-compact-detail{border-left:4px solid #3374cc}
+.app-main .checklist-run-start{border-top:4px solid #165bc1}
+.app-main .kpi-dashboard .kpi-summary-grid>div{border-radius:15px}
+.permissions-page .permissions-tabs{position:sticky;top:0;z-index:6;box-shadow:0 5px 16px #1732520d}
+.permissions-page .pmatrix-heading{background:#102f56;padding:18px;border-radius:14px;color:white}
+.permissions-page .pmatrix-heading h2{color:white}
+.hub-tip{display:block;background:#edf5ff;padding:14px;border:1px solid #bdd6f6;color:#163f75;border-radius:12px;margin:8px 0}
+@media(max-width:760px){
+ .config-grid,.hub-layout,.hub-pair{grid-template-columns:minmax(0,1fr)}
+ .hub-layout aside,.config-nav{display:flex;flex-direction:row;overflow:auto;max-width:100%;gap:6px}
+ .hub-layout aside button,.config-nav button{white-space:nowrap;width:auto;flex-shrink:0}
+ .hub-days button{min-height:58px;padding:4px;font-size:13px}
+ .hub-days em{display:none}
+ .hub nav a{padding:8px;font-size:12px;gap:3px}
+ .hub nav svg{display:none}
+ .hub footer button{flex:1}
+ .hub dialog{padding:12px 12px 0}
+ .scope-tabs :is(input,select){width:100%;font-size:16px}
+ .app-main .module-toolbar{flex-wrap:wrap}
+ .app-main .module-toolbar h2{font-size:18px}
+ .app-main .module-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app-main .module-filters>*{min-width:0}
+}
+.today-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px;margin:10px auto}
+.nk-today .today-filters button{margin:0;padding:12px;font-size:13px}
+.nk-today .today-filters b{display:block;padding:0;font-size:24px}
+.nk-today .today-filters [aria-pressed=true]{background:white;color:#123d73}
+.nk-studio textarea,.nk-tools input{border:1px solid #c4d5e9;padding:10px;border-radius:9px;max-width:100%}
+.nk-studio textarea{width:100%;display:block}
+@media print{body:has(.nk-studio.preview) .report-content>:not(.nk-studio){display:none!important}}
+.meeting-alarm{position:fixed;top:12px;right:12px;padding:13px 18px;z-index:80;background:#102e57;color:white;border-radius:12px;max-width:88vw;box-shadow:0 6px 16px #102e5733}

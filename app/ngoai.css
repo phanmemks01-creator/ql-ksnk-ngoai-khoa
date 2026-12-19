@@ -1,0 +1,65 @@
+:root{--brand:#155cc0;--blue-115:#12386a;--ink:#102c50;--page-bg:#f1f6fc}
+.nk-today,.nk-resource,.nk-studio{background:#fff;border-radius:16px;border:1px solid #d9e4f2;padding:clamp(14px,2vw,26px);margin:12px auto;color:#132f52;overflow-wrap:anywhere}
+.nk-today{background:linear-gradient(120deg,#102a51,#154e9e);color:white;margin:0 0 14px}
+.nk-today h2,.nk-today p,.nk-today small{color:white;margin:0 0 8px;display:block}
+.nk-today b{font-size:1.25em;padding:0 5px}
+.nk-today button,.nk-resource button,.nk-studio :is(button,select),.nk-resource :is(input,select),.nk-admin summary,.nk-resource summary,.nk-studio summary{padding:10px 12px;border:1px solid #c8d9ee;border-radius:9px;background:#f3f8ff;color:#184880;font-weight:600;min-height:42px;margin:3px;cursor:pointer}
+.nk-today button{display:block;text-align:left;width:100%;background:#ffffff13;border-color:#ffffff33;color:white}
+.nk-today button:hover{background:#ffffff29}
+.nk-resource{max-width:940px}
+.nk-resource label,.nk-resource input,.nk-resource select{display:block;width:100%;margin:9px 0}
+.nk-sync{position:fixed;bottom:10px;left:12px;z-index:21;font-size:12px;border-radius:22px;color:#133d72;background:white;border:1px solid #b7cfe7;padding:8px}
+body:has(.modal-backdrop) .nk-sync{display:none}
+.nk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.nk-grid article,.nk-resource article,.nk-scores article{min-width:0;padding:16px;border:1px solid #d4e1f1;border-radius:14px;background:white;margin:10px 0;box-shadow:0 3px 9px #102c5007}
+.nk-resource article{border-left:5px solid #2877ce}
+.nk-resource h3,.nk-grid h3,.nk-scores h3{font-size:17px;line-height:1.45;margin:6px 0;color:#123461;overflow-wrap:anywhere}
+.nk-studio input[type=color]{height:36px;width:42px;vertical-align:middle}
+.nk-studio button:disabled{opacity:.5}
+.nk-edit .form-grid{gap:14px}
+.nk-edit .form-title{border-bottom:1px solid #d7e3f1;padding:12px 0}
+.nk-edit :is(input:not([type=radio],[type=checkbox]),textarea,select){border-radius:9px;border:1px solid #c6d7ec;min-height:44px}
+.work-detail-single:has(.nk-checklists){max-width:760px;overflow:hidden}
+.work-detail-single-fields form.nk-checklists{min-height:0;display:flex;flex-direction:column;max-height:94dvh;padding:0;overflow:hidden}
+.nk-checklists .work-form-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;background:#f3f7fc;padding:14px}
+.nk-checklists fieldset,.nk-checklists .form-field{min-inline-size:0;max-width:100%}
+.nk-checklists .form-actions{position:sticky;bottom:0;flex:none;display:flex;gap:8px;background:white;padding:12px 12px max(12px,env(safe-area-inset-bottom));box-shadow:0 -3px 16px #18335a12}
+.nk-checklists .form-actions button{height:48px;flex:1;border-radius:10px}
+.nk-checklists .form-actions button[type=submit]{background:#115bbd;color:white}
+.nk-admin{background:white;border-radius:12px;padding:8px;margin-bottom:16px}
+.nk-admin summary{background:white;border:none;margin:0}
+.nk-scores progress{accent-color:#1563c7;width:100%;display:block}
+.nk-scores p,.nk-scores small{white-space:pre-line;overflow-wrap:anywhere;color:#46617d;line-height:1.5}
+.nk-scores [role=group]{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:12px 0}
+.nk-scores button[aria-pressed]{min-height:50px;white-space:normal;border:1px solid #c4d7ec;background:#f4f8fd;color:#123861;border-radius:10px;line-height:1.22;font-weight:650;padding:6px;font-size:14px}
+.nk-scores button[aria-pressed=true]{color:white;background:#1465cd;border-color:transparent}
+.nk-scores button:nth-child(2)[aria-pressed=true]{background:#ac332c}
+.nk-scores button:nth-child(3)[aria-pressed=true]{background:#496078}
+.nk-scores textarea{display:block;width:100%;padding:10px;margin-bottom:8px;font-size:16px}
+.attempted .nk-scores article[data-missing=true]{border:2px solid #b52525}
+@media(max-width:760px){
+ .nk-grid,.nk-edit .form-grid,.nk-checklists .form-grid{grid-template-columns:minmax(0,1fr)!important}
+ .nk-checklists .work-form-scroll{padding:9px}
+ .nk-scores article{padding:12px}
+ .nk-edit .form-grid>*{min-width:0;grid-column:auto!important}
+ .nk-edit :is(input,textarea,select){font-size:16px}
+ .nk-checklists .form-actions button{width:auto;min-width:0}
+ .nk-sync{bottom:4px;left:5px}
+}
+@media print{
+ body:has(.nk-studio.preview) :is(header,aside,.nk-sync,.nk-tools,.report-screen> :not(.report-content),.nk-studio>button,.nk-studio>label+p,.nk-studio>[role=status]){display:none!important}
+ body:has(.nk-studio.preview) .app-main{margin:0!important;padding:0!important}
+ body:has(.nk-studio.preview) :is(.report-screen,.report-content,.nk-studio,.nk-grid){display:block!important;overflow:visible!important;max-height:none!important;height:auto!important}
+ .nk-grid article{break-inside:avoid}
+ .nk-grid details button{white-space:normal;overflow-wrap:anywhere}
+ .nk-studio>label:has(textarea:placeholder-shown){display:none!important}
+ body:has(.nk-studio.preview) .nk-studio>label:has(textarea:not(:placeholder-shown)){display:block!important}
+ .nk-studio textarea{field-sizing:content;width:100%;height:auto;max-height:none;overflow:visible;border:0;resize:none}
+ .nk-grid svg{max-width:100%;height:auto}
+}
+.nk-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0;color:#425978}
+.nk-summary div{background:white;border:1px solid #dae4f1;border-radius:12px;padding:clamp(8px,1.25vw,16px);font-size:clamp(12px,1vw,14px)}
+.nk-summary b{display:block;color:#153d73;font-size:23px}
+.nk-summary div:nth-child(2){border-top:3px solid #edaa44}
+.nk-summary div:first-child{border-top:3px solid #196add}
+.nk-summary div:last-child{border-top:3px solid #448fb6}

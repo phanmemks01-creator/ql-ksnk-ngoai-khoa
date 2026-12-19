@@ -1,0 +1,104 @@
+'use client'
+import {useState, type ReactNode} from 'react'
+import dynamic from 'next/dynamic'
+import {CalendarDays, CheckCheck, CircleAlert, ClipboardCheck, Layers3, ListChecks, ListFilter, RotateCcw, Siren, TriangleAlert, X, ArrowUp} from 'lucide-react'
+import {motion, useReducedMotion} from 'framer-motion'
+import {Button} from './ui/button'
+import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger} from './ui/dialog'
+import {briefingMetrics, type ProgressRow} from '../../lib/briefing-progress'
+
+const Charts=dynamic(()=>import('./ReportCharts'),{ssr:false,loading:()=><div className="chart-placeholder" role="status">Đang vẽ biểu đồ…</div>})
+type Section={id:string;label:string}
+type Params={from:string;to:string;department:string;person:string;reportSection:string[]}
+type FilterProps={
+ current:Params; fixedDepartment?:string; fixedPerson?:string; selectedDepartment?:string
+ departments:string[]; busy:boolean; apply:(next:Params)=>void; defaults:string[]
+ sectionPicker:(ids:string[],change:(v:string[])=>void)=>ReactNode
+ personPicker:(value:string,department:string,change:(v:string)=>void)=>ReactNode
+}
+export const displayPeriod=(s:string)=>s.replace(/(\d{4})-(\d\d)-(\d\d)/g,'$3/$2/$1')
+const presets=['Tuần này','Tuần trước','Tháng này','Tháng trước','Hôm nay','Quý này','Năm nay']
+function range(index:number){
+ const now=new Date()
+ const start=new Date(now.getFullYear(),now.getMonth(),now.getDate())
+ if(index===4){}else if(index>=5)start.setMonth(index===5?Math.floor(now.getMonth()/3)*3:0,1);else if(index<2)start.setDate(start.getDate()-(start.getDay()+6)%7-index*7)
+ else start.setMonth(start.getMonth()-(index-2),1)
+ const end=new Date(start)
+ if(index===4){}else if(index>=5)end.setMonth(start.getMonth()+(index===5?3:12),0);else if(index<2)end.setDate(end.getDate()+6)
+ else end.setMonth(end.getMonth()+1,0)
+ const iso=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+ return {from:iso(start),to:iso(end)}
+}
+export function ReportFilters({current,fixedDepartment,fixedPerson,selectedDepartment,departments,busy,apply,defaults,sectionPicker,personPicker}:FilterProps){
+ const [draft,setDraft]=useState<Params|null>(null)
+ const active={...current,department:fixedDepartment||current.department||selectedDepartment||'',person:fixedPerson||current.person||''}
+ const next=draft||active
+ const update=(v:Partial<Params>)=>setDraft({...next,...v})
+ const invalid=!next.from||!next.to?'Chọn đủ ngày bắt đầu và kết thúc.':next.from>next.to?'Ngày kết thúc phải từ ngày bắt đầu trở đi.':!next.reportSection.length?'Chọn ít nhất một nội dung báo cáo.':''
+ const submit=(params:Params)=>{setDraft(null);apply(params)}
+ const count=new Set(next.reportSection.map(id=>id.split(':')[0])).size
+ return <form className="report-filter" onSubmit={e=>{e.preventDefault();if(!invalid&&!busy)submit(next)}}>
+  <div className="r-period">
+   <div className="preset-list" role="group" aria-label="Kỳ báo cáo">
+    {presets.map((name,i)=>{const dates=range(i);return <button type="button" key={name} aria-pressed={dates.from===next.from&&dates.to===next.to} onClick={()=>update(dates)}>{name}</button>})}
+   </div>
+   <Dialog><DialogTrigger asChild><Button size="sm" variant="outline"><Layers3 size={16}/>Nội dung ({count}/12)</Button></DialogTrigger>
+    <DialogContent className="section-dialog"><DialogTitle>Chọn nội dung báo cáo</DialogTitle>
+     <DialogDescription>Nhóm công việc và kế hoạch tuần sau cho phép chọn từng loại việc.</DialogDescription>
+     {sectionPicker(next.reportSection,reportSection=>update({reportSection}))}
+     <div className="flex justify-end mt-4"><DialogClose asChild><Button>Xong</Button></DialogClose></div>
+    </DialogContent>
+   </Dialog>
+  </div>
+  <div className="r-fields">
+   <label>Từ ngày<input type="date" required value={next.from} onChange={e=>update({from:e.target.value})}/></label>
+   <label>Đến ngày<input type="date" required value={next.to} onChange={e=>update({to:e.target.value})}/></label>
+   <label>Bộ phận<select disabled={Boolean(fixedDepartment)} value={next.department} onChange={e=>update({department:e.target.value,person:fixedPerson||''})}>
+    {!fixedDepartment&&!selectedDepartment&&<option value="">Tất cả bộ phận</option>}
+    {[...new Set([...departments,next.department])].filter(Boolean).map(d=><option key={d}>{d}</option>)}
+   </select></label>
+   <label>Nhân viên{fixedPerson?<input value={fixedPerson} disabled/>:personPicker(next.person,next.department,person=>update({person}))}</label>
+   <div className="flex items-center gap-2">
+    <Button type="submit" disabled={Boolean(invalid)||busy}><ListFilter size={16}/>Áp dụng</Button>
+    <Button variant="outline" size="icon" title="Đặt lại bộ lọc" aria-label="Đặt lại bộ lọc" disabled={busy}
+     onClick={()=>submit({...range(2),department:fixedDepartment||selectedDepartment||'',person:fixedPerson||'',reportSection:defaults})}><RotateCcw size={16}/></Button>
+   </div>
+  </div>
+  {invalid?<p role="alert">{invalid}</p>:draft?<p role="status">Bấm Áp dụng để cập nhật số liệu và tệp xuất theo bộ lọc mới.</p>:null}
+ </form>
+}
+
+const icons=[ListChecks,CheckCheck,CircleAlert,CalendarDays,ClipboardCheck,Siren,TriangleAlert]
+export function ReportOverview({summary,progress,metric,choose,children,showProgress}:{
+ summary:Record<string,number>;progress:ProgressRow[];metric:string;choose:(value:string)=>void;children:ReactNode;showProgress:boolean
+}){
+ const reduced=useReducedMotion()
+ const metrics=briefingMetrics(summary)
+ return <section id="briefing-board" aria-label="Kết quả trong kỳ">
+  <div className="metric-list">
+   {metrics.map((entry,i)=>{
+    const Icon=icons[i]
+    return <motion.button key={entry.key} type="button" data-metric={entry.key} aria-pressed={metric===entry.key}
+     initial={false} whileHover={reduced?undefined:{y:-2}} whileTap={reduced?undefined:{scale:.99}}
+     onClick={()=>choose(metric===entry.key?'':entry.key)}>
+     <i><Icon size={18}/></i><span>{entry.label}</span><b>{entry.value}</b>
+    </motion.button>
+   })}
+  </div>
+  {metric&&<section className="panel-card detail-metric"><div className="flex items-center justify-between"><h3>{metrics.find(m=>m.key===metric)?.label}</h3><Button variant="ghost" size="icon" aria-label="Đóng danh sách" onClick={()=>choose('')}><X size={17}/></Button></div>{children}</section>}
+  {showProgress&&<Charts progress={progress} total={summary.taskTotal||0} done={summary.taskDone||0}/>}
+ </section>
+}
+export function ReportIndex({sections}:{sections:Section[]}){
+ return <div className="detail-nav" id="briefing-details">
+  <h3>Chi tiết báo cáo</h3>
+  <select value="" aria-label="Đi tới nội dung" onChange={e=>{
+    const el=document.querySelector<HTMLElement>('[data-report-region="'+e.target.value+'"]')
+    if(el){el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'start'})}
+  }}>
+   <option value="" disabled>Đi tới nội dung ({sections.length})</option>
+   {sections.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}
+  </select>
+  <Button size="icon" variant="ghost" aria-label="Về đầu báo cáo" title="Về đầu báo cáo" onClick={()=>window.scrollTo(0,0)}><ArrowUp size={18}/></Button>
+ </div>
+}
