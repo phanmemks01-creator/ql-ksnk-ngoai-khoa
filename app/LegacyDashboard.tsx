@@ -144,19 +144,19 @@ export default function Home({admin=false,matrixAccess=false,creatorName,openWor
  const dismissAlert=useCallback((alert:AnyRecord)=>{const key=alertKey(alert);setDismissedAlertKeys(previous=>{const next=[...new Set([...previous,key])].slice(-500);try{window.localStorage.setItem('ksnk.dismissed-alerts.v2.'+who,JSON.stringify(next));}catch{/* Keep the in-memory dismissal when storage is unavailable. */}return next;});},[]);
  useEffect(()=>{fetch('/api/health',{cache:'no-store'}).then(r=>r.json()).then(setHealth).catch(()=>setHealth({ok:false}));},[]);
  useEffect(()=>{if(!manager)return;const loadSettings=async()=>{try{const[generalResponse,logoResponse]=await Promise.all([fetch('/api/settings/general',{cache:'no-store'}),fetch('/api/settings/logo',{cache:'no-store'})]);const general=await generalResponse.json();const logo=await logoResponse.json();if(general.ok)setAppSettings({unitName:general.unitName,softwareName:general.softwareName,logoUrl:logo.ok?logo.logoUrl||'':''});}catch{ /* Settings are optional during the first render. */ }};void loadSettings();window.addEventListener('ksnk-general-settings-updated',loadSettings);return()=>window.removeEventListener('ksnk-general-settings-updated',loadSettings);},[manager]);
- const load=useCallback(async(quiet=false)=>{if(!active||active==='settings')return;const requestId=++moduleRequestSequence.value;if(!quiet)setLoading(true);setError('');try{const r=await fetch('/api/modules?'+paramsFor(active,filters),{cache:'no-store'});const j=await r.json();if(requestId!==moduleRequestSequence.value)return;if(!r.ok||!j.ok)throw new Error(j.detail||j.error||'Không tải được dữ liệu');setPayload(j);}catch(e){if(requestId!==moduleRequestSequence.value)return;setError(e instanceof Error?e.message:'Không tải được dữ liệu');if(!quiet)setPayload({rows:[],staff:[],departments:[]});}finally{if(requestId===moduleRequestSequence.value)setLoading(false);}},[manager,active,JSON.stringify(filters),refresh,moduleRequestSequence]);
+ const load=useCallback(async(quiet=false)=>{if(!active||active==='settings')return;const requestId=++moduleRequestSequence.value;if(!quiet)setLoading(true);setError('');try{const query=paramsFor(active,filters);const r=await fetch('/api/modules?'+query+(active==='checklists'?'&checklistMode=headers':''),{cache:'no-store'});const j=await r.json();if(requestId!==moduleRequestSequence.value)return;if(!r.ok||!j.ok)throw new Error(j.detail||j.error||'Không tải được dữ liệu');if(active==='checklists')j.checklistQuery=query;setPayload(j);}catch(e){if(requestId!==moduleRequestSequence.value)return;setError(e instanceof Error?e.message:'Không tải được dữ liệu');if(!quiet)setPayload({rows:[],staff:[],departments:[]});}finally{if(requestId===moduleRequestSequence.value)setLoading(false);}},[manager,active,JSON.stringify(filters),refresh,moduleRequestSequence]);
  useEffect(()=>{
   const id=window.setTimeout(()=>void load(),active==='reports'?0:150)
   return ()=>{window.clearTimeout(id);moduleRequestSequence.value++}
  },[load,active,moduleRequestSequence]);
  useEffect(()=>{
   if(active!=='tasks')return;
-  const refreshVisible=()=>{if(!document.hidden)void load(true);};
+  let wake=0;const refreshVisible=()=>{clearTimeout(wake);if(!document.hidden)wake=window.setTimeout(()=>{if(!document.hidden)void load(true)},180);};
   const changed=(event:MessageEvent)=>{if(event.origin===location.origin&&event.data?.type==='ksnk-work-updated')refreshVisible();};
   window.addEventListener('message',changed);
   window.addEventListener('focus',refreshVisible);
   window.addEventListener('ksnk-live',refreshVisible);
-  return ()=>{window.removeEventListener('ksnk-live',refreshVisible);window.removeEventListener('message',changed);window.removeEventListener('focus',refreshVisible);};
+  return ()=>{clearTimeout(wake);window.removeEventListener('ksnk-live',refreshVisible);window.removeEventListener('message',changed);window.removeEventListener('focus',refreshVisible);};
  },[active,load]);
  useEffect(()=>{if(active!=='alerts')return;const levels=Array.isArray(payload.options?.alertLevels)?payload.options.alertLevels as string[]:[];setFilters(previous=>{const current=Array.isArray(previous.optionsAlertLevels)?previous.optionsAlertLevels as string[]:[];if(current.length===levels.length&&current.every((item,index)=>item===levels[index]))return previous;return {...previous,optionsAlertLevels:levels};});},[active,payload.options?.alertLevels]);
  const [homeAlertError,setHomeAlertError]=useState('');
@@ -601,18 +601,63 @@ function ChecklistRunStart({forms,criteria,configs,selectedFormCode,onSelect,onC
  return <div className="panel-card checklist-run-start"><div className="toolbar-line"><div><h3>BẢNG KIỂM GIÁM SÁT</h3><p className="muted">Chọn mã phiếu để xem đúng bộ tiêu chí và cấu hình KPI, sau đó mở phiếu để chấm.</p></div>{canCreate&&<button type="button" className="add-btn" onClick={()=>onCreate(selectedFormCode||undefined)}>+ CHẤM PHIẾU GIÁM SÁT</button>}</div><div className="checklist-run-select"><label>Phiếu giám sát<select value={selectedFormCode} onChange={e=>onSelect(e.target.value)}><option value="">-- Chọn mã phiếu --</option>{forms.map((form,index)=><option key={(form.code||'form')+'-'+(form.row_no||index)} value={form.code||''}>{form.code||'—'} - {form.name||'Chưa có tên'}</option>)}</select></label>{selected&&<div className="checklist-selected-form"><small>Đang chọn</small><b>{selected.code} · {selected.name}</b><span>{selected.department||'Chưa có bộ phận'} · {selected.criteriaCount||0} tiêu chí</span></div>}</div>{selected&&<ChecklistFormDetail form={selected} criteria={criteria} config={selectedConfig||undefined} onClose={()=>onSelect('')} onUse={()=>{if(canCreate)onCreate(selected.code)}}/>}</div>;
 }
 function ScriptChecklistView({payload,onCreateChecklist,onCreateForm,onCreateCriterion,onEdit,onRemove,onReload}:{payload:AnyRecord;onCreateChecklist:(formCode?:string)=>void;onCreateForm:()=>void;onCreateCriterion:()=>void;onEdit:(row:AnyRecord)=>void;onRemove:(row:AnyRecord)=>void;onReload:()=>void}){
- const summary=payload.summary||{},history=(payload.rows||[]) as AnyRecord[],configs=(payload.percentConfig||payload.scoring||[]) as AnyRecord[],details=(payload.details||[]) as AnyRecord[],forms=(payload.forms||[]) as AnyRecord[],criteria=(payload.criteria||[]) as AnyRecord[];
+ const summary=payload.summary||{},history=(payload.rows||[]) as AnyRecord[],configs=(payload.percentConfig||payload.scoring||[]) as AnyRecord[],forms=(payload.forms||[]) as AnyRecord[],criteria=(payload.criteria||[]) as AnyRecord[];
  const[selectedId,setSelectedId]=useState('');const[selectedFormCode,setSelectedFormCode]=useState('');const[editingForm,setEditingForm]=useState<AnyRecord|null>(null);const[creatingForm,setCreatingForm]=useState<AnyRecord|null>(null);const[tab,setTab]=useState<'run'|'create'|'history'>('run');
+ const [page,setPage]=useState(0);
+ const [reviewRow,setReviewRow]=useState<AnyRecord|null>(null);
+ const [pending,setPending]=useState(false);
+ const [failure,setFailure]=useState('');
+ const [details,setDetails]=useState<AnyRecord[]>([]);
+ const request=useRef<AbortController|null>(null);
+ const pageCount=Math.max(1,Math.ceil(history.length/30));
+ const current=Math.min(page,pageCount-1);
+ const visibleHistory=history.slice(current*30,current*30+30);
+ useEffect(()=>{
+  setSelectedId('');setDetails([]);setFailure('');setPending(false);
+  return ()=>{request.current?.abort()};
+ },[payload]);
+ useEffect(()=>{setPage(0)},[payload.checklistQuery]);
+ async function openHistory(item:AnyRecord,edit=false){
+  request.current?.abort();
+  const controller=new AbortController();
+  request.current=controller;
+  setPending(true);setSelectedId('');setDetails([]);setFailure('');
+  try{
+   const query=new URLSearchParams(payload.checklistQuery||'');
+   query.set('module','checklists');
+   query.set('checklistRow',String(item.row_no));
+   query.delete('checklistMode');
+   const response=await fetch('/api/modules?'+query,{cache:'no-store',signal:controller.signal});
+   const result=await response.json();
+   if(controller.signal.aborted)return;
+   if(!response.ok||!result.ok)throw Error(result.error||'Không tải được chi tiết phiếu.');
+   const row=recordArray(result.rows).find(x=>x.row_no===item.row_no&&x.id===item.id);
+   if(!row||result.canViewChecklistHistory===false)throw Error('Phiếu đã thay đổi hoặc ngoài quyền xem. Vui lòng tải lại.');
+   const lines=recordArray(result.details).filter(d=>sameValue(d.formId,row.id));
+   if(edit){
+    if(result.canEditChecklist===false||result.canScore===false)throw Error('Chưa được cấp quyền sửa phiếu.');
+    if(!lines.length&&Number(row.applied)>0)throw Error('Thiếu chi tiết phiếu. Vui lòng tải lại trước khi sửa.');
+    onEdit({...row,__module:'checklists',staffName:row.person,details:lines.map(d=>({...d,criterionCode:d.criterionId,errorImage:d.data?.['Hình ảnh lỗi'],fixImage:d.data?.['Hình ảnh khắc phục']}))});
+   }else{
+    setSelectedId(String(row.id||row.legacy_id||row.row_no));
+    setReviewRow(row);setDetails(lines);
+    requestAnimationFrame(()=>document.querySelector('.checklist-review-panel')?.scrollIntoView({block:'start'}));
+   }
+  }catch(error){if(!controller.signal.aborted)setFailure(error instanceof Error?error.message:'Không tải được phiếu.')}
+  finally{if(!controller.signal.aborted)setPending(false)}
+ }
  const selected=selectedId?history.find(row=>sameValue(row.id,selectedId)||sameValue(row.legacy_id,selectedId)||sameValue(row.row_no,selectedId))||null:null;
  const selectedForm=selectedFormCode?forms.find(form=>sameValue(form.code,selectedFormCode))||null:null;
  const configFor=(form:AnyRecord)=>configs.find(item=>sameValue(item.formCode,form?.code))||null;
- const showTab=(next:'run'|'create'|'history')=>{setTab(next);if(next!=='history')setSelectedId('');};
+ const showTab=(next:'run'|'create'|'history')=>{setTab(next);if(next!=='history'){request.current?.abort();setPending(false);setSelectedId('');setFailure('');}};
  return <div className="module-stack">
   <div className="summary-cards"><div><b>{summary.total||0}</b><span>Phiếu đã lưu</span></div><div><b>{summary.applied||0}</b><span>Tiêu chí áp dụng</span></div><div><b>{summary.pass||0}</b><span>Đạt</span></div><div><b>{summary.fail||0}</b><span>Không đạt</span></div><div><b>{summary.na||0}</b><span>Không áp dụng</span></div><div><b>{summary.averagePercentRate??summary.averageRate??0}%</b><span>Tỷ lệ đạt bình quân</span></div></div>
   <div className="checklist-tabs" role="tablist" aria-label="Khu vực bảng kiểm"><button type="button" role="tab" aria-selected={tab==='run'} className={tab==='run'?'active':''} onClick={()=>showTab('run')}>✓ CHẤM PHIẾU GIÁM SÁT</button>{(payload.canManageTemplates!==false||payload.canCreateTemplate!==false)&&<button type="button" role="tab" aria-selected={tab==='create'} className={tab==='create'?'active':''} onClick={()=>showTab('create')}>＋ TẠO / SỬA PHIẾU GIÁM SÁT</button>}{payload.canViewChecklistHistory!==false&&<button type="button" role="tab" aria-selected={tab==='history'} className={tab==='history'?'active':''} onClick={()=>showTab('history')}>LỊCH SỬ PHIẾU GIÁM SÁT</button>}</div>
   {tab==='run'&&<>{payload.canCreateChecklist===false&&<p role="status">Tài khoản chưa được cấp quyền thêm phiếu giám sát.</p>}<ChecklistRunStart forms={forms} criteria={criteria} configs={configs} selectedFormCode={selectedFormCode} onSelect={setSelectedFormCode} onCreate={onCreateChecklist} canCreate={payload.canCreateChecklist!==false}/><div className="panel-card checklist-run-note"><b>Luồng chấm phiếu:</b> chọn một mã phiếu ở trên hoặc vào tab <b>TẠO / SỬA PHIẾU GIÁM SÁT</b> để mở danh mục mẫu. Mỗi mẫu phiếu hiển thị cấu hình KPI riêng trước khi chấm.</div></>}
   {tab==='create'&&<><div className="panel-card toolbar-line"><div><b>Mẫu phiếu, tiêu chí và cách tính KPI</b><p className="muted">Tạo hoặc sửa mẫu phiếu trong cùng màn hình chi tiết; cấu hình chấm điểm/KPI được lưu riêng theo mã phiếu.</p></div><div className="card-actions">{payload.canCreateTemplate!==false&&<button className="add-btn" onClick={()=>setCreatingForm({code:'',name:'',department:'',description:'',status:'Hoạt động',__config:defaultChecklistConfig('')})}>+ THÊM MẪU PHIẾU</button>}{payload.canCreateTemplate!==false&&<button className="edit-btn" onClick={onCreateCriterion}>+ THÊM TIÊU CHÍ</button>}</div></div>{creatingForm&&<ChecklistFormEditDetail form={creatingForm} criteria={[]} config={creatingForm.__config} departments={[...new Set([...BASE_DEPARTMENTS,...(payload.departments||[])])].filter(Boolean).sort((a:string,b:string)=>a.localeCompare(b,'vi'))} onClose={()=>setCreatingForm(null)} onSaved={()=>{setCreatingForm(null);onReload();}}/>}<div className="panel-card"><div className="toolbar-line"><div><h3>CẤU HÌNH CHẤM ĐIỂM / KPI THEO TỪNG MẪU PHIẾU</h3><p className="muted">Mỗi mã phiếu có ngưỡng xếp loại và quy đổi KPI riêng. Bấm “SỬA + CẤU HÌNH” tại danh mục để cập nhật ngay mẫu tương ứng.</p></div></div><DataTable rows={configs} columns={['formCode','thresholdA','thresholdB','thresholdC','labelA','labelB','labelC','labelBelow','useCustomKpi','kpiBands','kpiBelow']} headers={['Mã phiếu','Ngưỡng A','Ngưỡng B','Ngưỡng C','Mức A','Mức B','Mức C','Dưới C','KPI riêng','Các mức KPI','KPI dưới ngưỡng']} actionRender={row=>{const form=forms.find(item=>sameValue(item.code,row.formCode));return form?payload.canManageTemplates!==false?<button type="button" className="edit-btn" onClick={()=>{setCreatingForm(null);setEditingForm({...form,__config:row});}}>SỬA CẤU HÌNH</button>:null:null}}/></div><ChecklistFormCatalog forms={forms} configs={configs} onSelect={form=>setSelectedFormCode(text(form.code))} onEdit={form=>{setCreatingForm(null);setEditingForm(form)}} onRemove={onRemove} canEdit={payload.canManageTemplates!==false} canDelete={payload.canDeleteTemplate!==false}/>{selectedForm&&<ChecklistFormDetail form={selectedForm} criteria={criteria} config={configFor(selectedForm)||undefined} onClose={()=>setSelectedFormCode('')} onUse={()=>setTab('run')}/>} {editingForm&&<ChecklistFormEditDetail form={editingForm} criteria={criteria} config={editingForm.__config||configFor(editingForm)||undefined} departments={[...new Set([...BASE_DEPARTMENTS,...(payload.departments||[])])].filter(Boolean).sort((a:string,b:string)=>a.localeCompare(b,'vi'))} onClose={()=>setEditingForm(null)} onSaved={()=>{setEditingForm(null);onReload();}}/>}</>}
-  {tab==='history'&&payload.canViewChecklistHistory!==false&&<><Explorer module="checklists" rows={history} choose={r=>{setSelectedId(String(r.id||r.legacy_id||r.row_no));setTimeout(()=>document.querySelector('.checklist-review-panel')?.scrollIntoView({block:'start'}),50)}}/><div className="panel-card"><div className="toolbar-line"><div><h3>LỊCH SỬ PHIẾU GIÁM SÁT</h3><p className="muted">Đã lọc theo ngày, bộ phận, nhân viên và mã phiếu ở thanh lọc phía trên. Bấm “XEM CHI TIẾT” để xem một phiếu hoàn chỉnh.</p></div><b>{history.length} phiếu</b></div><DataTable rows={history} columns={['date','formCode','formName','person','department','supervisor','area','shift','applied','pass','fail','na','rate','percentRank','percentKpi','note']} headers={['Ngày','Mã phiếu','Tên phiếu','Nhân viên','Bộ phận','Giám sát','Khu vực','Ca','Áp dụng','Đạt','Không đạt','K.A.D','Tỷ lệ %','Xếp loại','KPI phiếu','Ghi chú']} actionRender={row=><div className="card-actions checklist-history-actions"><button type="button" className="edit-btn" onClick={()=>setSelectedId(String(row.id||row.legacy_id||row.row_no||''))}>XEM CHI TIẾT</button><button disabled={payload.canEditChecklist===false||payload.canScore===false} className="edit-btn" onClick={()=>onEdit({...row,__module:'checklists',staffName:row.person,details:details.filter(d=>sameValue(d.formId,row.id)).map(d=>({...d,criterionCode:d.criterionId,errorImage:d.data?.['Hình ảnh lỗi'],fixImage:d.data?.['Hình ảnh khắc phục']}))})}>Sửa lượt chấm</button>{payload.canDeleteChecklist!==false&&<button type="button" className="danger" onClick={()=>onRemove({...row,__module:'checklists'})}>XÓA PHIẾU GIÁM SÁT</button>}</div>}/></div>{selected&&<ChecklistReview row={selected} details={details} onClose={()=>setSelectedId('')}/>}</>}
+  {tab==='history'&&payload.canViewChecklistHistory!==false&&<><Explorer module="checklists" rows={history} choose={r=>void openHistory(r)}/>
+  {pending&&<p role="status">Đang tải chi tiết phiếu…</p>}{failure&&<p role="alert">{failure}</p>}
+  <div className="panel-card"><div className="toolbar-line"><div><h3>LỊCH SỬ PHIẾU GIÁM SÁT</h3><p className="muted">Đã lọc theo ngày, bộ phận, nhân viên và mã phiếu ở thanh lọc phía trên. Bấm “XEM CHI TIẾT” để xem một phiếu hoàn chỉnh.</p></div><b>{history.length} phiếu</b></div>{pageCount>1&&<div className="toolbar-line"><button type="button" disabled={!current} onClick={()=>setPage(current-1)}>Trang trước</button><span>Trang {current+1} / {pageCount}</span><button type="button" disabled={current+1>=pageCount} onClick={()=>setPage(current+1)}>Trang sau</button></div>}<DataTable rows={visibleHistory} columns={['date','formCode','formName','person','department','supervisor','area','shift','applied','pass','fail','na','rate','percentRank','percentKpi','note']} headers={['Ngày','Mã phiếu','Tên phiếu','Nhân viên','Bộ phận','Giám sát','Khu vực','Ca','Áp dụng','Đạt','Không đạt','K.A.D','Tỷ lệ %','Xếp loại','KPI phiếu','Ghi chú']} actionRender={row=><div className="card-actions checklist-history-actions"><button type="button" className="edit-btn" onClick={()=>void openHistory(row)}>XEM CHI TIẾT</button><button disabled={payload.canEditChecklist===false||payload.canScore===false} className="edit-btn" onClick={()=>void openHistory(row,true)}>Sửa lượt chấm</button>{payload.canDeleteChecklist!==false&&<button type="button" className="danger" onClick={()=>onRemove({...row,__module:'checklists'})}>XÓA PHIẾU GIÁM SÁT</button>}</div>}/></div>{selected&&<ChecklistReview row={reviewRow||selected} details={details} onClose={()=>setSelectedId('')}/>}</>}
  </div>;
 }
 function reportField(row:AnyRecord,column:string){return row[column]??row.data?.[column];}
@@ -982,9 +1027,9 @@ async function uploadEvidence(file:File,module:string,reference:string,original=
  let pending=tickets.get(key);
  if(pending){const retry=await evidenceRetry(()=>evidenceRequest({action:'finish',ticket:pending!.ticket}));if(retry.response.ok&&retry.data.ok)return;if(retry.response.status===403){tickets.delete(key);pending=undefined}else if(retry.response.status!==409)throw evidenceFailure(retry,'Không xác nhận được minh chứng')}
  if(!pending){const prepared=await evidenceRetry(async()=>{const r=await evidenceRequest({action:'prepare',module,legacy_id:reference,name:normalized.name,mime:normalized.type,size:normalized.size});if(!r.response.ok||!r.data.ok)throw evidenceFailure(r,'Không tạo được phiên tải');return r});pending={ticket:prepared.data.ticket,url:prepared.data.url};tickets.set(key,pending)}
- // For normal photos, bypass cross-origin networking entirely. For large files
- // try the Storage signed multipart API first, then use the same-origin chunks.
- if(normalized.size> EVIDENCE_CHUNK){
+ // Use the existing signed upload for photos too. Finalization still checks
+ // permissions and file metadata. Keep the proxy for networks blocking Storage.
+ if(pending.url && (normalized.size>EVIDENCE_CHUNK||normalized.type.startsWith('image/'))){
   try{const direct=new FormData();direct.append('cacheControl','3600');direct.append('',normalized);const sent=await fetch(pending.url,{method:'PUT',headers:{'x-upsert':'false'},body:direct,signal:AbortSignal.timeout(30000)});if(sent.ok||sent.status===409){const done=await evidenceRequest({action:'finish',ticket:pending.ticket});if(done.response.ok&&done.data.ok)return}}catch{/* Same-origin fallback below. */}
  }
  const parts=Math.ceil(normalized.size/EVIDENCE_CHUNK);
