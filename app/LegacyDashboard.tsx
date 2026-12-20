@@ -802,7 +802,7 @@ function ScriptReportsView({payload,onCreate,onEdit,onRemove,onInline,filterBar,
   {!dedicated&&<ReportOverview summary={summary} progress={progress} showProgress={show('overview')} metric={metric} choose={setMetric}>
    {drill[metric]&&<DataTable rows={drill[metric].rows} columns={drill[metric].fields} headers={drill[metric].labels}/>}
   </ReportOverview>}
-  {ready&&!payload.filters.person&&<ScriptLinks key={stamp} packet={packet} onChange={packet=>setCustom({stamp,packet})} team={reportTeam} from={payload.filters.from} to={payload.filters.to}/>}
+  {ready&&!payload.filters.person&&<ScriptLinks key={'links-'+stamp} packet={packet} onChange={packet=>setCustom({stamp,packet})} team={reportTeam} from={payload.filters.from} to={payload.filters.to}/>}
   <ReportIndex sections={regions}/>
   {!dedicated&&show('checklists')&&<ChecklistBriefs items={briefs} open={i=>{setSelectedMatrixCodes([matrixCodes[i]]);requestAnimationFrame(()=>document.querySelector('[data-report-region="matrix"]')?.scrollIntoView({block:'start'}))}}/>}
   <Decisions items={insights}/>
