@@ -1,5 +1,6 @@
 'use client'
 import {useState,useRef} from 'react'
+import Overview from '../Overview'
 import {ChecklistScoringTable} from '../LegacyDashboard'
 import ScreenReportExport from '../ScreenReportExport'
 import {ReportOverview} from '../components/ReportWorkspace'
@@ -22,13 +23,13 @@ const summary={taskTotal:45,taskDone:38,overdue:4,checklistForms:19,violationCou
 const progress=data.map(r=>({department:r.department,total:r.taskCount,done:r.completedTasks,overdue:r.overdueTasks}))
 const period='01/12/2026 – 19/12/2026',scope='Dữ liệu mẫu · Khoa KSNK'
 export default function Demo(){
- const [tab,select]=useState(0),[details,set]=useState(photos),[message,say]=useState(''),[metric,choose]=useState(''),[theme,paint]=useState<ThemeKey>('lagoon')
+ const [tab,select]=useState(2),[details,set]=useState(photos),[message,say]=useState(''),[metric,choose]=useState(''),[theme,paint]=useState<ThemeKey>('lagoon')
  const root=useRef<HTMLDivElement>(null)
  const answered=details.filter(x=>x.result).length
  return <main style={{maxWidth:1150,margin:'0 auto',padding:'12px'}}>
  <section className="nk-today"><small>BỆNH VIỆN NGOẠI KHOA 115 NGHỆ AN</small><h2>Kiểm soát nhiễm khuẩn</h2><p>Dữ liệu mẫu · Không nhập thông tin thật. Mọi kết quả chấm chỉ ở trên thiết bị đến khi tải lại trang.</p>
- <div style={{display:'flex',flexWrap:'wrap',gap:6}}>{['Phiếu giám sát','Báo cáo và PowerPoint'].map((s,i)=><button key={i} aria-pressed={tab===i} style={{flex:'1 1 140px',background:i===tab?'#fff':'#144786',color:i===tab?'#123b69':'#fff'}} onClick={()=>select(i)}>{s}</button>)}</div></section>
- {tab===0?<form className="nk-edit nk-checklists" style={{maxWidth:720,margin:'auto'}} onSubmit={e=>{
+ <div style={{display:'flex',flexWrap:'wrap',gap:6}}>{['Phiếu giám sát','Báo cáo và PowerPoint','Tổng quan'].map((s,i)=><button key={i} aria-pressed={tab===i} style={{flex:'1 1 140px',background:i===tab?'#fff':'#144786',color:i===tab?'#123b69':'#fff'}} onClick={()=>select(i)}>{s}</button>)}</div></section>
+ {tab===2?<Overview manager onOpen={()=>{}} sample={tasks.map((x,i)=>({id:String(i),source_row:i,dept:x.department,title:['Kiểm tra quy trình vệ sinh tay','Đối chiếu bàn giao đồ vải','Rà soát minh chứng giám sát','Tổng hợp báo cáo tuần'][i%4]+' · '+(i+1),assigned:new Date(Date.now()+25200000-(i%15)*86400000).toISOString().slice(0,10),owner_id:'demo',performers:['demo'],observers:[],status:i%5===0?'Mới':x.status==='Quá hạn'?'Đang thực hiện':x.status,kind:i%11===0?'reminder':'task',due:new Date(Date.now()+25200000+(i%8-4)*86400000).toISOString().slice(0,10),priority:i%3?'Trung bình':'Cao',waiting:i%5===0,latest_message:'',message_time:'',message_sender:'',mentioned:false}))}/>:tab===0?<form className="nk-edit nk-checklists" style={{maxWidth:720,margin:'auto'}} onSubmit={e=>{
   e.preventDefault()
   e.currentTarget.classList.add('attempted')
   const index=details.findIndex(r=>!r.result||r.result==='KHÔNG ĐẠT'&&!r.note.trim())
@@ -45,7 +46,11 @@ export default function Demo(){
  <h2>Báo cáo giao ban · {period}</h2>
  <div className="report-content"><ReportOverview summary={summary} progress={progress} metric={metric} choose={choose} showProgress>
  {['tasks','done','late'].includes(metric)&&<p>{tasks.filter(x=>metric==='tasks'||x.status===(metric==='done'?'Hoàn thành':'Quá hạn')).map(x=>x.department+' · '+x.title).join(' / ')}</p>}</ReportOverview>
- <Studio period={period} query="" scope={scope} canExport sources={{overview:{rows:data,fields:['department','taskCount','completedTasks','overdueTasks','checklistCount','violationCount'],labels:['Bộ phận','Tổng giao','Hoàn thành','Quá hạn','Phiếu','Vi phạm']},tasks:{rows:tasks,fields:['number','department','title','status'],labels:['STT','Bộ phận','Tên việc','Trạng thái']}}}/>
+ <Studio period={period} query="" scope={scope} canExport sources={{overview:{rows:data,fields:['department','taskCount','completedTasks','overdueTasks','checklistCount','violationCount'],labels:['Bộ phận','Tổng giao','Hoàn thành','Quá hạn','Phiếu','Vi phạm']},tasks:{rows:tasks.map((x,i)=>({...x,assignee:'Nhân viên mẫu '+(1+i%8)})),fields:['title','assignee','department','status'],labels:['Công việc','Người thực hiện','Bộ phận','Trạng thái']},
+ kpi:{rows:data.map((x,i)=>({name:'Nhân viên mẫu '+(i+1),department:x.department,total:91+i})),fields:['name','department','total'],labels:['Nhân viên','Tổ','Điểm KPI']},
+ checks:{rows:data.flatMap(x=>Array.from({length:Number(x.checklistCount)},()=>({department:x.department,formName:'Phiếu '+x.department}))),fields:['department','formName'],labels:['Tổ','Phiếu']},
+ plans:{rows:Array.from({length:6},(_,i)=>({type:i<4?'Tuần':'Tháng'})),fields:['type'],labels:['Kỳ kế hoạch']},
+ violations:{rows:data.flatMap(x=>Array.from({length:Number(x.violationCount)},()=>({department:x.department,errorName:'Thiếu minh chứng'}))),fields:['department','errorName'],labels:['Tổ','Nhóm lỗi']}}}/>
  <div data-report-region="overview" className="panel-card"><h3>Tiến độ từng tổ</h3>
  {progress.map(d=><p key={d.department}><b>{d.department}</b> · {d.done}/{d.total} hoàn thành · {d.overdue} quá hạn</p>)}</div></div>
  <ScreenReportExport theme={theme} setTheme={paint} progress={progress} canExport root={root} regions={[{id:'overview',label:'Tổng quan và tiến độ các tổ'}]} summary={summary} scope={scope} period={period}/>

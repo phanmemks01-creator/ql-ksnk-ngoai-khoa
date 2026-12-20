@@ -1,0 +1,121 @@
+'use client'
+import {useState,useEffect,useMemo} from 'react'
+import dynamic from 'next/dynamic'
+import {motion} from 'framer-motion'
+import {Moon,Sun,CalendarDays,ArrowUpRight,ListChecks,ChartColumn,Clock3} from 'lucide-react'
+import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query'
+import {useReactTable,getCoreRowModel,getPaginationRowModel,getSortedRowModel,flexRender,type ColumnDef} from '@tanstack/react-table'
+import {ResponsiveContainer,BarChart,Bar,XAxis,YAxis,Tooltip} from 'recharts'
+import {Button} from './components/ui/button'
+import {useWorkFeed,type Item} from './WorkBoard'
+import {isWorkEnded} from '../lib/work-warning-policy'
+const Calendar=dynamic(()=>import('./WorkCalendar'),{ssr:false})
+const iso=(d:Date)=>d.toISOString().slice(0,10)
+const shift=(day:string,n:number)=>iso(new Date(Date.parse(day)+n*86400000))
+const vnDay=()=>iso(new Date(Date.now()+25200000))
+const fmt=(s:string)=>s?s.split('-').reverse().join('/'):'Chưa đặt hạn'
+function date(s=''){
+ if(!s)return ''
+ const v=s.trim().replace(/^(\d\d)\/(\d\d)\/(\d{4}).*/,'$3-$2-$1').slice(0,10)
+ return /^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))?v:''
+}
+const due=(x:Item)=>date(x.deadline)||date(x.due)
+const high=(x:Item)=>/cao|khẩn|gấp|trọng điểm/i.test(x.priority||'')
+const ended=(x:Item)=>isWorkEnded(x.status||'')
+const phase=(x:Item)=>ended(x)?'Hoàn thành':/^(mới|chưa|chờ nhận)/i.test(x.status||'Mới')?'Chưa thực hiện':'Đang thực hiện'
+const groups=['Tổng công việc','Hoàn thành','Đang thực hiện','Chưa thực hiện','Hôm nay','Sắp đến hạn','Quá hạn','Ưu tiên','Chờ phê duyệt']
+const colors=['#2864d9','#078571','#1266be','#667690','#6454ca','#bb6507','#c43849','#a94809','#7453b3']
+type Nav=(key:'plans'|'kpi'|'tasks'|'reminders')=>void
+type Props={manager:boolean;onOpen:Nav;sample?:Item[]}
+export default function Overview(props:Props){
+ const [client]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:false,staleTime:60000,refetchOnWindowFocus:false}}}))
+ return <QueryClientProvider client={client}><Panel {...props}/></QueryClientProvider>
+}
+function Panel({manager,onOpen,sample}:Props){
+ const feed=useWorkFeed(),who=sample?'demo':feed.who
+ const [day,today]=useState(vnDay),[dark,theme]=useState(false)
+ useEffect(()=>{
+  theme(document.documentElement.dataset.mode==='dark'||localStorage.getItem('nk.mode')==='dark')
+  const check=()=>today(vnDay()),timer=setInterval(check,60000)
+  document.addEventListener('visibilitychange',check)
+  return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',check)}
+ },[])
+ useEffect(()=>{document.documentElement.dataset.mode=dark?'dark':'light'},[dark])
+ const monday=shift(day,-((new Date(day).getUTCDay()+6)%7)),month=day.slice(0,7)+'-01'
+ const endMonth=shift(shift(month,32).slice(0,7)+'-01',-1)
+ const [period,range]=useState('Tuần này'),[dept,unit]=useState(''),[person,employee]=useState(who),[status,filter]=useState(''),[bucket,pick]=useState('Hôm nay'),[view,tab]=useState('Danh sách'),[extra,choose]=useState(''),[detail,inspect]=useState(''),[segment,segmentBy]=useState(''),[custom,dates]=useState([monday,shift(monday,6)])
+ const [from,to]=period==='Hôm nay'?[day,day]:period==='Tuần này'?[monday,shift(monday,6)]:period==='Tháng này'?[month,endMonth]:period==='Khoảng ngày'?custom:['','']
+ const invalid=period==='Khoảng ngày'&&(!from||!to||from>to)
+ const team=manager||feed.team,review=feed.review||!!sample
+ const all=sample||feed.rows.map(r=>r.item)
+ const assigned=(x:Item,id:string)=>x.performers?.includes(id)||(!x.performers?.length&&x.owner_id===id)
+ const own=all.filter(x=>assigned(x,who))
+ const reminders=own.filter(x=>x.kind==='reminder'&&!ended(x)&&!x.daily_done_today)
+ const tasks=all.filter(x=>x.kind==='task'&&!/^hủy$/i.test(x.status))
+ const units=[...new Set(tasks.map(x=>x.dept).filter(Boolean))]
+ const roster=[...new Set(tasks.filter(x=>!dept||x.dept===dept).flatMap(x=>x.performers||[]))].filter(id=>id!==who)
+ const pool=tasks.filter(x=>(!dept||x.dept===dept)&&(!person||assigned(x,person))&&(!status||phase(x)===status))
+ const scope=pool.filter(x=>!invalid&&(!from||due(x)>=from&&due(x)<=to))
+ const late=(x:Item)=>!!due(x)&&due(x)<day&&!ended(x)
+ const backlog=pool.filter(x=>late(x)&&!!from&&due(x)<from)
+ const sets:Record<string,Item[]>={'Tổng công việc':scope,'Hôm nay':scope.filter(x=>due(x)===day&&!ended(x)),'Sắp đến hạn':pool.filter(x=>!ended(x)&&due(x)>day&&due(x)<=shift(day,3)),'Quá hạn':scope.filter(late),'Ưu tiên':scope.filter(x=>high(x)&&!ended(x)),'Nhắc việc':reminders,'Quá hạn kỳ trước':backlog,'Chưa đặt hạn':pool.filter(x=>!due(x)&&!ended(x)),'Mới giao':pool.filter(x=>date(x.assigned)>=shift(day,-6)&&date(x.assigned)<=day).sort((a,b)=>date(b.assigned).localeCompare(date(a.assigned)))}
+ for(const k of groups.slice(1,4))sets[k]=scope.filter(x=>phase(x)===k)
+ if(review)sets['Chờ phê duyệt']=scope.filter(x=>x.waiting)
+ const chosen=sets[bucket]||[]
+ const [axis,chart]=useState('Ngày')
+ const dimension=(x:Item)=>axis==='Tổ'?x.dept||'Chưa gắn tổ':due(x)||'Chưa đặt hạn'
+ const metrics=new Map<string,{label:string;done:number;pending:number}>()
+ for(const x of scope){const label=dimension(x),v=metrics.get(label)||{label,done:0,pending:0};v[ended(x)?'done':'pending']++;metrics.set(label,v)}
+ const bars=[...metrics.values()].sort((a,b)=>a.label.localeCompare(b.label))
+ const select=(key:string)=>{pick(key);segmentBy('');tab('Danh sách');inspect('')}
+ const visible=useMemo(()=>chosen.filter(x=>!segment||dimension(x)===segment).sort((a,b)=>bucket==='Mới giao'?0:(due(a)||'9999').localeCompare(due(b)||'9999')),[chosen,segment,axis,bucket])
+ const open=(id:string)=>sample?inspect(sample.find(x=>x.id===id)?.title||''):feed.open(id)
+ const query=useQuery({queryKey:[who,extra,day],enabled:!!extra&&!sample,queryFn:async({signal})=>{
+  const week=extra==='Tuần',meeting=extra==='Lịch họp'
+  const f=week?monday:month,t=week?shift(monday,6):endMonth
+  const r=await fetch(meeting?'/api/resources':'/api/modules?module='+(extra==='KPI'?'kpi':'plans')+'&from='+f+'&to='+t+(extra==='KPI'?'':'&type='+encodeURIComponent(week?'TUẦN':'THÁNG')),meeting?{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'upcoming',who})}:{signal,cache:'no-store'})
+  if(!r.ok)throw Error('Không lấy được dữ liệu trong quyền hiện tại.')
+  const d=await r.json()
+  return (meeting?d:d.rows) as Record<string,string>[]
+ }})
+ const result=query.data||[]
+ const personal=result.find(x=>feed.code&&x.staffId===feed.code)
+ if(!sample&&(feed.error||!feed.ready))return <p role="status">{feed.error||'Đang tải công việc…'}</p>
+ return <motion.section className="nk-hub" initial={{opacity:0}} animate={{opacity:1}} transition={{duration:.16}}>
+ <div className="hub-line"><div><small>{manager?'QUẢN LÝ KHOA':team?'PHỤ TRÁCH TỔ':'CÁ NHÂN'} · {fmt(day)}</small><h2>{person===who?'Việc của tôi':'Công việc được phân quyền'}</h2></div>
+ <Button variant="outline" size="icon" aria-label="Đổi chế độ sáng tối" onClick={()=>{localStorage.setItem('nk.mode',dark?'light':'dark');theme(!dark)}}>{dark?<Sun size={18}/>:<Moon size={18}/>}</Button></div>
+ <div className="hub-tools">
+ <select aria-label="Thời gian" value={period} onChange={e=>{range(e.target.value);select('Tổng công việc')}}>{['Hôm nay','Tuần này','Tháng này','Khoảng ngày','Tất cả'].map(k=><option key={k}>{k}</option>)}</select>
+ {period==='Khoảng ngày'&&custom.map((v,i)=><input type="date" aria-label={i?'Đến ngày':'Từ ngày'} key={i} value={v} onChange={e=>dates(custom.map((a,j)=>j===i?e.target.value:a))}/>)}
+ {team&&<select aria-label="Tổ chuyên môn" value={dept} onChange={e=>{unit(e.target.value);employee('');select(groups[0])}}><option value="">Tất cả tổ được xem</option>{units.map(k=><option key={k}>{k}</option>)}</select>}
+ <select aria-label="Người thực hiện" value={person} onChange={e=>{employee(e.target.value);select(groups[0])}}><option value={who}>Cá nhân tôi</option><option value="">{team?'Tất cả trong phạm vi':'Việc tôi tham gia'}</option>{team&&roster.map(id=><option key={id} value={id}>{feed.names[id]||'Nhân viên'} · {id.slice(0,6)}</option>)}</select>
+ <select aria-label="Trạng thái" value={status} onChange={e=>{filter(e.target.value);select(groups[0])}}><option value="">Mọi trạng thái</option>{groups.slice(1,4).map(k=><option key={k}>{k}</option>)}</select>
+ </div>
+ <p>{invalid?'Vui lòng chọn lại khoảng ngày.':from?'Theo hạn hoàn thành từ '+fmt(from)+' đến '+fmt(to):'Toàn bộ thời gian'} · Sắp đến hạn luôn tính 3 ngày tới, kể cả ngoài kỳ</p>
+ <div className="hub-cards">{groups.filter(g=>sets[g]).map((g,i)=><button key={g} style={{'--accent':colors[i]} as React.CSSProperties} aria-pressed={bucket===g} onClick={()=>select(g)}><span>{g}</span><b>{sets[g].length}</b><ArrowUpRight size={15}/></button>)}</div>
+ <div className="hub-tools">{['Quá hạn kỳ trước','Chưa đặt hạn','Nhắc việc','Mới giao'].map(g=><button key={g} aria-pressed={bucket===g} onClick={()=>select(g)}>{g==='Mới giao'?'Mới giao · 7 ngày':g==='Nhắc việc'?'Nhắc việc cá nhân':g} <b>{sets[g].length}</b></button>)}</div>
+ <div className="hub-panel"><div className="hub-line"><h3><ListChecks size={18}/> {bucket} · {visible.length}</h3>
+ <div className="hub-tools">{['Danh sách','Bảng','Kanban','Lịch','Tiến độ'].map(k=><button key={k} aria-pressed={view===k} onClick={()=>tab(k)}>{k}</button>)}</div></div>
+ {segment&&<button onClick={()=>segmentBy('')}>{segment} ×</button>}
+ {detail&&<p role="status">Mẫu · {detail}</p>}
+ {!visible.length?<p>Không có công việc trong nhóm này.</p>:view==='Lịch'?<><Calendar start={due(visible.find(x=>due(x))||visible[0])||day} events={visible.filter(due).map(x=>({id:x.id,title:x.title,date:due(x)}))} open={open}/><p>{visible.filter(x=>!due(x)).length} việc chưa đặt hạn</p></>:view==='Kanban'||view==='Tiến độ'?<div className={view==='Kanban'?'hub-board':'hub-progress'}>{groups.slice(1,4).map(g=>{const items=visible.filter(x=>phase(x)===g);return <div key={g}><strong>{g} · {items.length}</strong><progress value={items.length} max={visible.length}/>{items.map(x=><button key={x.id} onClick={()=>open(x.id)}>{x.title}<small>{fmt(due(x))}</small></button>)}</div>})}</div>:<TaskRows key={bucket+view+segment+period+dept+person+status+from+to} rows={visible} open={open} grid={view==='Bảng'}/>}
+ </div>
+ <div className="hub-panel"><div className="hub-line"><h3><ChartColumn size={18}/> Kết quả theo hạn giao</h3><div className="hub-tools">{(team?['Ngày','Tổ']:['Ngày']).map(k=><button key={k} aria-pressed={axis===k} onClick={()=>{chart(k);segmentBy('')}}>{k}</button>)}</div></div>
+ <p>Đã hoàn thành {sets['Hoàn thành'].length}/{scope.length} · {scope.length?Math.round(100*sets['Hoàn thành'].length/scope.length)+'%':'—'}</p>
+ {bars.length>0&&<div style={{overflowX:'auto'}}><div style={{minWidth:Math.max(260,bars.length*70)}}><ResponsiveContainer width="100%" height={185}><BarChart data={bars} onClick={e=>{if(e.activeLabel){select(groups[0]);segmentBy(String(e.activeLabel))}}}><XAxis dataKey="label" tickFormatter={k=>date(k)?fmt(k).slice(0,5):k} fontSize={11}/><YAxis width={30} allowDecimals={false}/><Tooltip/><Bar name="Hoàn thành" dataKey="done" stackId="n" fill="#1970db"/><Bar name="Còn lại" dataKey="pending" stackId="n" fill="#b7d7ff" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div></div>}
+ <details><summary>Chi tiết theo {axis.toLowerCase()}</summary>{bars.map(v=><button key={v.label} onClick={()=>{select(groups[0]);segmentBy(v.label)}}>{v.label} · {v.done}/{v.pending+v.done}</button>)}</details>
+ </div>
+ {!sample&&<div className="hub-panel"><h3><CalendarDays size={18}/> Kế hoạch và kết quả</h3><div className="hub-tools">{['Tuần','Tháng','KPI','Lịch họp'].map(k=><button key={k} aria-pressed={extra===k} onClick={()=>choose(extra===k?'':k)}>{k==='KPI'?'KPI tháng':k==='Lịch họp'?'Lịch họp · 48 giờ':'Kế hoạch '+k.toLowerCase()}</button>)}</div>
+ {extra&&(query.isPending?<p>Đang tải…</p>:query.isError?<p role="alert">{query.error.message}</p>:<>
+ {extra==='Lịch họp'?<a href="/ngoai-khoa?work=meeting">Mở lịch họp · {result.length} cuộc sắp tới</a>:<button onClick={()=>onOpen(extra==='KPI'?'kpi':'plans')}>{extra==='KPI'?(personal?'Cá nhân · '+personal.total+' điểm · '+personal.ranking:'KPI trong phạm vi được xem'):'Hoàn thành '+result.filter(x=>isWorkEnded(x.status||'')).length+'/'+result.length} ↗</button>}
+ {result.map((r,i)=><p key={i}>{extra==='KPI'?r.name+' · '+r.total+' điểm · '+r.ranking:extra==='Lịch họp'?new Date(r.starts).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' · '+r.title:r.content+' · '+r.status}</p>)}</>)}</div>}
+ </motion.section>
+}
+function TaskRows({rows,open,grid}:{rows:Item[];open:(id:string)=>void;grid:boolean}){
+ const columns=useMemo<ColumnDef<Item>[]>(()=>[{accessorKey:'title',header:'Công việc'},{accessorFn:due,header:'Thời hạn',cell:c=>fmt(String(c.getValue()))},{accessorKey:'status',header:'Trạng thái'},{accessorKey:'dept',header:'Tổ'},{accessorKey:'priority',header:'Ưu tiên'}],[])
+ const table=useReactTable({data:rows,columns,getCoreRowModel:getCoreRowModel(),getSortedRowModel:getSortedRowModel(),getPaginationRowModel:getPaginationRowModel(),autoResetPageIndex:false,initialState:{pagination:{pageSize:6}}})
+ const page=table.getRowModel().rows
+ useEffect(()=>{if(table.getState().pagination.pageIndex>=table.getPageCount())table.firstPage()},[rows.length,table])
+ return <>{grid?<div style={{overflowX:'auto'}}><table><thead><tr>{table.getFlatHeaders().map(h=><th key={h.id}><button onClick={h.column.getToggleSortingHandler()}>{String(h.column.columnDef.header)} ↕</button></th>)}</tr></thead><tbody>{page.map(r=><tr key={r.id}>{r.getVisibleCells().map((c,i)=><td key={c.id}>{i===0?<button onClick={()=>open(r.original.id)}>{r.original.title}</button>:flexRender(c.column.columnDef.cell,c.getContext())}</td>)}</tr>)}</tbody></table></div>:page.map(({original:x})=><button key={x.id} className="hub-row" onClick={()=>open(x.id)}><b>{x.title}</b><span>{x.dept} · {x.status}</span><span><Clock3 size={14}/> {fmt(due(x))}</span></button>)}
+ {table.getPageCount()>1&&<div className="hub-tools"><button disabled={!table.getCanPreviousPage()} onClick={()=>table.previousPage()}>Trước</button>{table.getState().pagination.pageIndex+1}/{table.getPageCount()}<button disabled={!table.getCanNextPage()} onClick={()=>table.nextPage()}>Sau</button></div>}</>
+}

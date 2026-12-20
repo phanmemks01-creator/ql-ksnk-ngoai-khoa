@@ -4,18 +4,19 @@ import {createContext,useContext,useEffect,useState} from 'react';
 import {isWorkEnded,workWarningReasons,type WorkWarningType} from '../lib/work-warning-policy';
 
 type Kind='task'|'reminder';
-type Item={id:string;source_row:number;lead?:string;deadline?:string;kind:Kind;title:string;note?:string;status:string;due:string;latest_message:string;mentioned:boolean;message_time:string;message_sender:string;owner_id:string;performers:string[];observers:string[];received_by?:string[];daily?:boolean;daily_done_today?:boolean};
+export type Item={dept?:string;priority?:string;assigned?:string;waiting?:boolean;id:string;source_row:number;lead?:string;deadline?:string;kind:Kind;title:string;note?:string;status:string;due:string;latest_message:string;mentioned:boolean;message_time:string;message_sender:string;owner_id:string;performers:string[];observers:string[];received_by?:string[];daily?:boolean;daily_done_today?:boolean};
 type Row={item:Item;unread:number};
 export function useWorkFeed(){return useContext(Feed);}
 const labels={task:'Giao việc',reminder:'Nhắc việc'};
-const Feed=createContext<{who:string;selection:string;select:(id:string)=>void;team:boolean;canAssign:boolean;names:Record<string,string>;rows:Row[];open:(id:string)=>void;refresh:()=>void;error:string;ready:boolean}>({who:'',selection:'',select:()=>{},team:false,canAssign:false,names:{},rows:[],open:()=>{},refresh:()=>{},error:'',ready:false});
+const Feed=createContext<{review:boolean;code:string;who:string;selection:string;select:(id:string)=>void;team:boolean;canAssign:boolean;names:Record<string,string>;rows:Row[];open:(id:string)=>void;refresh:()=>void;error:string;ready:boolean}>({review:false,code:'',who:'',selection:'',select:()=>{},team:false,canAssign:false,names:{},rows:[],open:()=>{},refresh:()=>{},error:'',ready:false});
 export function WorkProvider({auxiliary,who,children,team=false,legacy=false}:{auxiliary:boolean;who:string;legacy?:boolean;team?:boolean;children:React.ReactNode}){
  const [rows,setRows]=useState<Row[]>([]),[error,setError]=useState(''),[ready,setReady]=useState(false);
+ const [review,allowReview]=useState(false),[code,setCode]=useState('')
  const [canAssign,setCanAssign]=useState(false);
  const [names,setNames]=useState<Record<string,string>>({});
  useEffect(()=>{if(auxiliary)return;const controller=new AbortController();
   fetch('/api/connect',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'me'})})
-  .then(r=>r.ok?r.json():null).then(data=>{setCanAssign(Boolean(data?.me?.team_lead&&data.me.work_role_reviewed&&data.me.work_edit&&data.me.work_view));if(data?.people)setNames(Object.fromEntries(data.people.map((p:{id:string;name:string;admin:boolean;username:string;staff_code?:string})=>[p.id,p.admin&&!p.staff_code?p.username:p.name])));}).catch(()=>{});
+  .then(r=>r.ok?r.json():null).then(data=>{setCode(data?.me?.staff_code||"");allowReview(Boolean(data?.me?.admin||data?.me?.can_approve_work));setCanAssign(Boolean(data?.me?.team_lead&&data.me.work_role_reviewed&&data.me.work_edit&&data.me.work_view));if(data?.people)setNames(Object.fromEntries(data.people.map((p:{id:string;name:string;admin:boolean;username:string;staff_code?:string})=>[p.id,p.admin&&!p.staff_code?p.username:p.name])));}).catch(()=>{});
   return ()=>controller.abort();},[auxiliary]);
  const [revision,reload]=useState(0),[selection,select]=useState('');
  function openWork(id:string){
@@ -58,7 +59,7 @@ export function WorkProvider({auxiliary,who,children,team=false,legacy=false}:{a
   return ()=>{active=false;clearTimeout(waking);document.removeEventListener('visibilitychange',trigger);window.removeEventListener('focus',trigger);window.removeEventListener('ksnk-live',trigger);window.removeEventListener('ksnk-work-closed',trigger);window.removeEventListener('message',onRead)};
  },[revision,auxiliary]);
  useEffect(()=>{const onOpen=(event:Event)=>{const id=(event as CustomEvent<string>).detail;if(typeof id==='string')openWork(id)};window.addEventListener('ksnk-open-work-thread',onOpen);return()=>window.removeEventListener('ksnk-open-work-thread',onOpen)},[]);
- return <Feed.Provider value={{who,selection,select,team,canAssign,names,rows,open:openWork,refresh:()=>reload(x=>x+1),error,ready}}>{children}</Feed.Provider>;
+ return <Feed.Provider value={{review,code,who,selection,select,team,canAssign,names,rows,open:openWork,refresh:()=>reload(x=>x+1),error,ready}}>{children}</Feed.Provider>;
 }
 export function WorkArea({kind,children}:{kind?:Kind;children:React.ReactNode}){
  const {selection,select,open,rows,ready}=useWorkFeed();

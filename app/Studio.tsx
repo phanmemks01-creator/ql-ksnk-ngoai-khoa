@@ -1,5 +1,8 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {DndContext,closestCenter,KeyboardSensor,PointerSensor,useSensor,useSensors} from '@dnd-kit/core'
+import {SortableContext,sortableKeyboardCoordinates,rectSortingStrategy} from '@dnd-kit/sortable'
+import SortCard from './SortCard'
 import {useWorkFeed} from './WorkBoard'
 type Row=Record<string,unknown>
 type Data={rows:Row[],fields:string[],labels:string[]}
@@ -10,7 +13,7 @@ const initial:Card={source:'overview',by:0,measure:1,kind:'Cột',color:'#1762ce
 function group(rows:Row[],field:string,value:string){
  const groups=new Map<string,number>()
  for(const row of rows){
-  const k=String(row[field]||'Chưa ghi')
+  const k=String(row[field]??'')||'Chưa ghi'
   const n=value?Number(row[value]):1
   if(Number.isFinite(n))groups.set(k,(groups.get(k)||0)+n)
  }
@@ -23,7 +26,9 @@ function Chart({config,data,previous,preview}:{config:Card;data:Data;previous?:R
  const field=data.fields[by],value=measure?data.fields[measure]:''
  const current=group(data.rows,field,value),last=group(previous||[],field,value)
  const keys=[...new Set([...current.keys(),...last.keys()])]
- const labels=keys.slice(0,12),values=labels.map(k=>current.get(k)||0),old=labels.map(k=>last.get(k)||0)
+ const [offset,jump]=useState(0)
+ const start=offset<keys.length?offset:0
+ const labels=keys.slice(start,start+12),values=labels.map(k=>current.get(k)||0),old=labels.map(k=>last.get(k)||0)
  const max=Math.max(1,...values,...old)
  const palette=[color,'#14a5a0','#e19025','#7050bb','#df6271','#163e69']
  const pie=['Tròn','Donut'].includes(kind)
@@ -52,12 +57,13 @@ function Chart({config,data,previous,preview}:{config:Card;data:Data;previous?:R
   return ()=>{stop=true;cleanup()}
  },[json])
  return <><h3>{names[config.source]} · {measure?data.labels[measure]:'Số lượt'} theo {data.labels[by]}</h3>
- {!keys.length?<p>Không có dữ liệu trong kỳ.</p>:kind==='Radar'&&keys.length<3?<p>Radar cần từ 3 nhóm.</p>:<div ref={ref} style={{height:config.height}}/>}
+ {!keys.length?<p>Không có dữ liệu trong kỳ.</p>:kind==='Radar'&&labels.length<3?<p>Radar cần từ 3 nhóm.</p>:<div ref={ref} style={{height:config.height}}/>}
  {kind==='Gauge'&&<small>Nhóm đầu tiên · thang đo theo giá trị lớn nhất.</small>}
- {keys.length>12&&<small>Biểu đồ hiển thị 12 nhóm đầu. Xem toàn bộ bên dưới.</small>}
+ {keys.length>12&&<div><button disabled={!start} onClick={()=>jump(start-12)}>Trước</button> {start+1}–{start+labels.length} / {keys.length} nhóm <button disabled={start+12>=keys.length} onClick={()=>jump(start+12)}>Sau</button></div>}
  <details open={preview||!!detail}><summary>Số liệu và chi tiết</summary>
  {keys.map(k=><button key={k} onClick={()=>pick(k===detail?'':k)}>{k} · {current.get(k)||0}{previous?' / '+(last.get(k)||0):''}</button>)}
- {detail&&data.rows.filter(r=>detail==='*'||String(r[field]||'Chưa ghi')===detail).map((row,i)=><p key={i}>{data.fields.map(k=>String(row[k]??'')).join(' · ')}</p>)}</details></>
+ {detail&&previous&&<><b>Kỳ trước</b>{previous.filter(r=>detail==='*'||(String(r[field]??'')||'Chưa ghi')===detail).map((row,i)=><p key={i}>{data.fields.map(k=>String(row[k]??'')).join(' · ')}</p>)}<b>Kỳ này</b></>}
+ {detail&&data.rows.filter(r=>detail==='*'||(String(r[field]??'')||'Chưa ghi')===detail).map((row,i)=><p key={i}>{data.fields.map(k=>String(row[k]??'')).join(' · ')}</p>)}</details></>
 }
 export default function Studio({sources,period,canExport,scope,query}:{sources:Record<string,Data>;period:string;canExport:boolean;scope:string;query:string}){
  const {who}=useWorkFeed()
@@ -68,7 +74,19 @@ export default function Studio({sources,period,canExport,scope,query}:{sources:R
  const [notes,note]=useState(''),[template,title]=useState('Mặc định'),[templates,listTemplates]=useState<string[]>([])
  useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(key+'.list')||'[]');if(Array.isArray(saved))listTemplates(saved.filter(x=>typeof x==='string'))}catch{}},[key])
  const templateKey=template.trim()==='Mặc định'?key:key+'.layout.'+template.trim()
- const drag=useRef(0)
+ const sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:6}}),useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates}))
+ const [selected,select]=useState('')
+ const presets:[string,string,number,number,string][]=[
+ ['Tổng hợp','overview',0,1,'Cột'],['Công việc','tasks',3,0,'Donut'],['Nhân viên','tasks',1,0,'Cột'],['Theo tổ','overview',0,2,'Cột'],['KPI','kpi',0,2,'Cột'],['Giám sát','checks',1,0,'Cột'],['Kế hoạch','plans',0,0,'Tròn'],['Vi phạm','violations',1,0,'Cột'],['Tồn tại','issues',2,0,'Cột']]
+ function addPreset(label:string,source:string,by:number,measure:number,kind:string){
+  show(true);view(false)
+  const item={...initial,source,by,measure,kind,color:['#155bc5','#0d897b','#7653bc','#bb600d'][cards.length%4]}
+  const existing=cards.findIndex(c=>c.source===source&&c.by===by&&c.measure===measure)
+  if(existing>=0)move(existing,0)
+  else if(cards.length<8)set([item,...cards])
+  else{say('Mỗi mẫu có tối đa 8 biểu đồ. Hãy gỡ một biểu đồ để thêm.');return}
+  select(label);say('Đã đưa chỉ số lên đầu báo cáo.')
+ }
  const update=(i:number,patch:Partial<Card>)=>set(cards.map((c,j)=>i===j?{...c,...patch}:c))
  const move=(i:number,j:number)=>{const copy=cards.slice();copy.splice(j,0,...copy.splice(i,1));set(copy)}
  async function before(){
@@ -144,6 +162,8 @@ export default function Studio({sources,period,canExport,scope,query}:{sources:R
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Bao-cao-KSNK.'+type;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
  }
  return <section className={'panel-card nk-studio'+(preview?' preview':'')}>
+ <div className="studio-head"><small>KSNK 115 · PHÂN TÍCH</small><h2>Thiết kế báo cáo</h2><p>Chọn chủ đề để đưa chỉ số lên đầu bố cục. Mẫu lưu riêng trên thiết bị này.</p></div>
+ <div className="studio-picks">{presets.map(([label,source,by,measure,kind])=>sources[source]?.fields[by]&&<button key={label} aria-pressed={selected===label} onClick={()=>addPreset(label,source,by,measure,kind)}>{label}</button>)}</div>
  <button onClick={()=>show(!open)} aria-expanded={open}>Báo cáo tùy chỉnh · {open?'Thu gọn':'Mở trình thiết kế'}</button>
  {open&&<><h2>{scope} · {period}</h2>
  <div className="nk-tools">
@@ -156,10 +176,12 @@ export default function Studio({sources,period,canExport,scope,query}:{sources:R
  {canExport&&preview&&<><button onClick={()=>window.print()}>In / PDF</button><button disabled={busy} onClick={()=>run(slides)}>PowerPoint tùy chỉnh</button>{['xlsx','docx'].map(t=><button key={t} disabled={busy} onClick={()=>run(()=>save(t))}>{t==='xlsx'?'Excel':'Word'}</button>)}</>}
  </div><label>Nhận xét và kết luận<textarea rows={2} maxLength={900} value={notes} onChange={e=>note(e.target.value)} placeholder="Nội dung kết luận đưa vào PowerPoint và Word"/></label>
  {preview&&<p>PowerPoint dùng biểu đồ chỉnh sửa được. Heatmap, gauge, kết hợp và nhóm tròn quá 8 mục chuyển sang thanh ngang.</p>}{prior&&<p>Kỳ này / kỳ trước ({priorPeriod}) · Hai kỳ có cùng số ngày.</p>}<p role="status">{busy?'Đang xử lý…':notice}</p>
+ <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({active,over})=>{if(over&&active.id!==over.id)move(Number(active.id),Number(over.id))}}>
+ <SortableContext items={cards.map((_,i)=>String(i))} strategy={rectSortingStrategy}>
  <div className="nk-grid">{cards.map((c,i)=>{
  const d=sources[c.source]
- return <article key={i} style={{gridColumn:c.wide?'1/-1':undefined}} onDragOver={e=>e.preventDefault()} onDrop={()=>move(drag.current,i)}>
- {!preview&&<div><button draggable onDragStart={()=>drag.current=i} onClick={()=>move(i,i?i-1:cards.length-1)}>↕ Di chuyển</button>
+ return <SortCard key={i} index={i} wide={c.wide} preview={preview}>
+ {!preview&&<div className="studio-fields"><button onClick={()=>move(i,i?i-1:cards.length-1)}>↑ Đổi vị trí</button>
  <select aria-label="Nguồn" value={c.source} onChange={e=>update(i,{source:e.target.value,by:0,measure:0})}>{Object.keys(sources).map(k=><option key={k} value={k}>{names[k]}</option>)}</select>
  <select aria-label="Phân nhóm" value={c.by} onChange={e=>update(i,{by:+e.target.value})}>{d.labels.map((l,j)=><option key={l} value={j}>{l}</option>)}</select>
  <select aria-label="Chỉ số" value={c.measure} onChange={e=>update(i,{measure:+e.target.value})}><option value={0}>Số lượt</option>{d.labels.map((l,j)=>(c.source==='overview'&&j>0||c.source==='kpi'&&j===2)&&<option key={l} value={j}>Tổng {l}</option>)}</select>
@@ -169,5 +191,5 @@ export default function Studio({sources,period,canExport,scope,query}:{sources:R
  <button onClick={()=>update(i,{wide:!c.wide})}>{c.wide?'Nửa trang':'Cả hàng'}</button>
  <button disabled={cards.length===1} onClick={()=>set(cards.filter((_,j)=>i!==j))}>Gỡ</button></div>}
  <Chart key={c.source+c.by+c.kind+i} config={c} data={d} previous={prior?.[c.source]} preview={preview}/>
- </article>})}</div></>}</section>
+ </SortCard>})}</div></SortableContext></DndContext></>}</section>
 }
