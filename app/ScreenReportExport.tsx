@@ -1,6 +1,8 @@
 'use client'
 
-import {coverSlide,design,sectionSlide,summarySlide,tablePages,themes,type ThemeKey} from '../lib/slide-design'
+import {chartSlides,type SlidePlan} from '../lib/studio-slides'
+import type {Finding} from '../lib/report-actions'
+import {actionSlides,coverSlide,design,sectionSlide,summarySlide,tablePages,themes,type ThemeKey} from '../lib/slide-design'
 import {Download,Eye} from 'lucide-react'
 import {addProgressChart,briefingMetrics,type ProgressRow} from '../lib/briefing-progress'
 import {useState,type RefObject} from 'react'
@@ -55,7 +57,7 @@ function getTables(card:HTMLElement){
 }
 function getNotes(card:HTMLElement){
  const selection=card.querySelectorAll<HTMLElement>('h4,h5,p,li,.report-matrix-metrics>div,.cssd-metric-grid>div,.report-kpi-summary>div')
- const notes=Array.from(selection).filter(el=>shown(el)&&!el.closest('table')&&!el.closest('button,.report-autosave-hint,.toolbar-line,.report-matrix-multiselect'))
+ const notes=Array.from(selection).filter(el=>shown(el)&&!el.closest('table')&&!el.closest('.ks-action,button,.report-autosave-hint,.toolbar-line,.report-matrix-multiselect'))
   .map(el=>shortened(cellText(el),175)).filter(x=>x.length>2&&!/^(tích chọn |không có mẫu phiếu|chưa có dữ liệu|không có dữ liệu)/i.test(x))
  return [...new Set(notes)].slice(0,36)
 }
@@ -127,9 +129,11 @@ function addTablePages(pptx:any,heading:string,scope:string,period:string,table:
  tablePages(pptx,heading,scope,period,headers,rows,inc,table.rows.length)
  return Math.max(0,table.rows.length-rows.length)
 }
-export default function ScreenReportExport({root,regions,scope,period,canExport,progress,summary,theme,setTheme}:{
- root:RefObject<HTMLDivElement|null>;regions:Region[];scope:string;period:string;canExport:boolean;progress:ProgressRow[];summary:Record<string,number>;theme:ThemeKey;setTheme:(value:ThemeKey)=>void
+export default function ScreenReportExport({planRef,findings=[],root,regions,scope,period,canExport,progress,summary,theme,setTheme}:{
+ planRef?:RefObject<SlidePlan|null>;findings?:Finding[];root:RefObject<HTMLDivElement|null>;regions:Region[];scope:string;period:string;canExport:boolean;progress:ProgressRow[];summary:Record<string,number>;theme:ThemeKey;setTheme:(value:ThemeKey)=>void
 }){
+ const plan=planRef?.current
+ const [combine,attach]=useState(!!plan?.active)
  const [chosenRegions,setChosenRegions]=useState<string[]|null>(null),[mode,setMode]=useState<ExportMode>('summary'),[includePhotos,setIncludePhotos]=useState(true)
  const [includeCharts,setIncludeCharts]=useState(true),[includeTables,setIncludeTables]=useState(false),[includeOverview,setIncludeOverview]=useState(true),[photoLayout,setPhotoLayout]=useState<1|2|4>(2)
  const [preview,setPreview]=useState(false),[previewCharts,setPreviewCharts]=useState<Array<{key:string;region:string;index:number;title:string;png:string}>>([]),[previewPhotos,setPreviewPhotos]=useState<ReportPhoto[]>([]),[excludedCharts,setExcludedCharts]=useState<string[]>([]),[excludedPhotos,setExcludedPhotos]=useState<string[]>([])
@@ -157,6 +161,8 @@ export default function ScreenReportExport({root,regions,scope,period,canExport,
    const agenda=sectionSlide(pptx,'Nội dung giao ban',scope,period,next())
    const sections=regions.filter(r=>selectedIds.has(r.id))
    sections.forEach((r,i)=>write(agenda,String(i+1).padStart(2,'0')+'   '+r.label,.8+Math.floor(i/7)*6,2.36+i%7*.59,5.7,.52,14,i%2?BLUE:INK,true))
+   const extra=combine&&plan?.entries.length?plan:null
+   if(extra)write(agenda,'Chuyên đề bổ sung · '+extra.entries.length+' biểu đồ theo bố cục đã chọn',.8,6.55,11.5,.35,13,BLUE,true)
    if(includeOverview&&selectedIds.has('overview')){
     summarySlide(pptx,scope,period,next(),briefingMetrics(summary))
     if(summary.taskTotal>0)chartCount++
@@ -168,6 +174,10 @@ export default function ScreenReportExport({root,regions,scope,period,canExport,
     }
    }
    const limit=mode==='summary'?12:60
+   if(extra){
+    chartSlides(pptx,extra,scope,period,next)
+    chartCount+=extra.entries.reduce((n,e)=>n+Math.ceil(e.keys.length/8),0)
+   }
    for(const card of targets){
     const item=regions.find(r=>r.id===card.dataset.reportRegion)
     const heading=item?.label||card.querySelector('h3')?.textContent||'Nội dung giám sát KSNK'
@@ -218,8 +228,14 @@ export default function ScreenReportExport({root,regions,scope,period,canExport,
     fillEmpty(s,'Có '+omitted+' dòng hoặc ảnh ngoài giới hạn trình chiếu; xem đầy đủ trong hệ thống.',pptx)
    }
    if(photoWarnings.length){const s=sectionSlide(pptx,'MINH CHỨNG CHƯA TẢI ĐƯỢC',scope,period,next());write(s,'Có '+photoWarnings.length+' ảnh không thể đưa vào PowerPoint.',.8,2.45,11.7,.45,21,RED,true);photoWarnings.slice(0,5).forEach((warning,i)=>write(s,warning,.85,3.1+i*.58,11.5,.48,13,GREY));}
+   const decisions=findings.filter(f=>selectedIds.has(f.id))
+   actionSlides(pptx,decisions,scope,period,next)
+   if(extra?.notes.trim()){
+    const note=sectionSlide(pptx,'Kết luận của người lập báo cáo',scope,period,next())
+    note.addText(extra.notes.trim(),{x:.82,y:2.31,w:11.56,h:4.32,fontSize:17,color:INK,fit:'shrink'})
+   }
    if(pages===2)throw Error('Chưa có số liệu phù hợp với các mục đã chọn.')
-   if(includeOverview&&selectedIds.has('overview')){
+   if(!decisions.length&&includeOverview&&selectedIds.has('overview')){
     const conclusion=sectionSlide(pptx,'Nhận xét và kết luận',scope,period,next())
     const overdue=Number(summary.overdue||0)
     const notes=['Đã hoàn thành '+(summary.taskDone||0)+' / '+(summary.taskTotal||0)+' công việc trong phạm vi báo cáo.',
@@ -247,6 +263,8 @@ export default function ScreenReportExport({root,regions,scope,period,canExport,
       </button>
     })}
    </div>
+   {plan&&plan.entries.length>0&&<div className="ks-plan"><label><input type="checkbox" checked={combine} disabled={busy} onChange={e=>attach(e.target.checked)}/> Ghép {plan.entries.length} biểu đồ tùy chỉnh và nhận xét vào bản giao ban</label>
+    {combine&&<><p>Nhóm biểu đồ bổ sung độc lập với danh sách mục chi tiết bên dưới. Kiểm tra nội dung trước khi xuất.</p><ol>{plan.entries.map(e=><li key={e.i}>{e.title} · {Math.ceil(e.keys.length/8)} slide</li>)}</ol></>}</div>}
    <details className="report-export-section-picker"><summary>Nội dung đưa vào tệp · {selectedIds.size}/{regions.length} mục</summary><div className="report-export-pick-list">
     <div className="report-export-pick-actions"><button type="button" className="edit-btn" onClick={()=>{setChosenRegions(null);setPreview(false)}} disabled={busy}>Chọn tất cả</button><button type="button" className="filter-reset" onClick={()=>{setChosenRegions([]);setPreview(false)}} disabled={busy}>Bỏ chọn</button></div>
     {regions.map(r=><label key={r.id}><input type="checkbox" checked={selectedIds.has(r.id)} disabled={busy} onChange={e=>{const next=new Set(selectedIds);if(e.target.checked)next.add(r.id);else next.delete(r.id);setChosenRegions([...next]);setPreview(false);setExcludedCharts([]);setExcludedPhotos([])}}/> {r.label}</label>)}
@@ -254,8 +272,9 @@ export default function ScreenReportExport({root,regions,scope,period,canExport,
    <label>Chế độ trình chiếu<select value={mode} onChange={e=>{const next=e.target.value as ExportMode;setMode(next);setIncludeTables(next==='detailed')}} disabled={busy}><option value="summary">Giao ban nhanh</option><option value="detailed">Chi tiết kèm phụ lục</option></select></label>
    <label>Bố cục ảnh trên slide<select value={photoLayout} disabled={busy||!includePhotos} onChange={e=>setPhotoLayout(Number(e.target.value) as 1|2|4)}><option value={1}>1 ảnh lớn</option><option value={2}>2 ảnh cân đối</option><option value={4}>4 ảnh dạng lưới</option></select></label>
    <div className="report-export-options">{([['Tổng quan',includeOverview,setIncludeOverview],['Biểu đồ',includeCharts,setIncludeCharts],['Phụ lục bảng và ghi chú',includeTables,setIncludeTables],['Ảnh minh chứng',includePhotos,setIncludePhotos]] as const).map(([label,checked,change])=><label key={label} className="screen-export-photos"><input type="checkbox" checked={checked&&(label!=='Tổng quan'||selectedIds.has('overview'))} disabled={busy||(label==='Tổng quan'&&!selectedIds.has('overview'))} onChange={e=>{change(e.target.checked);setPreview(false);setExcludedCharts([]);setExcludedPhotos([])}}/> {label}</label>)}</div>
+   {!!findings.length&&<details><summary>Kết luận &amp; phân tích · Hướng khắc phục ({findings.filter(f=>selectedIds.has(f.id)).length} mục)</summary>{findings.filter(f=>selectedIds.has(f.id)).map(f=><div key={f.id}><b>{f.title}</b><p>{f.result} {f.analysis}</p><p>{f.action}</p></div>)}</details>}
    <small className="export-hint">Khổ rộng 16:9 · Tối đa {mode==='summary'?'12 dòng mỗi mục và 20 ảnh':'60 dòng mỗi mục và 40 ảnh'}.{mode==='summary'&&!includeTables?' Bản giao ban kèm các sự cố, tồn tại và kế hoạch tuần sau đã chọn.':''}</small>
-   <div className="report-export-buttons"><button type="button" className="edit-btn" disabled={busy||!selectedIds.size} onClick={inspect}><Eye size={16}/>Xem trước và chọn ảnh</button><button type="button" className="add-btn" disabled={!canExport||busy||!selectedIds.size||!((includeOverview&&selectedIds.has('overview'))||includeCharts||includeTables||includePhotos)} onClick={download}><Download size={16}/>{busy?'Đang tạo tệp…':'Tải PowerPoint (.pptx)'}</button></div>
+   <div className="report-export-buttons"><button type="button" className="edit-btn" disabled={busy||!selectedIds.size} onClick={inspect}><Eye size={16}/>Xem trước và chọn ảnh</button><button type="button" className="add-btn" disabled={!canExport||busy||!selectedIds.size||!((includeOverview&&selectedIds.has('overview'))||includeCharts||includeTables||includePhotos||findings.length)} onClick={download}><Download size={16}/>{busy?'Đang tạo tệp…':'Tải PowerPoint (.pptx)'}</button></div>
   </div>
   {preview&&<div className="report-export-preview"><div className="report-export-preview-head"><div><strong>Xem trước nội dung trình chiếu</strong><small>16:9 · {previewCharts.length-excludedCharts.length+(includeOverview&&selectedIds.has('overview')&&summary.taskTotal>0?1:0)+(includeCharts&&selectedIds.has('overview')?Math.ceil(progress.length/5):0)} biểu đồ · {previewPhotos.length-excludedPhotos.length} ảnh được chọn; xuất theo giới hạn và quyền hiện tại. Bản xem trước lấy dữ liệu đang hiển thị.</small></div><button type="button" className="filter-reset" onClick={()=>setPreview(false)}>Đóng</button></div><div className="report-export-preview-grid"><div className="report-export-slide-thumb" style={{background:'#'+themes[theme].base}}><b>Báo cáo giao ban KSNK</b><span>{formatPeriod(period)}</span><span>{scope}</span></div>{includeCharts&&selectedIds.has('overview')&&progress.length>0&&<div className="report-export-preview-card"><b>Tiến độ theo bộ phận</b><small>{progress.length} bộ phận · biểu đồ thanh</small></div>}{previewCharts.map(c=><label key={c.key} className="report-export-preview-card"><input type="checkbox" checked={!excludedCharts.includes(c.key)} disabled={busy} onChange={e=>setExcludedCharts(previous=>e.target.checked?previous.filter(k=>k!==c.key):[...previous,c.key])}/><b>{c.title}</b><img src={c.png} alt={c.title}/></label>)}{previewPhotos.map(p=><label key={p.url} className="report-export-preview-card"><input type="checkbox" checked={!excludedPhotos.includes(p.url)} disabled={busy} onChange={e=>setExcludedPhotos(previous=>e.target.checked?previous.filter(k=>k!==p.url):[...previous,p.url])}/><b>{p.title}</b><img src={p.url} alt={p.filename} loading="lazy" onError={e=>{e.currentTarget.style.display='none'}}/><small>{p.context}</small></label>)}</div></div>}
   {!canExport&&<p role="status">Chưa được cấp quyền xuất báo cáo. Quản trị viên có thể bật quyền trong Cài đặt → Phân quyền báo cáo.</p>}{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}

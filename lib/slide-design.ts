@@ -132,3 +132,39 @@ export function tablePages(deck:Deck,title:string,scope:string,period:string,hea
   flush()
  }
 }
+
+import type {Finding} from './report-actions'
+export function actionSlides(deck:Deck,items:Finding[],scope:string,period:string,next:()=>number){
+ const p=palette(deck)
+ const tone=(f:Finding)=>f.state==='Rà soát'?'AE3848':f.state==='Theo dõi'?p.accent:'596D82'
+ for(const f of items){
+  const slide=sectionSlide(deck,f.title,scope,period,next())
+  label(slide,'Kết luận & phân tích',.7,2.14,8,.36,16,p.blue,true)
+  label(slide,f.state,9.9,2.14,2.7,.36,14,tone(f),true,'right')
+  label(slide,f.result,.7,2.58,11.9,.57,20,p.base,true)
+  label(slide,f.analysis,.7,3.18,11.9,.76,16,ink)
+  block(deck,slide,.69,4.08,11.94,1.39,p.mist)
+  block(deck,slide,.69,4.08,.07,1.39,p.accent)
+  label(slide,'Hướng khắc phục đề xuất',.95,4.17,11.3,.34,14,p.base,true)
+  label(slide,f.action,.95,4.52,11.36,.83,16,ink)
+  ;[['Đầu mối đề xuất',f.owner],['Mốc kiểm tra',f.when],['Minh chứng cần có',f.proof]].forEach(([k,v],i)=>{
+   const x=[.7,4.4,7.86][i],w=[3.54,3.28,4.73][i]
+   label(slide,k,x,5.72,w,.3,13,p.blue,true)
+   label(slide,v,x,6.06,w,.71,13,ink)
+  })
+ }
+ if(!items.length)return
+ const urgent=items.filter(f=>f.state==='Rà soát'),missing=items.filter(f=>f.state==='Chưa đánh giá')
+ const queue=urgent.length?urgent:missing.length?missing:items
+ for(let j=0;j<queue.length;j+=4){
+  const s=sectionSlide(deck,'Kết luận giao ban và theo dõi khắc phục',scope,period,next())
+  label(s,items.length+' mục đã chọn   /   '+urgent.length+' cần rà soát   /   '+missing.length+' chưa đánh giá   /   '+(items.length-urgent.length-missing.length)+' theo dõi',.74,2.12,11.8,.4,16,p.base,true)
+  queue.slice(j,j+4).forEach((f,i)=>{
+   const y=2.65+i*.94
+   block(deck,s,.7,y,.055,.83,tone(f))
+   label(s,f.title,.91,y,3.6,.8,14,p.base,true)
+   label(s,f.action,4.6,y,7.9,.8,13,ink)
+  })
+  label(s,'Khi chốt giao ban, xác nhận người nhận việc, ngày hoàn tất và minh chứng tái kiểm.',.74,6.53,11.8,.35,13,p.accent,true)
+ }
+}
