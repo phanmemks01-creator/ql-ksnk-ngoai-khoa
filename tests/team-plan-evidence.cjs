@@ -14,7 +14,7 @@ const uploads=records.map(x=>({id:'img-'+x.row_no,legacy_id:x.legacy_id,module:'
 let signedIn=people[0],viewScope='team'
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase().trim()
 const mocks={
- 'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},
+ '../../../lib/cpu-budget':{measured:fn=>fn()},'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},
  '../../../lib/auth':{actor:async()=>signedIn},
  '../../../lib/supabase':{effectiveSupabaseUrl:()=> 'https://storage.supabase.co',supabaseAdmin:()=>({
   from(table){

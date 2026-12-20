@@ -1,4 +1,5 @@
 'use client'
+import {CpuNotice,broadcastCpu} from './CpuNotice'
 import {useEffect,useState} from 'react'
 import {createClient} from '@supabase/supabase-js'
 import {DEFAULT_SUPABASE_URL} from '../lib/supabase'
@@ -36,10 +37,10 @@ export default function Live({who}:{who:string}){
    await client.realtime.setAuth(token)
    if(stopped)return
    expires=window.setTimeout(()=>{setLive(false);void client.removeAllChannels()},Math.max(0,until*1000-Date.now()))
-   client.channel('inbox-'+id).on('postgres_changes',{event:'*',schema:'public',table:'nk_signal',filter:'person=eq.'+id},wake).subscribe(status=>{if(!stopped)setLive(status==='SUBSCRIBED')})
+   client.channel('inbox-'+id).on('postgres_changes',{event:'*',schema:'public',table:'nk_signal',filter:'person=eq.'+id},wake).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nk_cpu_notice'},payload=>broadcastCpu(payload.new)).subscribe(status=>{if(!stopped)setLive(status==='SUBSCRIBED')})
   }
   void start().catch(()=>{})
   return ()=>{stopped=true;clearTimeout(timer);clearTimeout(expires);void client.removeAllChannels()}
  },[who])
- return <button className="nk-sync" onClick={()=>notify()} title="Làm mới thông báo và công việc">{live?'● Trực tuyến':'↻ Cập nhật'}</button>
+ return <><CpuNotice online={live}/><button className="nk-sync" onClick={()=>notify()} title="Làm mới thông báo và công việc">{live?'● Trực tuyến':'↻ Cập nhật'}</button></>
 }

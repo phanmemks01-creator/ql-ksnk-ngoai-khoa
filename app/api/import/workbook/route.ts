@@ -1,3 +1,4 @@
+import {measured} from '../../../../lib/cpu-budget'
 import {NextResponse} from 'next/server';
 import {hasSession} from '../../../../lib/auth';
 import {supabaseAdmin} from '../../../../lib/supabase';
@@ -23,7 +24,8 @@ function validRow(value:unknown):value is ImportRow{
   &&!!row.data&&typeof row.data==='object'&&!Array.isArray(row.data);
 }
 
-export async function POST(req:Request){
+export async function POST(req:Request){return measured(()=>cpuPOST(req))}
+async function cpuPOST(req:Request){
  if(!await hasSession())return NextResponse.json({ok:false,error:'Chưa đăng nhập'},{status:401});
  try{
   const body=await req.json();

@@ -1,3 +1,4 @@
+import {measured} from '../../../lib/cpu-budget'
 import {actor,db} from '../../../lib/auth'
 import {randomUUID} from 'node:crypto'
 const headers={'Cache-Control':'private, no-store'}
@@ -101,6 +102,7 @@ async function run(req:Request){
  if(saved.error)throw Error('save')
  return saved.data?json(clean(saved.data)):conflict()
 }
-export async function POST(req:Request){
+export async function POST(req:Request){return measured(()=>cpuPOST(req))}
+async function cpuPOST(req:Request){
  try{return await run(req)}catch{return json({error:'Không thể thực hiện. Kiểm tra kết nối và thử lại.'},503)}
 }
