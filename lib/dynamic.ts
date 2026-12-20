@@ -1,0 +1,264 @@
+import { validPackage, type Block } from './team-script'
+import { activeDepartment } from './department-catalog'
+export type Source = {
+  id: string
+  name: string
+  kind: 'sheet' | 'manual' | 'db' | 'web'
+  sheet: string
+  tab: string
+  date: string
+  url: string
+}
+export type Template = {
+  id: string
+  name: string
+  source: string
+  enabled: boolean
+  script: boolean
+  legacy: string
+  url: string
+  code: string
+  html: string
+  metric: 'count' | 'sum' | 'distinct' | 'ratio' | 'done' | 'pass'
+  column: string
+  denominator: string
+  unit: string
+  target: number
+  cycle: string
+  formula: string
+  weight: number
+  bonus: number
+  quality: boolean
+  analysis: string
+  action: string
+  chart: 'bar' | 'line'
+}
+export type Config = { sources: Source[]; templates: Template[] }
+export const source: Source = {
+  id: '',
+  name: '',
+  kind: 'manual',
+  sheet: '',
+  tab: '',
+  date: 'Ngày',
+  url: '',
+}
+export const template: Template = {
+  id: '',
+  name: '',
+  source: '',
+  enabled: false,
+  script: false,
+  legacy: '',
+  url: '',
+  code: '',
+  html: '',
+  metric: 'count',
+  column: '',
+  denominator: '',
+  unit: 'lượt',
+  target: 0,
+  cycle: 'day',
+  formula: 'x',
+  weight: 1,
+  bonus: 0,
+  quality: false,
+  analysis: '',
+  action: '',
+  chart: 'line',
+}
+export const cycles: Record<string, string> = {
+  day: 'Ngày',
+  week: 'Tuần',
+  month: 'Tháng',
+  quarter: 'Quý',
+  year: 'Năm',
+}
+export function hydrate(c: Config): Config {
+  return {
+    sources: c.sources.map((s) => ({ ...source, ...s })),
+    templates: c.templates.map((t) => ({ ...template, ...t })),
+  }
+}
+export function directory(
+  rows: { legacy_id: string; data: Record<string, string> }[],
+) {
+  return rows
+    .filter((r) => activeDepartment(r.data['Trạng thái']))
+    .map((r) => ({
+      id: r.data['Mã bộ phận'] || r.legacy_id,
+      name: r.data['Tên bộ phận'] || r.data['Tên'] || r.data['Bộ phận'],
+    }))
+    .filter((d) => d.id && d.name)
+}
+export function calculate(expr: string, x: number, y: number) {
+  const s = expr.replace(/\s/g, '')
+  if (!s.length || s.length > 120) throw Error('Công thức cần 1–120 ký tự.')
+  let i = 0
+  function atom(): number {
+    const c = s[i++]
+    if (c === '(') {
+      const a = sum()
+      if (s[i++] !== ')') throw Error('Thiếu dấu ngoặc.')
+      return a
+    }
+    if (c === '-') return -atom()
+    if (c === 'x') return x
+    if (c === 'y') return y
+    const m = s.slice(i - 1).match(/^\d+(?:\.\d+)?/)
+    if (!m) throw Error('Chỉ dùng x, y, số, ngoặc và + − * /.')
+    i += m[0].length - 1
+    return Number(m[0])
+  }
+  function mul() {
+    let a = atom()
+    while (s[i] === '*' || s[i] === '/') {
+      const op = s[i++],
+        b = atom()
+      a = op === '*' ? a * b : a / b
+    }
+    return a
+  }
+  function sum() {
+    let a = mul()
+    while (s[i] === '+' || s[i] === '-') {
+      const op = s[i++],
+        b = mul()
+      a = op === '+' ? a + b : a - b
+    }
+    return a
+  }
+  const value = sum()
+  if (i !== s.length || !Number.isFinite(value))
+    throw Error('Công thức sai hoặc mẫu số bằng 0.')
+  return value
+}
+export function validate(c: Config) {
+  for (const rows of [c.sources, c.templates]) {
+    const ids = new Set<string>()
+    for (const r of rows) {
+      if (
+        !/^[\w-]{1,80}$/.test(r.id) ||
+        ids.has(r.id) ||
+        !r.name.trim() ||
+        r.name.length > 100
+      )
+        throw Error('Thiếu tên hoặc mã bị trùng.')
+      ids.add(r.id)
+    }
+  }
+  for (const s of c.sources) {
+    if (
+      !['sheet', 'manual', 'db', 'web'].includes(s.kind) ||
+      !validPackage({ ...s, code: '', html: '', enabled: false }) ||
+      (s.kind === 'sheet' && (!s.sheet || !s.tab.trim() || !s.date.trim()))
+    )
+      throw Error('Kiểm tra nguồn, tab và cột ngày.')
+  }
+  for (const t of c.templates) {
+    const s = c.sources.find((s) => s.id === t.source)
+    if (
+      ![t.target, t.weight, t.bonus].every(
+        (n) => Number.isFinite(n) && n >= 0,
+      ) ||
+      !Object.hasOwn(cycles, t.cycle) ||
+      !['bar', 'line'].includes(t.chart)
+    )
+      throw Error('Kiểm tra chỉ tiêu và trọng số.')
+    if (
+      typeof t.enabled !== 'boolean' ||
+      typeof t.script !== 'boolean' ||
+      !validPackage({
+        sheet: '',
+        url: t.url,
+        code: t.code,
+        html: t.html,
+        enabled: false,
+      }) ||
+      /-----BEGIN .*PRIVATE KEY|AIza[\w-]{32}|(?:password|api_key|access_token|client_secret)\s*[:=]\s*['"][^'"]+['"]/i.test(
+        t.code + t.html,
+      )
+    )
+      throw Error('Kiểm tra URL /exec và loại bỏ thông tin xác thực.')
+    if (!t.enabled) continue
+    if (!s || ((t.script || s.kind === 'web') && !(t.url || s.url)))
+      throw Error('Mẫu đang bật cần nguồn và URL phù hợp.')
+    if (
+      !t.script &&
+      s.kind === 'sheet' &&
+      (!['count', 'sum', 'ratio', 'distinct'].includes(t.metric) ||
+        (t.metric !== 'count' && !t.column) ||
+        (t.metric === 'ratio' && !t.denominator))
+    )
+      throw Error('Kiểm tra cột tính và mẫu số.')
+    if (
+      !t.script &&
+      s.kind === 'db' &&
+      !['count', 'done', 'pass'].includes(t.metric)
+    )
+      throw Error('Chọn chỉ số công việc hoặc giám sát.')
+    calculate(t.formula, 9, 4)
+  }
+}
+export function target(t: Template, from: string, to: string) {
+  let n = 0
+  for (let d = Date.parse(from); d <= Date.parse(to);) {
+    const a = new Date(d),
+      y = a.getUTCFullYear(),
+      m = a.getUTCMonth()
+    const start =
+      t.cycle === 'year' ? 0 : t.cycle === 'quarter' ? 3 * Math.floor(m / 3) : m
+    const months = t.cycle === 'year' ? 12 : t.cycle === 'quarter' ? 3 : 1
+    const end = Date.UTC(y, start + months, 1),
+      next = Math.min(Date.parse(to) + 86400000, end)
+    const length =
+      t.cycle === 'day'
+        ? 86400000
+        : t.cycle === 'week'
+          ? 604800000
+          : end - Date.UTC(y, start, 1)
+    n += (next - d) / length
+    d = next
+  }
+  return t.target * (t.quality ? 1 : n)
+}
+export function performance(
+  t: Template,
+  from: string,
+  to: string,
+  x: number,
+  y: number,
+  prior?: number,
+): Block {
+  const val = calculate(t.formula, x, y),
+    goal = target(t, from, to),
+    round = (n: number) => Number(n.toFixed(3))
+  const ratio = goal ? val / goal : null
+  const rows: (string | number)[][] =
+    prior === undefined ? [] : [['Kỳ trước', round(prior)]]
+  rows.push(['Kỳ này', round(val)])
+  const note =
+    ratio === null
+      ? 'Chưa đặt mục tiêu.'
+      : 'Mục tiêu ' +
+        round(goal) +
+        ' ' +
+        t.unit +
+        '. Đạt ' +
+        round(ratio * 100) +
+        '%. Điểm quy đổi ' +
+        round(Math.min(1, ratio) * t.weight + (ratio > 1 ? t.bonus : 0)) +
+        ' (tách khỏi KPI).'
+  return {
+    title: t.name + ' · ' + (t.quality ? 'Chất lượng' : 'Khối lượng'),
+    chart: t.chart,
+    columns: ['Kỳ', t.unit],
+    rows,
+    analysis: note + ' ' + t.analysis,
+    action:
+      t.action ||
+      (ratio !== null && ratio < 1
+        ? 'Xác minh phần thiếu và đề xuất mốc khắc phục.'
+        : 'Đối chiếu kết quả với minh chứng.'),
+  }
+}

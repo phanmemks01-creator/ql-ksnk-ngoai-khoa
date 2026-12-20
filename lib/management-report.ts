@@ -2,11 +2,11 @@ import {pareto,scoreTable,type Row,type Model,format} from './operations'
 import {checklistBriefs} from './checklist-brief'
 import {finding} from './report-actions'
 import {units,type Packet} from './team-script'
-export type Chapter={title:string;headers:string[];rows:string[][];note:string;action:string}
+export type Chapter={title:string;headers:string[];rows:string[][];note:string;action:string;chart?:'bar'|'line'}
 export type Report={scope:string;period:string;comparison:string;chapters:Chapter[]}
 export function chapters(d:Row,now:Model,past:Model|undefined,packets:Packet[],remarks:string){
  const all:Chapter[]=[]
- const table=(title:string,headers:string[],rows:unknown[][],note='',action='')=>all.push({title,headers,rows:rows.map(row=>row.map(v=>v==null||v===''?'—':String(v))),note,action})
+ const table=(title:string,headers:string[],rows:unknown[][],note='',action='',chart?:'bar'|'line')=>all.push({title,chart,headers,rows:rows.map(row=>row.map(v=>v==null||v===''?'—':String(v))),note,action})
  const base=(title:string,data:Row[],names:string[],fields:string[],id:Parameters<typeof finding>[0])=>{
   const f=finding(id,d)
   table(title,names,data.map(r=>fields.map(k=>r[k])),f.result+' '+f.analysis,f.action)
@@ -17,8 +17,8 @@ export function chapters(d:Row,now:Model,past:Model|undefined,packets:Packet[],r
  base('04 · Kế hoạch tuần',d.weekly||[],['Kế hoạch','Loại','Phụ trách','Hạn','Trạng thái'],['content','type','owner','toDate','status'],'weekly')
  base('04 · Kế hoạch tháng',d.monthly||[],['Kế hoạch','Loại','Phụ trách','Hạn','Trạng thái'],['content','type','owner','toDate','status'],'monthly')
  base('05 · Công việc',d.tasks||[],['Nội dung','Thực hiện','Hạn','Trạng thái','Phê duyệt'],['title','assignee','endDate','status','approvalStatus'],'tasks')
- if(!packets.length)table('06 · Hiệu suất từng tổ',['Nguồn','Tình trạng'],[],'Chưa ghép dữ liệu chuyên môn từ tập lệnh của tổ.')
- for(const p of packets)for(const b of p.blocks)table('06 · '+units[p.team]+' · '+b.title,b.columns,b.rows,b.analysis,b.action)
+ if(!packets.length)table('06 · Hiệu suất từng tổ',['Nguồn','Tình trạng'],[],'Chưa ghép dữ liệu chuyên môn từ mẫu của bộ phận.')
+ for(const p of packets)for(const b of p.blocks)table('06 · '+(p.label||units[p.team as keyof typeof units]||p.team)+' · '+b.title,b.columns,b.rows,b.analysis,b.action,b.chart)
  const briefs=checklistBriefs(d)
  if(!briefs.length)table('07 · Giám sát',['Bảng kiểm','Số phiếu'],[])
  for(const b of briefs)table('07 · '+b.title,['Phiếu','Đạt','Áp dụng','Chưa đạt','Tỷ lệ'],[[b.forms,b.pass,b.total,b.errors,b.rate]],b.conclusion,[b.recommendation,b.opinion].filter(Boolean).join(' '))

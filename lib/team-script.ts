@@ -20,8 +20,8 @@ export function validPackage(v:Package){
  (!v.enabled||!!(v.url&&v.code.trim()&&v.html.trim()))
 }
 export type Block={title:string;columns:string[];rows:(string|number)[][];chart?:'bar'|'line';analysis:string;action:string}
-export type Packet={team:Unit;from:string;to:string;blocks:Block[]}
-export function validatePacket(data:Packet,team:Unit,from:string,to:string){
+export type Packet={label?:string;team:Unit|string;from:string;to:string;blocks:Block[]}
+export function validatePacket(data:Packet,team:string,from:string,to:string){
  if(!data||data.team!==team||data.from!==from||data.to!==to||!from||!to||from>to)throw Error('Sai tổ hoặc kỳ báo cáo. Kiểm tra ngày bắt đầu và kết thúc.')
  const str=(v:unknown,max=120)=>typeof v==='string'&&v.trim()&&v.length<=max
  if(!Array.isArray(data.blocks)||!data.blocks.length||data.blocks.length>16)throw Error('Cần từ 1 đến 16 bảng phân tích.')
