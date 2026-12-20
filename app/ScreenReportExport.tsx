@@ -1,5 +1,6 @@
 'use client'
 
+import {briefSlides,type ChecklistBrief} from '../lib/checklist-brief'
 import {chartSlides,type SlidePlan} from '../lib/studio-slides'
 import type {Finding} from '../lib/report-actions'
 import {actionSlides,coverSlide,design,sectionSlide,summarySlide,tablePages,themes,type ThemeKey} from '../lib/slide-design'
@@ -129,8 +130,8 @@ function addTablePages(pptx:any,heading:string,scope:string,period:string,table:
  tablePages(pptx,heading,scope,period,headers,rows,inc,table.rows.length)
  return Math.max(0,table.rows.length-rows.length)
 }
-export default function ScreenReportExport({packet,planRef,findings=[],root,regions,scope,period,canExport,progress,summary,theme,setTheme}:{
- packet?:import("../lib/team-script").Packet;planRef?:RefObject<SlidePlan|null>;findings?:Finding[];root:RefObject<HTMLDivElement|null>;regions:Region[];scope:string;period:string;canExport:boolean;progress:ProgressRow[];summary:Record<string,number>;theme:ThemeKey;setTheme:(value:ThemeKey)=>void
+export default function ScreenReportExport({briefs=[],matrixIds=[],packet,planRef,findings=[],root,regions,scope,period,canExport,progress,summary,theme,setTheme}:{
+ briefs?:ChecklistBrief[];matrixIds?:number[];packet?:import("../lib/team-script").Packet;planRef?:RefObject<SlidePlan|null>;findings?:Finding[];root:RefObject<HTMLDivElement|null>;regions:Region[];scope:string;period:string;canExport:boolean;progress:ProgressRow[];summary:Record<string,number>;theme:ThemeKey;setTheme:(value:ThemeKey)=>void
 }){
  const plan=planRef?.current
  const [withTeam,setTeam]=useState(true)
@@ -140,6 +141,9 @@ export default function ScreenReportExport({packet,planRef,findings=[],root,regi
  const [preview,setPreview]=useState(false),[previewCharts,setPreviewCharts]=useState<Array<{key:string;region:string;index:number;title:string;png:string}>>([]),[previewPhotos,setPreviewPhotos]=useState<ReportPhoto[]>([]),[excludedCharts,setExcludedCharts]=useState<string[]>([]),[excludedPhotos,setExcludedPhotos]=useState<string[]>([])
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const selectedIds=new Set(chosenRegions===null?regions.map(r=>r.id):chosenRegions.filter(id=>regions.some(r=>r.id===id)))
+ const [skipForms,skip]=useState<number[]>([])
+ const available=briefs.map((b,i)=>({b,i})).filter(({i})=>selectedIds.has('checklists')||selectedIds.has('matrix')&&matrixIds.includes(i))
+ const included=available.filter(({i})=>!skipForms.includes(i)).map(({b})=>b)
  const getTargets=()=>Array.from(root.current?.querySelectorAll<HTMLElement>('[data-report-region]')||[]).filter(card=>shown(card)&&selectedIds.has(card.dataset.reportRegion||''))
  function inspect(){try{const charts:Array<{key:string;region:string;index:number;title:string;png:string}>=[],photos=new Map<string,ReportPhoto>();for(const card of getTargets()){const id=card.dataset.reportRegion||'';const title=regions.find(r=>r.id===id)?.label||'Biểu đồ';if(includeCharts)captureVisibleReportCharts(card,title).forEach((s,index)=>charts.push({key:id+':'+index,region:id,index,title:s.title,png:s.png}));if(includePhotos)reportPhotoCandidates(card).forEach(p=>photos.set(p.url,p));}setPreviewCharts(charts);setPreviewPhotos([...photos.values()]);setExcludedCharts([]);setExcludedPhotos([]);setPreview(true);setError('')}catch(e){setError(e instanceof Error?e.message:'Không tải được bản xem trước')}}
  async function download(){
@@ -233,6 +237,7 @@ export default function ScreenReportExport({packet,planRef,findings=[],root,regi
     fillEmpty(s,'Có '+omitted+' dòng hoặc ảnh ngoài giới hạn trình chiếu; xem đầy đủ trong hệ thống.',pptx)
    }
    if(photoWarnings.length){const s=sectionSlide(pptx,'MINH CHỨNG CHƯA TẢI ĐƯỢC',scope,period,next());write(s,'Có '+photoWarnings.length+' ảnh không thể đưa vào PowerPoint.',.8,2.45,11.7,.45,21,RED,true);photoWarnings.slice(0,5).forEach((warning,i)=>write(s,warning,.85,3.1+i*.58,11.5,.48,13,GREY));}
+   briefSlides(pptx,included,scope,period,next)
    const decisions=findings.filter(f=>selectedIds.has(f.id))
    actionSlides(pptx,decisions,scope,period,next)
    if(extra?.notes.trim()){
@@ -268,6 +273,8 @@ export default function ScreenReportExport({packet,planRef,findings=[],root,regi
       </button>
     })}
    </div>
+   {!!available.length&&<details className="ks-plan"><summary>Kết luận và kiến nghị từng bảng kiểm · {included.length}/{available.length}</summary>
+   {available.map(({b,i})=><label key={i} style={{display:'block'}}><input type="checkbox" disabled={busy} checked={!skipForms.includes(i)} onChange={e=>skip(e.target.checked?skipForms.filter(x=>x!==i):[...skipForms,i])}/> {b.title} · {b.rate}</label>)}</details>}
    {packet&&<div className="ks-plan"><label><input type="checkbox" disabled={busy} checked={withTeam} onChange={e=>setTeam(e.target.checked)}/> Ghép báo cáo tổ, kết luận và hướng khắc phục</label>{packet.blocks.map((b,i)=><p key={i}>{b.title} · {b.rows.length} dòng {b.chart?' · Biểu đồ chỉnh sửa được':''}</p>)}</div>}
    {plan&&plan.entries.length>0&&<div className="ks-plan"><label><input type="checkbox" checked={combine} disabled={busy} onChange={e=>attach(e.target.checked)}/> Ghép {plan.entries.length} biểu đồ tùy chỉnh và nhận xét vào bản giao ban</label>
     {combine&&<><p>Nhóm biểu đồ bổ sung độc lập với danh sách mục chi tiết bên dưới. Kiểm tra nội dung trước khi xuất.</p><ol>{plan.entries.map(e=><li key={e.i}>{e.title} · {Math.ceil(e.keys.length/8)} slide</li>)}</ol></>}</div>}

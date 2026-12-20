@@ -1,6 +1,8 @@
+import {briefSlides,type ChecklistBrief} from './checklist-brief'
 import {design,coverSlide,sectionSlide,tablePages} from './slide-design'
 import {colors,levels} from './matrix'
 export type ExportTable={
+ brief?:ChecklistBrief
  title:string;period:string;department:string;columns:string[];rows:(number|string|null)[][]
  palette?:string[];labels?:string[];accent?:string;kind?:string;slogan?:string;unit?:string;chartImage?:string;chartCaption?:string;chart?:{labels:string[];pass:(number|null)[];fail:(number|null)[];errors:number[];passed:number[]}
 }
@@ -40,6 +42,11 @@ export async function excel(data:ExportTable){
    if(label==='Cảnh báo'){const shade=(data.palette||colors)[(data.labels||levels).indexOf(String(cell.value))]||'#9ca3af';cell.font={bold:true,color:{argb:'FF'+shade.slice(1)}}}
   })
  }
+ if(data.brief){
+  const sheet=book.addWorksheet('Kết luận và kiến nghị')
+  sheet.addRows([[data.brief.title,data.period],['Kết luận',data.brief.conclusion],['Kiến nghị',data.brief.recommendation],['Ý kiến đã lưu',data.brief.opinion]])
+  sheet.columns.forEach(c=>{c.width=58;c.alignment={wrapText:true}})
+ }
  return book.xlsx.writeBuffer()
 }
 export async function powerpoint(data:ExportTable){
@@ -73,5 +80,6 @@ export async function powerpoint(data:ExportTable){
  const emphasis=Object.fromEntries((data.labels||levels).map((name,i)=>[name,(data.palette||colors)[i]?.slice(1)]))
  const rows=data.rows.map(row=>row.map((v,j)=>typeof v==='number'&&data.columns[j].endsWith('(%)')?v.toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':String(v??'—')))
  tablePages(deck,data.title,data.department,data.period,data.columns,rows,next,rows.length,emphasis)
+ if(data.brief)briefSlides(deck,[data.brief],data.department,data.period,next)
  return deck.write({outputType:'arraybuffer'}) as Promise<ArrayBuffer>
 }

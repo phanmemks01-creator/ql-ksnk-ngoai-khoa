@@ -36,8 +36,20 @@ export function ReportFilters({current,fixedDepartment,fixedPerson,selectedDepar
  const update=(v:Partial<Params>)=>setDraft({...next,...v})
  const invalid=!next.from||!next.to?'Chọn đủ ngày bắt đầu và kết thúc.':next.from>next.to?'Ngày kết thúc phải từ ngày bắt đầu trở đi.':!next.reportSection.length?'Chọn ít nhất một nội dung báo cáo.':''
  const submit=(params:Params)=>{setDraft(null);apply(params)}
+ const checks=active.reportSection.length===2&&active.reportSection.includes('matrix')&&active.reportSection.includes('checklists')
+ const choices=[...new Set([...departments,active.department].filter(Boolean))]
+ const blocked=busy||!next.from||!next.to||next.from>next.to
+ const pick=(department:string)=>submit({...next,department,person:fixedPerson||'',reportSection:defaults})
  const count=new Set(next.reportSection.map(id=>id.split(':')[0])).size
  return <form className="report-filter" onSubmit={e=>{e.preventDefault();if(!invalid&&!busy)submit(next)}}>
+  <div style={{display:'flex',flexWrap:'wrap',gap:9,alignItems:'center',gridColumn:'1/-1',paddingBottom:9}} role="group" aria-label="Loại báo cáo giao ban">
+   {!fixedDepartment&&!selectedDepartment&&<Button type="button" variant={!active.department&&!checks?'default':'outline'} disabled={blocked} onClick={()=>pick('')}>Báo cáo toàn khoa</Button>}
+   <Button type="button" variant={active.department&&!checks?'default':'outline'} disabled={blocked||!choices.length} onClick={()=>pick(fixedDepartment||next.department||choices[0])}>Báo cáo tổ</Button>
+   <select aria-label="Chọn tổ giao ban" style={{maxWidth:'100%',minHeight:36}} disabled={blocked||!!fixedDepartment} value={active.department} onChange={e=>pick(e.target.value)}>
+    <option disabled value="">Chọn tổ giao ban</option>{choices.map(d=><option key={d} value={d}>{d}</option>)}
+   </select>
+   <Button type="button" variant={checks?'default':'outline'} disabled={blocked} onClick={()=>submit({...next,reportSection:['checklists','matrix']})}>Phân tích bảng kiểm giám sát</Button>
+  </div>
   <div className="r-period">
    <div className="preset-list" role="group" aria-label="Kỳ báo cáo">
     {presets.map((name,i)=>{const dates=range(i);return <button type="button" key={name} aria-pressed={dates.from===next.from&&dates.to===next.to} onClick={()=>update(dates)}>{name}</button>})}
