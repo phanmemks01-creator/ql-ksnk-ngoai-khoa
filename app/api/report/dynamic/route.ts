@@ -6,6 +6,7 @@ import {
 import { hydrate, validate, directory } from '../../../../lib/dynamic'
 import { privateSheet } from '../../../../lib/google-sheet'
 import { sourceMetrics } from '../../../../lib/source-metrics'
+import { dailyCounts, countPeriods } from '../../../../lib/daily-counts'
 import { previousPeriod } from '../../../../lib/team-script'
 const reply = (v: unknown, status = 200) =>
   Response.json(v, { status, headers: { 'Cache-Control': 'private,no-store' } })
@@ -92,6 +93,92 @@ async function handle(req: Request) {
       to < from
     )
       return deny()
+    if (t.metric === 'count') {
+      const key = {
+        dept: d.id,
+        source_id: s.id,
+        sheet_id: s.sheet.split('/')[5],
+        tab: s.tab,
+        date_column: s.date.trim().toLowerCase(),
+      }
+      const cache = () => db().from('nk_daily_sheet_counts')
+      const { data: saved } = await cache()
+        .select('counts,captured_at')
+        .match(key)
+        .maybeSingle()
+      const cached = () => {
+        const stamp = new Date(saved!.captured_at)
+        const cutoff = new Intl.DateTimeFormat('sv-SE', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+        }).format(stamp)
+        if (from > cutoff)
+          return reply(
+            {
+              error:
+                'Bản lưu chỉ đến ' +
+                cutoff +
+                '. Dùng Đọc tại máy để bổ sung số liệu mới.',
+            },
+            422,
+          )
+        const stampText = stamp.toLocaleString('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+        })
+        return reply({
+          ...countPeriods(saved!.counts, from, to),
+          note:
+            'Bản tổng hợp Google Sheets lúc ' +
+            stampText +
+            ' (giờ Việt Nam).' +
+            (to > cutoff ? ' Kỳ này chỉ có số liệu đến ' + cutoff + '.' : ''),
+        })
+      }
+      if (saved && Date.now() - Date.parse(saved.captured_at) < 60000)
+        return cached()
+      let tab
+      try {
+        tab = await privateSheet(s.sheet, s.tab)
+      } catch {
+        tab = null
+      }
+      if (!tab) {
+        if (saved) return cached()
+        return reply(
+          {
+            error:
+              'Chưa kết nối được Google Sheets. Mở Đọc tại máy để dán cột ngày.',
+          },
+          422,
+        )
+      }
+      if (tab.name !== s.tab)
+        return reply(
+          {
+            error:
+              'GID của đường dẫn khác tên tab đã chọn. Kiểm tra lại nguồn.',
+          },
+          422,
+        )
+      let counts
+      try {
+        counts = dailyCounts(tab.rows, s.date)
+      } catch {
+        return reply(
+          { error: 'Kiểm tra tiêu đề cột ngày và định dạng ngày.' },
+          422,
+        )
+      }
+      if (Object.keys(counts).length)
+        await cache().upsert({
+          ...key,
+          counts,
+          captured_at: new Date().toISOString(),
+        })
+      return reply({
+        ...countPeriods(counts, from, to),
+        note: 'Đọc trực tiếp từ Google Sheets.',
+      })
+    }
     try {
       const tab = await privateSheet(s.sheet, s.tab)
       if (!tab)

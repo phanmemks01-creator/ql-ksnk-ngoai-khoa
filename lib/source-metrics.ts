@@ -10,7 +10,7 @@ function numberValue(raw:string){
  if(!t||!/^[-+]?\d+(?:[.,]\d+)?$/.test(t))throw Error('Ô số không hợp lệ. Định dạng số nguồn cần thống nhất và bỏ dấu phân tách hàng nghìn.')
  return Number(t.replace(',','.'))
 }
-function isoDate(raw:string){
+export function isoDate(raw:string){
  const iso=/^(\d{4})-(\d{2})-(\d{2})(?:$|[ T])/.exec(raw)
  const dmy=/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:$| )/.exec(raw)
  const key=iso?iso.slice(1).join('-'):dmy?[dmy[3],dmy[2].padStart(2,'0'),dmy[1].padStart(2,'0')].join('-'):''

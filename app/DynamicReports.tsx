@@ -56,6 +56,8 @@ function useDirectory() {
 }
 export function DynamicSettings() {
   const { teams, error } = useDirectory()
+  const savedSources = useRef(new Set<string>()),
+    savedTemplates = useRef(new Set<string>())
   const [id, pick] = useState(''),
     [config, set] = useState<Config>({ templates: [], sources: [] }),
     [rev, version] = useState(-1),
@@ -68,6 +70,10 @@ export function DynamicSettings() {
     try {
       const d = await request({ dept, edit: '1', rev: n })
       pick(dept)
+      savedSources.current = new Set(d.config.sources.map((s: Source) => s.id))
+      savedTemplates.current = new Set(
+        d.config.templates.map((t: Template) => t.id),
+      )
       set(d.config)
       if (!n) version(d.rev)
       mark(!!n)
@@ -85,8 +91,22 @@ export function DynamicSettings() {
   async function save() {
     lock(true)
     try {
+      const missing = config.sources.findIndex((s) => !s.name.trim())
+      if (missing >= 0)
+        throw Error(
+          'Nguồn thứ ' +
+            (missing + 1) +
+            ' chưa có tên. Nhập tên hoặc bấm Xóa nguồn mới.',
+        )
+      const empty = config.templates.findIndex((t) => !t.name.trim())
+      if (empty >= 0)
+        throw Error(
+          'Mẫu thứ ' + (empty + 1) + ' chưa có tên. Nhập tên hoặc xóa mẫu mới.',
+        )
       validate(config)
       const r = await request({ dept: id, edit: '1' }, { rev, config })
+      savedSources.current = new Set(config.sources.map((s) => s.id))
+      savedTemplates.current = new Set(config.templates.map((t) => t.id))
       version(r.rev)
       say('Đã lưu phiên bản ' + r.rev + '. Mở lại Báo cáo tổ để cập nhật.')
       mark(false)
@@ -216,6 +236,26 @@ export function DynamicSettings() {
                 {s.name || 'Nguồn mới'} ·{' '}
                 {templates.filter((t) => t.source === s.id).length} mẫu
               </summary>
+              {!savedSources.current.has(s.id) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (templates.some((t) => t.source === s.id)) {
+                      say(
+                        'Hãy chuyển các mẫu dùng nguồn này sang nguồn khác hoặc xóa mẫu mới trước.',
+                      )
+                      return
+                    }
+                    if (confirm('Chỉ xóa nguồn mới chưa lưu này?'))
+                      change({
+                        templates,
+                        sources: sources.filter((v) => v.id !== s.id),
+                      })
+                  }}
+                >
+                  Xóa nguồn mới
+                </button>
+              )}
               {field(s, 'name', 'Tên nguồn')}
               {field(s, 'kind', 'Loại', {
                 sheet: 'Google Sheets riêng tư',
@@ -252,6 +292,20 @@ export function DynamicSettings() {
                   {i + 1}. {t.name || 'Mẫu mới'} ·{' '}
                   {t.enabled ? 'Đang dùng' : 'Đang tắt'}
                 </summary>
+                {!savedTemplates.current.has(t.id) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (confirm('Chỉ xóa mẫu mới chưa lưu này?'))
+                        change({
+                          sources,
+                          templates: templates.filter((v) => v.id !== t.id),
+                        })
+                    }}
+                  >
+                    Xóa mẫu mới
+                  </button>
+                )}
                 {field(t, 'name', 'Tên mẫu')}
                 {field(t, 'enabled', 'Bật trong báo cáo tổ')}
                 {field(t, 'source', 'Nguồn', {
@@ -550,7 +604,8 @@ function ItemView({
     [busy, lock] = useState(false)
   const team = t.legacy || d.id
   const url = t.url + '?' + new URLSearchParams({ team, from, to })
-  const period = from && to && from <= to ? previousPeriod(from, to) : {from:'',to:''}
+  const period =
+    from && to && from <= to ? previousPeriod(from, to) : { from: '', to: '' }
   function toggle(selected: boolean) {
     try {
       if (record) update({ ...record, selected })
@@ -564,7 +619,8 @@ function ItemView({
     invalidate(true)
     say('Đang kiểm tra…')
     try {
-      if(!period.from)throw Error('Chọn ngày bắt đầu và kết thúc.')
+      if (!period.from) throw Error('Chọn ngày bắt đầu và kết thúc.')
+      let note = ''
       let blocks: Block[]
       if (t.kind === 'web') {
         let text = raw.trim()
@@ -611,6 +667,7 @@ function ItemView({
             from,
             to,
           })
+          note = v.note || ''
           a = v.x
           b = v.prior
         }
@@ -643,7 +700,7 @@ function ItemView({
           b = metric(prior)
         }
         if (a == null || !Number.isFinite(a))
-          throw Error('Chưa có giá trị hợp lệ trong kỳ này.')
+          throw Error(note + ' Chưa có giá trị hợp lệ trong kỳ này.')
         if (t.formula.includes('y') && (!y.trim() || (b != null && !py.trim())))
           throw Error('Nhập đủ giá trị y.')
         blocks = [
@@ -657,6 +714,11 @@ function ItemView({
           ),
         ]
       }
+      if (note)
+        blocks = blocks.map((b) => ({
+          ...b,
+          analysis: b.analysis + ' ' + note,
+        }))
       const signature = JSON.stringify([
         d.id,
         t.kind,
