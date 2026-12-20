@@ -12,7 +12,7 @@ export default function TaskDeadlineBoard({rows,onEdit,onCreate,variant='tasks'}
   const groups={overdue:[],today:[],week:[],nextWeek:[],fortnight:[],later:[],noDate:[],done:[]} as Record<BoardColumn,BoardTask[]>;
   for(const row of rows)groups[taskColumn(row,today)].push(row);
   return <section className="deadline-board" aria-label={reminders?"Bảng nhắc việc theo thời hạn":"Bảng công việc theo thời hạn"}>
-    <div className="deadline-board-caption"><div><strong>BẢNG THỜI HẠN</strong><p>{rows.length} {itemLabel} theo bộ lọc hiện tại · Nhấn vào thẻ để xem và cập nhật</p></div><span>Hôm nay: {today.split('-').reverse().join('/')} · Giờ Việt Nam</span></div>
+    <div className="deadline-board-caption"><div><strong>BẢNG THỜI HẠN</strong><p>Nhấn vào thẻ {itemLabel} để xem và cập nhật</p></div><span>Hôm nay: {today.split('-').reverse().join('/')} · Giờ Việt Nam</span></div>
     <div className="deadline-board-scroll" tabIndex={0} aria-label="Cuộn ngang để xem các cột thời hạn">
       {BOARD_COLUMNS.map(column=><section className="deadline-column" key={column.id} aria-label={reminders?reminderLabels[column.id]:column.label}>
         <h3 style={{background:column.color}}><span>{reminders?reminderLabels[column.id]:column.label}</span><b>{groups[column.id].length}</b></h3>
