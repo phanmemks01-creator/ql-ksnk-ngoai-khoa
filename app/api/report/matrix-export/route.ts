@@ -1,9 +1,11 @@
+import {measured} from '../../../../lib/cpu-budget'
 import {scopedReport} from '../../../../lib/report-access'
 import {actor,db} from '../../../../lib/auth'
 import {GET as report} from '../../modules/route'
 import {columns,defaults,dimensions,levels,ranked,severity,type Dimension,type Mark} from '../../../../lib/matrix'
 import {excel,powerpoint} from '../../../../lib/export-matrix'
-export async function POST(req:Request){
+export async function POST(req:Request){return measured(()=>handlePost(req))}
+async function handlePost(req:Request){
  const user=await actor()
  if(!user||req.headers.get('origin')!==new URL(req.url).origin)return Response.json({error:'Thiếu quyền xuất báo cáo'},{status:403})
  const {format,code,filters,dimension,kind,limit,mode,chartImage,chartCaption}=await req.json()

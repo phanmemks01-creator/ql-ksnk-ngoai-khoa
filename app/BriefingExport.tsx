@@ -1,4 +1,5 @@
-'use client'
+'use client';
+import {exportRequest} from '../lib/load-policy'
 import {themes,type ThemeKey} from '../lib/slide-design'
 import {useState} from 'react'
 import {sectionTitles,type SectionKey} from '../lib/briefing-sections'
@@ -8,7 +9,7 @@ export default function BriefingExport({filters,options,theme}:{theme:ThemeKey;f
  const keys=order.filter(k=>!hidden.includes(k))
  async function download(format:string){
   setBusy(true);message('')
-  try{const r=await fetch('/api/report/briefing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({format,layout,keys,departments:selected,filters,theme})});if(!r.ok)throw Error('Không xuất được báo cáo. Kiểm tra lựa chọn và quyền xuất.')
+  try{const r=await exportRequest('/api/report/briefing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({format,layout,keys,departments:selected,filters,theme})});if(!r.ok)throw Error('Không xuất được báo cáo. Kiểm tra lựa chọn và quyền xuất.')
    const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download='Giao-ban-KSNK.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)
   }catch(e){message(String(e))}finally{setBusy(false)}
  }

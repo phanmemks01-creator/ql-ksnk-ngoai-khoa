@@ -1,3 +1,4 @@
+import {measured} from '../../../lib/cpu-budget'
 import {effectiveTaskCompleted} from '../../../lib/task-evaluation';
 import {managedDepartments,managesDepartment} from '../../../lib/feature-permissions';
 import {staffPosition,staffEmploymentStatus,roleAllowedByPosition} from '../../../lib/staff-roles';
@@ -359,7 +360,8 @@ async function dispatch(req:Request){
  }
  throw new Fail('Thao tác không hợp lệ');
 }
-export async function POST(req:Request){
+export async function POST(req:Request){return measured(()=>handlePost(req))}
+async function handlePost(req:Request){
  try{return Response.json(await dispatch(req),{headers:{'Cache-Control':'private, no-store'}});}
  catch(e){if(e instanceof Fail)return Response.json({error:e.message},{status:e.status});
  console.error('connect',typeof e==='object'&&e&&'code'in e?e.code:'request');

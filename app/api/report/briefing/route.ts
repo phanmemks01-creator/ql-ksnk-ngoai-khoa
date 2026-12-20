@@ -1,3 +1,4 @@
+import {measured} from '../../../../lib/cpu-budget'
 import {design,coverSlide,sectionSlide,summarySlide,tablePages,palette,themes} from '../../../../lib/slide-design'
 import {actor,db} from '../../../../lib/auth'
 import {featureScope,inFeatureScope,managedDepartments} from '../../../../lib/feature-permissions'
@@ -41,7 +42,8 @@ function addBriefingChartSlides(deck:any,section:Section,scope:string,period:str
     valAxisMinVal:0,valAxisMaxVal:100,showValue:false})
  }
 }
-export async function POST(req:Request){
+export async function POST(req:Request){return measured(()=>handlePost(req))}
+async function handlePost(req:Request){
  const user=await actor()
  if(!user||req.headers.get('origin')!==new URL(req.url).origin)return Response.json({error:'Thiếu quyền xuất báo cáo tổng hợp'},{status:403})
  const exportScope=await featureScope(user,'reports','export')

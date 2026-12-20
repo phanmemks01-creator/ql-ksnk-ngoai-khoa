@@ -2,7 +2,7 @@ const assert=require('node:assert/strict')
 const ts=require('typescript')
 const fs=require('node:fs')
 const current='app/api/modules/route.ts'
-const fields= ['text','norm','same','num','numberOr','pick','fieldLabel','ymd','inRange','checklist','checklistConfig','checklistConfigFor','checklistRank','checklistKpi','checklistParityRow','formMaster','criterion','checklistDetail','formIndex','collectDetails','buildChecklistParity','hasAssignee','computeKpi','taskScoreOf','rankFor','checklistPage','hospitalRow']
+const fields= ['text','norm','same','num','numberOr','pick','fieldLabel','ymd','inRange','checklist','checklistConfig','checklistConfigFor','checklistRank','checklistKpi','checklistParityRow','formMaster','criterion','checklistDetail','formIndex','derived','collectDetails','buildChecklistParity','hasAssignee','computeKpi','taskScoreOf','rankFor','checklistPage','hospitalRow']
 const read=f=>fs.readFileSync(f,'utf8')
 const headers=Array.from({length:775},(_,i)=>({row_no:i+1,data:{'Mã phiếu':'GS-'+i,'Ngày giám sát':i%2?'2026-12-12':'2026-11-10','Bộ phận':i%3?'A':'B','Họ tên':'NV'+(i%35),'Mã mẫu phiếu':'P1','Điểm KPI':i%6-2}}))
 const details=Array.from({length:5442},(_,i)=>({row_no:i+1,data:{'Mã phiếu':'GS-'+(i%775),'Kết quả':'Đạt','Nội dung tiêu chí':'Test','STT':1}}))

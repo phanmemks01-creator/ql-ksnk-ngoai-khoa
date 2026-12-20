@@ -1,4 +1,5 @@
-'use client'
+'use client';
+import {exportRequest} from '../lib/load-policy'
 import dynamic from 'next/dynamic'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {columns,dimensions,ranked,colors,defaults,identify,levels,severity,type Dimension,type Mark,type Metric} from '../lib/matrix'
@@ -21,7 +22,7 @@ export default function MatrixExplorer({marks,form,code,filters,canExport}:{mark
    if(needsImage&&(!chartImage||!chartImage.startsWith('data:image/png;base64,')))
     throw Error('Biểu đồ chưa vẽ xong. Hãy thử xuất lại sau khi biểu đồ hiển thị.')
    const chartCaption=[dimensions[dimension],charts[kind as keyof typeof charts]||kind,limit?'Top '+limit:'Tất cả'].join(' · ')
-   const response=await fetch('/api/report/matrix-export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({format,filters,code,dimension,kind,limit,mode,chartImage,chartCaption})})
+   const response=await exportRequest('/api/report/matrix-export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({format,filters,code,dimension,kind,limit,mode,chartImage,chartCaption})})
    if(!response.ok)throw Error('Không xuất được báo cáo. Hãy kiểm tra quyền và kết nối.')
    const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download=code+'-ma-tran.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)
   }catch(e){setError(String(e))}finally{setBusy(false)}
