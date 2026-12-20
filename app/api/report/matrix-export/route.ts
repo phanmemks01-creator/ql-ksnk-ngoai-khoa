@@ -1,3 +1,4 @@
+import {checklistBriefs} from '../../../../lib/checklist-brief'
 import {measured} from '../../../../lib/cpu-budget'
 import {scopedReport} from '../../../../lib/report-access'
 import {actor,db} from '../../../../lib/auth'
@@ -30,7 +31,7 @@ async function handlePost(req:Request){
    return Response.json({error:'Dữ liệu ảnh biểu đồ không hợp lệ.'},{status:400})
   chartPng=chartImage
  }
- const data={chartImage:chartPng,chartCaption:typeof chartCaption==='string'?chartCaption.slice(0,180):'',palette:scale.colors,labels:scale.labels,kind,accent:reportData.reportHero?.accent,slogan:reportData.reportHero?.slogan,chart:{labels:rankedRows.map(r=>r.label),pass:rankedRows.map(r=>r.passRate),fail:rankedRows.map(r=>r.errorRate),errors:rankedRows.map(r=>r.errors),passed:rankedRows.map(r=>r.pass)},title:[reportData.reportHero?.title,matrix.formName,dimensions[dimension as Dimension]].filter(Boolean).join(' · '),period:[filters?.from,filters?.to].join(' – '),department:reportData.reportHero?.department||filters?.department||'Ngoại khoa 115 Nghệ An',columns,rows}
+ const data={brief:checklistBriefs({...reportData,filters,formMatrices:[matrix]})[0],chartImage:chartPng,chartCaption:typeof chartCaption==='string'?chartCaption.slice(0,180):'',palette:scale.colors,labels:scale.labels,kind,accent:reportData.reportHero?.accent,slogan:reportData.reportHero?.slogan,chart:{labels:rankedRows.map(r=>r.label),pass:rankedRows.map(r=>r.passRate),fail:rankedRows.map(r=>r.errorRate),errors:rankedRows.map(r=>r.errors),passed:rankedRows.map(r=>r.pass)},title:[reportData.reportHero?.title,matrix.formName,dimensions[dimension as Dimension]].filter(Boolean).join(' · '),period:[filters?.from,filters?.to].join(' – '),department:reportData.reportHero?.department||filters?.department||'Ngoại khoa 115 Nghệ An',columns,rows}
  const bytes=format==='xlsx'?await excel(data):await powerpoint(data)
  return new Response(bytes as ArrayBuffer,{headers:{'Content-Type':format==='xlsx'?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'application/vnd.openxmlformats-officedocument.presentationml.presentation','Content-Disposition':'attachment; filename="ma-tran.'+format+'"','Cache-Control':'private, no-store'}})
 }

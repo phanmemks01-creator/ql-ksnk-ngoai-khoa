@@ -1,3 +1,4 @@
+import {briefSlides,checklistBriefs} from '../../../../lib/checklist-brief'
 import {measured} from '../../../../lib/cpu-budget'
 import {finding,type Topic} from '../../../../lib/report-actions'
 import {actionSlides,design,coverSlide,sectionSlide,summarySlide,tablePages,palette,themes} from '../../../../lib/slide-design'
@@ -76,7 +77,7 @@ async function handlePost(req:Request){
   const data=await response.json()
   const linked:Record<SectionKey,Topic[]>={overview:['overview'],tasks:['tasks'],issues:['incidents','issues'],errors:['routine','sudden'],staff:['matrix'],content:['matrix'],opinions:['opinions'],next:['next-week']}
   const findings=[...new Set((keys as SectionKey[]).flatMap(k=>linked[k]))].map(id=>finding(id,data))
-  groups.push({findings,metrics:briefingMetrics(data.summary||{}),progress:departmentProgress(data.rows||[]),name:[data.reportHero?.department||data.filters?.department||department||'Toàn khoa KSNK',data.filters?.person].filter(Boolean).join(' · '),title:data.reportHero?.title||'Báo cáo giao ban KSNK',slogan:data.reportHero?.slogan||'',accent:(data.reportHero?.accent||'#17416F').slice(1),sections:sections(data,keys,settings.data?.data?.scale||defaults)})
+  groups.push({briefs:keys.includes('content')||keys.includes('staff')?checklistBriefs(data):[],findings,metrics:briefingMetrics(data.summary||{}),progress:departmentProgress(data.rows||[]),name:[data.reportHero?.department||data.filters?.department||department||'Toàn khoa KSNK',data.filters?.person].filter(Boolean).join(' · '),title:data.reportHero?.title||'Báo cáo giao ban KSNK',slogan:data.reportHero?.slogan||'',accent:(data.reportHero?.accent||'#17416F').slice(1),sections:sections(data,keys,settings.data?.data?.scale||defaults)})
  }
  const period=[filters?.from,filters?.to].join(' – ')
  let bytes:ArrayBuffer
@@ -91,6 +92,11 @@ async function handlePost(req:Request){
    ws.addRows([[g.title],[g.name,period],[sec.title],sec.columns,...sec.rows])
    ws.views=[{state:'frozen',ySplit:titleRow}];ws.columns.forEach(c=>{c.width=24;c.alignment={wrapText:true}})
    ws.getRow(titleRow).font={bold:true};sec.columns.forEach((name,j)=>{if(name.endsWith('(%)'))for(let i=titleRow+1;i<=ws.rowCount;i++){const cell=ws.getCell(i,j+1);if(typeof cell.value==='number'){cell.value/=100;cell.numFmt='0.0%'}}})
+  }
+  for(const g of groups)if(g.briefs.length){
+   const sheet=book.addWorksheet((book.worksheets.length+1)+' Kết luận bảng kiểm')
+   sheet.addRows([[g.name,period],['Bảng kiểm','Tỷ lệ đạt','Kết luận','Kiến nghị','Ý kiến đã lưu'],...g.briefs.map(b=>[b.title,b.rate,b.conclusion,b.recommendation,b.opinion])])
+   sheet.columns.forEach(c=>{c.width=38;c.alignment={wrapText:true}})
   }
   bytes=await book.xlsx.writeBuffer() as ArrayBuffer
  }else{
@@ -119,6 +125,7 @@ async function handlePost(req:Request){
     const heading=sec.title+(limited.length<sec.rows.length?' · '+limited.length+' dòng đầu':'')
     tablePages(deck,heading,g.name,period,sec.columns,rows,next,sec.rows.length,emphasis)
    }
+   briefSlides(deck,g.briefs,g.name,period,next)
    actionSlides(deck,g.findings,g.name,period,next)
   }
   bytes=await deck.write({outputType:'arraybuffer'}) as ArrayBuffer
