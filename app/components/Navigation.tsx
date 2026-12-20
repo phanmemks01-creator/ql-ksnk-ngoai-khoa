@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion'
 import { LayoutDashboard, ListChecks, NotebookPen, TriangleAlert, CalendarDays, ClipboardCheck,
   ChartNoAxesCombined, Users, Gauge, Settings2, Bell, PanelLeft, ShieldPlus, X,
@@ -55,10 +55,12 @@ export function Navigation({menu,active,open,toggle,onSelect,settings,connected,
     {menu.map(item=>{
      const Icon=icons[item.key], selected=(active||'home')===item.key
      const label=menuLabels[item.key]===item.label?titles[item.key]:item.label
-     return <button key={item.key} type="button" data-module={item.key} aria-current={selected?'page':undefined} onClick={()=>onSelect(item.key)}>
+     return <Fragment key={item.key}>
+     {admin&&item.key==='settings'&&<a href="/ngoai-khoa/bo-phan"><Users size={19}/><span>Cài đặt tên bộ phận</span></a>}
+     <button type="button" data-module={item.key} aria-current={selected?'page':undefined} onClick={()=>onSelect(item.key)}>
       {selected&&<m.i className="rail-active" layoutId="menu-highlight" transition={{duration:reduce?0:.18}}/>}
       <Icon size={19}/><span>{label}</span>
-     </button>
+     </button></Fragment>
     })}
     <p>Phối hợp</p>
     <a href="/ngoai-khoa?work=meeting"><CalendarDays size={19}/>Lịch họp</a>

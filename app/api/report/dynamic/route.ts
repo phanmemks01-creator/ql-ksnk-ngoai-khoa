@@ -1,4 +1,4 @@
-import {measured} from '../../../../lib/cpu-budget'
+import { measured } from '../../../../lib/cpu-budget'
 import { actor, db } from '../../../../lib/auth'
 import {
   featureScope,
@@ -79,8 +79,9 @@ async function handle(req: Request) {
   }
   if (editing) return reply({ rev, config })
   if (q.has('metric')) {
+    const trial = u.admin && q.get('trial') === '1'
     const t = config.templates.find(
-        (x) => x.enabled && x.id === q.get('metric'),
+        (x) => (trial || x.enabled) && x.id === q.get('metric'),
       ),
       s = config.sources.find((x) => x.id === t?.source)
     if (!s || !t || s.kind !== 'sheet' || t.script || reqRev !== rev)
@@ -134,7 +135,7 @@ async function handle(req: Request) {
             (to > cutoff ? ' Kỳ này chỉ có số liệu đến ' + cutoff + '.' : ''),
         })
       }
-      if (saved && Date.now() - Date.parse(saved.captured_at) < 60000)
+      if (!trial && saved && Date.now() - Date.parse(saved.captured_at) < 60000)
         return cached()
       let tab
       try {
@@ -143,7 +144,7 @@ async function handle(req: Request) {
         tab = null
       }
       if (!tab) {
-        if (saved) return cached()
+        if (!trial && saved) return cached()
         return reply(
           {
             error:
@@ -169,7 +170,7 @@ async function handle(req: Request) {
           422,
         )
       }
-      if (Object.keys(counts).length)
+      if (!trial && Object.keys(counts).length)
         await cache().upsert({
           ...key,
           counts,
@@ -182,11 +183,11 @@ async function handle(req: Request) {
     }
     try {
       const tab = await privateSheet(s.sheet, s.tab)
-      if (!tab)
+      if (!tab || tab.name !== s.tab)
         return reply(
           {
             error:
-              'Máy chủ chưa có tài khoản Google Sheets. Dùng nguồn thủ công hoặc Apps Script giới hạn truy cập.',
+              'Kiểm tra kết nối Google Sheets, mã GID và tên tab. Dùng nguồn thủ công hoặc Apps Script giới hạn truy cập.',
           },
           422,
         )
@@ -245,5 +246,9 @@ const run = (r: Request) =>
       503,
     ),
   )
-export async function GET(req:Request){return measured(()=>run(req))}
-export async function POST(req:Request){return measured(()=>run(req))}
+export async function GET(req: Request) {
+  return measured(() => run(req))
+}
+export async function POST(req: Request) {
+  return measured(() => run(req))
+}

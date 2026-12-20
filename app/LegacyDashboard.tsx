@@ -43,8 +43,8 @@ import ScreenReportExport from './ScreenReportExport';
 import BriefingExport from './BriefingExport';
 import MenuSettings from './MenuSettings';
 import {DynamicSettings,DynamicPanel} from './DynamicReports';
-import {ScriptSettings} from './TeamScripts';
-import {SourceSettings} from './ReportSources';
+
+import {GeneralSettings} from './PasswordSettings';
 import {defaultMenu,normalizeMenu,type MenuItem} from '../lib/menu';
 import MatrixExplorer from './MatrixExplorer';
 import MatrixSettings from './MatrixSettings';
@@ -502,9 +502,9 @@ function ModuleSummary({module,payload}:{module:string;payload:AnyRecord}){
 }
 function ConfigPanel(){
  const [index,set]=useState(0)
- const components=[DynamicSettings,ScriptSettings,SourceSettings,MenuSettings,ReportTemplates,MatrixSettings,PasswordSettings,CpuSettings]
+ const components=[DynamicSettings,GeneralSettings,MenuSettings,ReportTemplates,MatrixSettings,PasswordSettings,CpuSettings]
  const Active=components[index]
- return <div className="config-grid"><nav className="config-nav" aria-label="Nhóm cài đặt">{['Báo cáo động','Tập lệnh cũ','Đơn vị và dữ liệu','Thanh điều hướng','Mẫu báo cáo','Ma trận giám sát','Mật khẩu','Cảnh báo CPU'].map((label,i)=><button key={label} aria-pressed={index===i} onClick={()=>set(i)}>{label}</button>)}</nav><div className="config-body"><Active/></div></div>
+ return <div className="config-grid"><nav className="config-nav" aria-label="Nhóm cài đặt">{['Đường link báo cáo','Tên đơn vị và logo','Thanh điều hướng','Mẫu báo cáo','Ma trận giám sát','Mật khẩu','Cảnh báo CPU'].map((label,i)=><button key={label} aria-pressed={index===i} onClick={()=>set(i)}>{label}</button>)}</nav><div className="config-body"><Active/></div></div>
 }
 function Explorer({module,rows,choose}:{module:string;rows:AnyRecord[];choose?:(r:AnyRecord)=>void}){
  const [q,search]=useState(''),[tab,filter]=useState(''),[count,more]=useState(6)
