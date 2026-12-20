@@ -1,49 +1,121 @@
-import {featureScope,managedDepartments} from '../../../../lib/feature-permissions'
-import {actor,db} from '../../../../lib/auth'
-import {teamFor,keys,validPackage,type Unit,type Package} from '../../../../lib/team-script'
-const source='CAI_DAT_SCRIPT_TO_NGOAI_KHOA'
-const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
-async function read(key:Unit){
- const {data,error}=await db().from('nk_legacy_rows').select('data').eq('sheet_name',source).eq('row_no',keys.indexOf(key)+1).maybeSingle()
- if(error)throw error
- return data?.data as {config:Package;version:string}|undefined
-}
-export async function GET(req:Request){
- const user=await actor(),params=new URL(req.url).searchParams,key=params.get('key') as Unit
- if(!user||!keys.includes(key))return reply({error:'Thiếu quyền báo cáo tổ'},403)
- const editing=params.get('config')==='1'
- if(editing&&!user.admin)return reply({error:'Chỉ quản trị viên được đọc mã'},403)
- try{
-  if(!editing&&!user.admin){
-   const scope=await featureScope(user,'reports','view')
-   if(scope!=='hospital'&&!(scope==='team'&&managedDepartments(user).some(d=>teamFor(d)===key)))return reply({error:'Ngoài phạm vi tổ'},403)
+// Compatibility for older tabs. The original rows are a read-only archive.
+// Only the initial migrated template represents the legacy single-script slot.
+import { actor, db } from '../../../../lib/auth'
+import {
+  featureScope,
+  managesDepartment,
+} from '../../../../lib/feature-permissions'
+import { directory, hydrate, validate } from '../../../../lib/dynamic'
+import { keys, validPackage, type Unit } from '../../../../lib/team-script'
+
+const reply = (data: unknown, status = 200) =>
+  Response.json(data, {
+    status,
+    headers: { 'Cache-Control': 'private,no-store' },
+  })
+const deny = () =>
+  reply({ error: 'Không có quyền truy cập tập lệnh này.' }, 403)
+const conflict = () =>
+  reply(
+    {
+      error:
+        'Cấu hình đã thay đổi. Giữ lại nội dung đang nhập và mở Cài đặt → Đường link báo cáo ở thẻ mới.',
+    },
+    409,
+  )
+async function handle(req: Request) {
+  const user = await actor(),
+    params = new URL(req.url).searchParams
+  const write = req.method === 'POST',
+    editing = write || params.get('config') === '1'
+  if (
+    !user ||
+    (editing && !user.admin) ||
+    (write && req.headers.get('origin') !== new URL(req.url).origin)
+  )
+    return deny()
+  const b = write ? await req.json().catch(() => null) : null
+  const key = (write ? b?.key : params.get('key')) as Unit
+  if (!keys.includes(key)) return deny()
+  const client = db(),
+    versions = () => client.from('nk_report_versions')
+  const original = await versions()
+    .select('dept')
+    .eq('rev', 1)
+    .contains('config', { templates: [{ id: 'initial', legacy: key }] })
+    .maybeSingle()
+  if (original.error) throw Error()
+  if (!original.data) return deny()
+  const dept = original.data.dept
+  const catalog = await client
+    .from('nk_legacy_rows')
+    .select('legacy_id,data')
+    .eq('sheet_name', 'DM_BOPHAN')
+    .eq('legacy_id', dept)
+  if (catalog.error) throw Error()
+  const d = directory(catalog.data || []).find((v) => v.id === dept)
+  if (!d) return deny()
+  if (!user.admin) {
+    const scope = await featureScope(user, 'reports', 'view')
+    if (
+      scope !== 'hospital' &&
+      !(scope === 'team' && managesDepartment(user, d.name))
+    )
+      return deny()
   }
-  const data=await read(key)
-  if(!editing)return reply({url:data?.config.enabled&&validPackage(data.config)?data.config.url:''})
-  if(data)return reply(data)
-  let sheet=''
-  if(key==='cssd'){
-   const r=await db().from('nk_legacy_rows').select('data').eq('sheet_name','CAI_DAT_HE_THONG').eq('row_no',1).maybeSingle()
-   const cfg=r.data?.data||{}
-   const v=String(cfg['Đường link dữ liệu DỤNG CỤ']||cfg.BC_CSSD_SOURCE_URL||cfg['Đường link báo cáo DỤNG CỤ']||'')
-   if(v.startsWith('https://docs.google.com/spreadsheets/d/'))sheet=v
-   else if(/^[\w-]{20,}$/.test(v))sheet='https://docs.google.com/spreadsheets/d/'+v+'/edit'
+  const latest = await versions()
+    .select('rev,config')
+    .eq('dept', dept)
+    .order('rev', { ascending: false })
+    .limit(1)
+    .single()
+  if (latest.error || !latest.data) throw Error()
+  const { rev } = latest.data,
+    config = hydrate(latest.data.config)
+  const t = config.templates.find((v) => v.id === 'initial' && v.legacy === key)
+  if (!t) return conflict()
+  const s = config.sources.find((v) => v.id === t.source)
+  const version = dept + '-' + rev
+  const url = t.url || s?.url || ''
+  const enabled = t.enabled && (t.script || s?.kind === 'web')
+  if (!editing) return reply({ url: enabled ? url : '' })
+  if (!write)
+    return reply({
+      version,
+      config: {
+        enabled,
+        url,
+        code: t.code,
+        html: t.html,
+        sheet: s?.sheet || '',
+      },
+    })
+  if (b.version !== version || !s) return conflict()
+  if (!validPackage(b.config))
+    return reply({ error: 'Kiểm tra URL /exec và hai tệp.' }, 400)
+  // An older client cannot safely edit a shared source, or repurpose a non-script template.
+  if (b.config.sheet !== s.sheet || (!t.script && s.kind !== 'web'))
+    return conflict()
+  t.html = b.config.html
+  t.code = b.config.code
+  t.enabled = b.config.enabled
+  if (b.config.url !== url) t.url = b.config.url
+  try {
+    validate(config)
+  } catch {
+    return reply({ error: 'Kiểm tra cấu hình trong Đường link báo cáo.' }, 400)
   }
-  return reply({version:null,sheet})
- }catch{return reply({error:'Chưa đọc được cấu hình'},503)}
+  const result = await versions().insert({
+    dept,
+    rev: rev + 1,
+    author: user.id,
+    config,
+  })
+  return result.error ? conflict() : reply({ version: dept + '-' + (rev + 1) })
 }
-export async function POST(req:Request){
- const user=await actor()
- if(!user?.admin||req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Thiếu quyền cài đặt'},403)
- const b=await req.json().catch(()=>null)
- if(!b||!keys.includes(b.key)||!validPackage(b.config)||!(b.version===null||typeof b.version==='string'))return reply({error:'Kiểm tra đường dẫn và hai tệp. Bật báo cáo cần URL /exec, Code.gs và Index.html.'},400)
- const {sheet,url,code,html,enabled}=b.config
- const data={config:{sheet,url,code,html,enabled},version:crypto.randomUUID(),updatedBy:user.id}
- try{
-  const row=keys.indexOf(b.key)+1,table=db().from('nk_legacy_rows')
-  const q=b.version?table.update({data}).eq('sheet_name',source).eq('row_no',row).eq('data->>version',b.version):table.insert({sheet_name:source,row_no:row,legacy_id:b.key,data})
-  const result=await q.select('row_no').maybeSingle()
-  if(result.error||!result.data)return reply({error:'Không lưu được. Tải lại và kiểm tra phiên bản cấu hình.'},409)
-  return reply({version:data.version})
- }catch{return reply({error:'Chưa lưu được cấu hình.'},503)}
-}
+const run = (req: Request) =>
+  handle(req).catch(() =>
+    reply({ error: 'Không đọc được phiên bản báo cáo.' }, 503),
+  )
+export const GET = run
+export const POST = run

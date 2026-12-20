@@ -32,7 +32,9 @@ export function validatePacket(data:Packet,team:string,from:string,to:string){
  }
  return data
 }
-export function sample(key:Unit,sheet:string):Package{
+export function sample(key:string,sheet:string):Package{
+ if(!/^[a-zA-Z0-9:_-]+$/.test(key))throw Error('Mã bộ phận không hợp lệ.')
+ const title=keys.includes(key as Unit)?units[key as Unit]:'Báo cáo '+key
  const id=sheet.match(/\/d\/([\w-]+)/)?.[1]||'DIEN_ID_BANG_TINH'
  return {sheet,url:'',enabled:false,code:`// Triển khai Web App chạy bằng quyền người truy cập, giới hạn trong đơn vị.
 // Mỗi tổ thay hàm phanTich theo nghiệp vụ riêng. Không ghi mật khẩu hoặc khóa vào đây.
@@ -51,12 +53,12 @@ function doGet(e) {
   if(e.parameter.format === "json") return ContentService.createTextOutput(JSON.stringify(report)).setMimeType(ContentService.MimeType.JSON)
   const page = HtmlService.createTemplateFromFile('Index')
   page.json = JSON.stringify(report)
-  return page.evaluate().setTitle('${units[key]}')
+  return page.evaluate().setTitle('${title}')
 }`,html:`<!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><base target="_top">
 <style>body{font:16px Arial;color:#123966;margin:4%}table{border-collapse:collapse}td{padding:10px;border-bottom:1px solid #ccdcef}textarea{width:100%}</style>
 </head><body>
-<h2>${units[key]}</h2>
+<h2>${title}</h2>
 <p>Sao chép kết quả về Báo cáo mới để ghép vào PowerPoint.</p>
 <textarea id="result" rows="5" readonly onclick="this.select()"><?= json ?></textarea>
 <div id="view"></div>

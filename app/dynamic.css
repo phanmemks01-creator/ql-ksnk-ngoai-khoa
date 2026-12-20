@@ -62,3 +62,5 @@
 .dyn progress {
   width: 100%;
 }
+.dyn .script-editor{border-left:3px solid #2473b6;padding:6px 14px;margin-block:12px}.dyn .script-editor textarea{font:13px/1.5 monospace;white-space:pre;overflow:auto;background:#112640;color:#f3f8ff}.dyn details[id^=template-]{scroll-margin-top:90px}.dyn .script-nav button{background:#056c68}
+.dyn .report-guide{padding:12px;background:rgba(42,127,200,.06);border-radius:12px;margin:10px 0}.dyn .report-guide li{margin-bottom:7px;line-height:1.5}.dyn .report-guide summary{font-weight:700;cursor:pointer}

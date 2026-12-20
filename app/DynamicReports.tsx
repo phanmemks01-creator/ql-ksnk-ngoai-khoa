@@ -19,6 +19,7 @@ import {
 } from '../lib/team-script'
 import { sourceMetrics } from '../lib/source-metrics'
 import './dynamic.css'
+import { ScriptEditor } from './TeamScripts'
 type Dept = { id: string; name: string }
 type Row = Record<string, any>
 async function request(args: Record<string, string> = {}, body?: unknown) {
@@ -189,11 +190,50 @@ export function DynamicSettings() {
   }
   return (
     <section className="dyn panel-card">
-      <h2>Báo cáo động theo bộ phận</h2>
+      <h2>Đường link báo cáo theo bộ phận</h2>
       <p>
-        Chọn bộ phận, tạo nguồn dùng chung, sau đó tạo và bật từng mẫu. Mỗi lần
-        lưu tạo một phiên bản mới.
+        Chọn bộ phận để quản lý nguồn, mẫu và tập lệnh trong cùng một phiên bản.
+        Các tệp đã chuyển nằm ngay trong mẫu của tổ.
       </p>
+      <details className="report-guide">
+        <summary>Hướng dẫn cài đặt và chạy thử</summary>
+        <ol>
+          <li>
+            Chọn bộ phận. Mở nguồn đã có để sửa đường dẫn. Chỉ thêm nguồn khi
+            cần bộ dữ liệu khác.
+          </li>
+          <li>
+            Với Google Sheets, mở đúng tab, sao chép liên kết có gid và điền
+            chính xác tên tab cùng tiêu đề cột ngày. Giữ quyền riêng tư của bảng
+            tính.
+          </li>
+          <li>
+            Mở mẫu để chọn nguồn, cách tính, đơn vị, chu kỳ và chỉ tiêu. Ví dụ
+            với Tổ Dụng cụ, mở Khối lượng xử lý, kiểm tra đơn vị bộ và chu kỳ
+            Ngày.
+          </li>
+          <li>
+            Với Apps Script, mở tập lệnh hoặc thêm mẫu. Lưu Code.gs và
+            Index.html, triển khai Web App trong Google Apps Script với quyền
+            phù hợp và dán URL kết thúc bằng /exec. Không đưa mật khẩu vào mã.
+            Lưu ở đây chỉ lưu phiên bản.
+          </li>
+          <li>
+            Với Supabase, chọn chỉ số công việc hoặc giám sát. Với nhập thủ
+            công, nhập giá trị kỳ này và kỳ trước khi thử.
+          </li>
+          <li>
+            Chọn Lưu phiên bản mới. Mở Chạy thử dưới tên mẫu, chọn ngày và chạy.
+            Nếu không đọc được Sheets, kiểm tra quyền, gid và cột ngày. Nếu Web
+            App yêu cầu đăng nhập, mở liên kết rồi dán JSON của đúng kỳ.
+          </li>
+          <li>
+            Khi kết quả đúng, bật mẫu trong báo cáo tổ và lưu lại. Mở Báo cáo
+            tổ, tải số liệu rồi chọn ghép vào giao ban và PowerPoint. Để phục
+            hồi, chọn bản cũ trong Lịch sử rồi lưu thành bản mới.
+          </li>
+        </ol>
+      </details>
       <select
         aria-label="Bộ phận"
         disabled={busy}
@@ -211,7 +251,7 @@ export function DynamicSettings() {
       </select>
       <p role="status">{error || msg}</p>
       {id && (
-        <fieldset disabled={busy}>
+        <fieldset key={id} disabled={busy}>
           <button disabled={!dirty} onClick={save}>
             Lưu phiên bản mới
           </button>
@@ -229,9 +269,34 @@ export function DynamicSettings() {
               </option>
             ))}
           </select>
+          <div className="script-nav">
+            {templates
+              .filter(
+                (t) =>
+                  t.script ||
+                  sources.some((s) => s.id === t.source && s.kind === 'web'),
+              )
+              .map((t) => (
+                <button
+                  type="button"
+                  key={t.id}
+                  onClick={() => {
+                    const box = document.getElementById(
+                      'template-' + t.id,
+                    ) as HTMLDetailsElement | null
+                    if (box) {
+                      box.open = true
+                      box.scrollIntoView({ block: 'start' })
+                    }
+                  }}
+                >
+                  Mở tập lệnh · {t.name || 'Mẫu mới'}
+                </button>
+              ))}
+          </div>
           <h3>1. Danh mục nguồn</h3>
           {sources.map((s) => (
-            <details key={s.id}>
+            <details key={s.id} open={s.kind === 'sheet'}>
               <summary>
                 {s.name || 'Nguồn mới'} ·{' '}
                 {templates.filter((t) => t.source === s.id).length} mẫu
@@ -266,11 +331,37 @@ export function DynamicSettings() {
               {s.kind === 'sheet' && (
                 <>
                   {field(s, 'sheet', 'Đường dẫn Google Sheets')}
-                  {field(s, 'tab', 'Tên tab')}
+                  {field(s, 'tab', 'Tên sheet nguồn')}
                   {field(s, 'date', 'Cột ngày')}
+                  {templates
+                    .filter((t) => t.source === s.id && !t.script)
+                    .map((t) => (
+                      <div key={t.id}>
+                        <strong>{t.name}</strong>
+                        {field(
+                          t,
+                          'target',
+                          'Mục tiêu (' +
+                            t.unit +
+                            (t.quality
+                              ? ''
+                              : '/' + cycles[t.cycle]?.toLowerCase()) +
+                            ')',
+                        )}
+                      </div>
+                    ))}
+                  <small>
+                    Chỉ tiêu này dùng chung với mẫu bên dưới. Kiểm tra tên tab
+                    và gid khi đổi đường dẫn.
+                  </small>
                 </>
               )}
-              {s.kind === 'web' && field(s, 'url', 'Web App dùng chung /exec')}
+              {s.kind === 'web' && (
+                <>
+                  {field(s, 'sheet', 'Google Sheets liên kết (nếu có)')}
+                  {field(s, 'url', 'Web App dùng chung /exec')}
+                </>
+              )}
             </details>
           ))}
           <button
@@ -283,11 +374,11 @@ export function DynamicSettings() {
           >
             Thêm nguồn
           </button>
-          <h3>2. Mẫu báo cáo</h3>
+          <h3>2. Mẫu báo cáo và tập lệnh</h3>
           {templates.map((t, i) => {
             const kind = sources.find((s) => s.id === t.source)?.kind
             return (
-              <details key={t.id}>
+              <details key={t.id} id={'template-' + t.id}>
                 <summary>
                   {i + 1}. {t.name || 'Mẫu mới'} ·{' '}
                   {t.enabled ? 'Đang dùng' : 'Đang tắt'}
@@ -306,6 +397,17 @@ export function DynamicSettings() {
                     Xóa mẫu mới
                   </button>
                 )}
+                {dirty ? (
+                  <small>Lưu phiên bản mới để chạy thử.</small>
+                ) : (
+                  <Trial
+                    key={id + '-' + rev + '-' + t.id}
+                    t={t}
+                    source={sources.find((s) => s.id === t.source)}
+                    d={teams.find((d) => d.id === id)!}
+                    rev={rev}
+                  />
+                )}
                 {field(t, 'name', 'Tên mẫu')}
                 {field(t, 'enabled', 'Bật trong báo cáo tổ')}
                 {field(t, 'source', 'Nguồn', {
@@ -314,16 +416,20 @@ export function DynamicSettings() {
                 })}
                 {field(t, 'script', 'Dùng tập lệnh riêng')}
                 {t.script || kind === 'web' ? (
-                  <>
-                    <p>
-                      Mã chạy tại Google. Giới hạn người truy cập và không lưu
-                      khóa, mật khẩu trong hai tệp. Mã JSON của tổ là{' '}
-                      {t.legacy || id}.
-                    </p>
-                    {field(t, 'url', 'Web App riêng /exec')}
-                    {field(t, 'code', 'Code.gs')}
-                    {field(t, 'html', 'Index.html')}
-                  </>
+                  <ScriptEditor
+                    key={t.id}
+                    template={t}
+                    dept={id}
+                    source={sources.find((s) => s.id === t.source)}
+                    update={(patch) =>
+                      change({
+                        sources,
+                        templates: templates.map((v) =>
+                          v === t ? { ...v, ...patch } : v,
+                        ),
+                      })
+                    }
+                  />
                 ) : (
                   <>
                     {kind === 'sheet' && (
@@ -420,6 +526,31 @@ export function DynamicSettings() {
             }
           >
             Thêm mẫu
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const key = crypto.randomUUID()
+              const n = templates.length + 1
+              change({
+                sources: [
+                  ...sources,
+                  { ...source, id: key, name: 'Apps Script ' + n, kind: 'web' },
+                ],
+                templates: [
+                  ...templates,
+                  {
+                    ...template,
+                    id: crypto.randomUUID(),
+                    name: 'Báo cáo tập lệnh ' + n,
+                    script: true,
+                    source: key,
+                  },
+                ],
+              })
+            }}
+          >
+            Thêm mẫu Apps Script
           </button>
           <button disabled={!dirty} onClick={save}>
             Lưu phiên bản mới
@@ -573,7 +704,92 @@ function Group({
     </>
   )
 }
+function Trial({
+  t,
+  source,
+  d,
+  rev,
+}: {
+  t: Template
+  source?: Source
+  d: Dept
+  rev: number
+}) {
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date())
+  const [from, start] = useState(today.slice(0, 8) + '01'),
+    [to, end] = useState(today)
+  const [result, set] = useState<{ key: string; value: Loaded }>()
+  const record = result?.key === from + to ? result.value : undefined
+  const kind = t.script ? 'web' : source?.kind
+  const url = t.url || source?.url || ''
+  return (
+    <details className="report-guide">
+      <summary>
+        Chạy thử · {t.name} · v{rev}
+      </summary>
+      <label>
+        Từ ngày
+        <input
+          type="date"
+          value={from}
+          onChange={(e) => {
+            start(e.target.value)
+            set(undefined)
+          }}
+        />
+      </label>
+      <label>
+        Đến ngày
+        <input
+          type="date"
+          value={to}
+          onChange={(e) => {
+            end(e.target.value)
+            set(undefined)
+          }}
+        />
+      </label>
+      <p>Chỉ xem thử. Không ghi vào KPI, giao ban hoặc PowerPoint.</p>
+      {!source || !kind ? (
+        <p>Chọn nguồn và lưu lại.</p>
+      ) : kind === 'web' && !url ? (
+        <p>Chưa có URL /exec. Triển khai Web App rồi lưu đường dẫn để thử.</p>
+      ) : !from || !to || from > to ? (
+        <p>Kiểm tra lại kỳ thử.</p>
+      ) : (
+        <ItemView
+          key={from + to}
+          trial
+          d={d}
+          from={from}
+          to={to}
+          rev={rev}
+          t={{
+            ...t,
+            kind,
+            url,
+            sourceName: source.name,
+            date: source.date,
+            origin: source.id,
+          }}
+          data={{ filters: { department: d.name } }}
+          query={new URLSearchParams({
+            module: 'reports',
+            department: d.name,
+            from,
+            to,
+          }).toString()}
+          record={record}
+          update={(value) => set({ key: from + to, value })}
+        />
+      )}
+    </details>
+  )
+}
 function ItemView({
+  trial = false,
   t,
   d,
   from,
@@ -584,6 +800,7 @@ function ItemView({
   record,
   update,
 }: {
+  trial?: boolean
   t: Item
   d: Dept
   from: string
@@ -625,6 +842,7 @@ function ItemView({
       if (t.kind === 'web') {
         let text = raw.trim()
         if (!text) {
+          if (!t.url) throw Error('Thiếu URL /exec.')
           const res = await fetch(url + '&format=json', {
             credentials: 'omit',
             cache: 'no-store',
@@ -664,6 +882,7 @@ function ItemView({
             dept: d.id,
             rev: String(rev),
             metric: t.id,
+            ...(trial ? { trial: '1' } : {}),
             from,
             to,
           })
@@ -683,7 +902,20 @@ function ItemView({
                 ? rows.filter((v: Row) => v.reportDone).length
                 : rows.length
           }
-          a = metric(data)
+          if (trial) {
+            const res = await fetch('/api/modules?' + query, {
+              cache: 'no-store',
+            })
+            const current = await res.json()
+            if (
+              !res.ok ||
+              !current.ok ||
+              current.filters.department !== d.name ||
+              current.filters.person
+            )
+              throw Error('Không đọc được số liệu của tổ trong kỳ thử.')
+            a = metric(current)
+          } else a = metric(data)
           const q = new URLSearchParams(query)
           q.set('from', period.from)
           q.set('to', period.to)
@@ -737,7 +969,13 @@ function ItemView({
         })),
       })
       invalidate(false)
-      say('Đã kiểm tra. Chọn ghép để đưa kết quả vào báo cáo.')
+      say(
+        trial
+          ? raw.trim()
+            ? 'Đã tính từ dữ liệu dán tại máy. Chưa xác minh kết nối.'
+            : 'Đã chạy thử bản đã lưu.'
+          : 'Đã kiểm tra. Chọn ghép để đưa kết quả vào báo cáo.',
+      )
     } catch (e) {
       say(
         String(e) +
@@ -832,20 +1070,24 @@ function ItemView({
             </small>
           </>
         )}
-        <button onClick={read}>Kiểm tra và tải số liệu</button>
+        <button type="button" onClick={read}>
+          {trial ? 'Chạy thử' : 'Kiểm tra và tải số liệu'}
+        </button>
       </fieldset>
       <p role="status">{msg}</p>
       {record && !dirty && (
         <>
-          <label>
-            Ghép vào giao ban và PowerPoint
-            <input
-              type="checkbox"
-              checked={record.selected}
-              disabled={busy}
-              onChange={(e) => toggle(e.target.checked)}
-            />
-          </label>
+          {!trial && (
+            <label>
+              Ghép vào giao ban và PowerPoint
+              <input
+                type="checkbox"
+                checked={record.selected}
+                disabled={busy}
+                onChange={(e) => toggle(e.target.checked)}
+              />
+            </label>
+          )}
           {record.blocks.map((b, i) => (
             <article key={i}>
               <b>{b.title}</b>

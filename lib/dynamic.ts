@@ -75,10 +75,18 @@ export const cycles: Record<string, string> = {
   year: 'Năm',
 }
 export function hydrate(c: Config): Config {
-  return {
-    sources: c.sources.map((s) => ({ ...source, ...s })),
-    templates: c.templates.map((t) => ({ ...template, ...t })),
+  const sources=c.sources.map(s=>({...source,...s}))
+  const templates=c.templates.map(t=>({...template,...t}))
+  // Older blank drafts had no linked source. Give each its own editable Web App.
+  for(const t of templates){
+    if(t.id==='initial'&&t.legacy&&t.script&&!t.source){
+      let id='script-initial'
+      while(sources.some(s=>s.id===id))id+='-1'
+      sources.push({...source,id,kind:'web',name:'Apps Script của tổ'})
+      t.source=id
+    }
   }
+  return {sources,templates}
 }
 export function directory(
   rows: { legacy_id: string; data: Record<string, string> }[],
