@@ -2,7 +2,7 @@ import type Pptx from 'pptxgenjs'
 import {sectionSlide,tablePages} from './slide-design'
 import {units,type Packet} from './team-script'
 export function teamSlides(deck:Pptx,data:Packet,period:string,next:()=>number){
- const scope=units[data.team]
+ const scope=data.label||units[data.team as keyof typeof units]||data.team
  let count=0
  for(const b of data.blocks){
   tablePages(deck,b.title,scope,period,b.columns,b.rows.map(r=>r.map(String)),next)

@@ -41,8 +41,8 @@ import {checklistBriefs} from '../lib/checklist-brief'
 import ScreenReportExport from './ScreenReportExport';
 import BriefingExport from './BriefingExport';
 import MenuSettings from './MenuSettings';
-import {teamFor} from '../lib/team-script';
-import {ScriptSettings,ScriptLinks} from './TeamScripts';
+import {DynamicSettings,DynamicPanel} from './DynamicReports';
+import {ScriptSettings} from './TeamScripts';
 import {SourceSettings} from './ReportSources';
 import {defaultMenu,normalizeMenu,type MenuItem} from '../lib/menu';
 import MatrixExplorer from './MatrixExplorer';
@@ -501,9 +501,9 @@ function ModuleSummary({module,payload}:{module:string;payload:AnyRecord}){
 }
 function ConfigPanel(){
  const [index,set]=useState(0)
- const components=[ScriptSettings,SourceSettings,MenuSettings,ReportTemplates,MatrixSettings,PasswordSettings]
+ const components=[DynamicSettings,ScriptSettings,SourceSettings,MenuSettings,ReportTemplates,MatrixSettings,PasswordSettings]
  const Active=components[index]
- return <div className="config-grid"><nav className="config-nav" aria-label="Nhóm cài đặt">{['Tập lệnh báo cáo tổ','Đơn vị và dữ liệu','Thanh điều hướng','Mẫu báo cáo','Ma trận giám sát','Mật khẩu'].map((label,i)=><button key={label} aria-pressed={index===i} onClick={()=>set(i)}>{label}</button>)}</nav><div className="config-body"><Active/></div></div>
+ return <div className="config-grid"><nav className="config-nav" aria-label="Nhóm cài đặt">{['Báo cáo động','Tập lệnh cũ','Đơn vị và dữ liệu','Thanh điều hướng','Mẫu báo cáo','Ma trận giám sát','Mật khẩu'].map((label,i)=><button key={label} aria-pressed={index===i} onClick={()=>set(i)}>{label}</button>)}</nav><div className="config-body"><Active/></div></div>
 }
 function Explorer({module,rows,choose}:{module:string;rows:AnyRecord[];choose?:(r:AnyRecord)=>void}){
  const [q,search]=useState(''),[tab,filter]=useState(''),[count,more]=useState(6)
@@ -782,8 +782,8 @@ function ScriptReportsView({mode,payload,onCreate,onEdit,onRemove,onInline,filte
  const ready=!!payload.filters&&!loading&&!error
  const stamp=JSON.stringify(payload.filters)
  const [custom,setCustom]=useState<{stamp:string;packet?:import('../lib/team-script').Packet}>()
- const reportTeam=teamFor(payload.filters?.department)||hero?.key
- const packet=custom?.stamp===stamp&&custom?.packet?.team===reportTeam&&!payload.filters?.person?custom?.packet:undefined
+
+ const packet=custom?.stamp===stamp&&!payload.filters?.person?custom?.packet:undefined
  return <div className="module-stack report-screen" ref={reportRoot}>
   <header className="page-heading">
    <div><h2>Báo cáo giao ban mới</h2><p>{payload.filters?scope+'  ·  '+displayPeriod(period):'Báo cáo giao ban KSNK'}</p></div>
@@ -800,13 +800,13 @@ function ScriptReportsView({mode,payload,onCreate,onEdit,onRemove,onInline,filte
   {loading&&<div className="report-loading" role="status">Đang tải báo cáo…</div>}
   {ready&&!payload.canExport&&<p className="muted">Tài khoản chưa được cấp quyền xuất báo cáo.</p>}
   {payload.filters&&<div className="report-content" inert={!ready}>
+  {ready&&!payload.filters.person&&<DynamicPanel key={'dyn'+stamp} data={payload} query={paramsFor('reports',payload.filters)} change={packet=>setCustom({stamp,packet})}/>}
   {ready&&['overview','improve'].includes(mode)&&<Operations key={'op'+stamp} data={payload} theme={theme} scope={scope} admin={payload.manageEditions===true} mode={mode} period={displayPeriod(period)} query={paramsFor('reports',payload.filters)} packet={packet}/>}
   {ready&&dedicated&&<ChecklistBriefs items={briefs} open={i=>{setSelectedMatrixCodes([matrixCodes[i]]);requestAnimationFrame(()=>document.querySelector('[data-report-region="matrix"]')?.scrollIntoView({block:'start'}))}}/>}
   {ready&&mode==='design'&&<Studio admin={payload.manageEditions===true} packet={packet} planRef={planRef} theme={theme} key={stamp} query={paramsFor('reports',payload.filters)} sources={{...drill,overview:{rows:reportRows,fields:['department','taskCount','completedTasks','overdueTasks','checklistCount','violationCount'],labels:['Bộ phận','Tổng giao','Hoàn thành','Quá hạn','Phiếu','Vi phạm']},staff:{rows:recordArray(payload.kpiReport?.rows),fields:['department','position','name'],labels:['Bộ phận','Chức vụ','Nhân viên']},kpi:{rows:recordArray(payload.kpiReport?.rows),fields:['name','department','total'],labels:['Nhân viên','Bộ phận','Điểm KPI']}}} period={displayPeriod(period)} canExport={payload.canExport===true} scope={scope}/>}
   {!dedicated&&mode!=='design'&&mode!=='improve'&&<ReportOverview summary={summary} progress={progress} showProgress={show('overview')} metric={metric} choose={setMetric}>
    {drill[metric]&&<DataTable rows={drill[metric].rows} columns={drill[metric].fields} headers={drill[metric].labels}/>}
   </ReportOverview>}
-  {ready&&!payload.filters.person&&reportTeam&&<ScriptLinks key={'links-'+stamp} packet={packet} onChange={packet=>setCustom({stamp,packet})} team={reportTeam} from={payload.filters.from} to={payload.filters.to}/>}
   {mode!=='design'&&<><ReportIndex sections={regions}/>
   {!dedicated&&show('checklists')&&<ChecklistBriefs items={briefs} open={i=>{setSelectedMatrixCodes([matrixCodes[i]]);requestAnimationFrame(()=>document.querySelector('[data-report-region="matrix"]')?.scrollIntoView({block:'start'}))}}/>}
   <Decisions items={insights}/>

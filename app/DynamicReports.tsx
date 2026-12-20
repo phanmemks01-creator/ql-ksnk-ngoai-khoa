@@ -1,0 +1,864 @@
+'use client'
+import { useEffect, useState, useRef } from 'react'
+import {
+  source,
+  template,
+  validate,
+  performance,
+  calculate,
+  cycles,
+  type Config,
+  type Source,
+  type Template,
+} from '../lib/dynamic'
+import {
+  previousPeriod,
+  validatePacket,
+  type Packet,
+  type Block,
+} from '../lib/team-script'
+import { sourceMetrics } from '../lib/source-metrics'
+import './dynamic.css'
+type Dept = { id: string; name: string }
+type Row = Record<string, any>
+async function request(args: Record<string, string> = {}, body?: unknown) {
+  const res = await fetch('/api/report/dynamic?' + new URLSearchParams(args), {
+    cache: 'no-store',
+    ...(body
+      ? {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+      : {}),
+  })
+  const d = await res.json()
+  if (!res.ok) throw Error(d.error || 'Kiểm tra quyền truy cập.')
+  return d
+}
+function useDirectory() {
+  const [teams, set] = useState<Dept[]>([]),
+    [error, fail] = useState('')
+  useEffect(() => {
+    let live = true
+    request()
+      .then((r) => {
+        if (live) set(r.depts)
+      })
+      .catch((e) => {
+        if (live) fail(String(e))
+      })
+    return () => {
+      live = false
+    }
+  }, [])
+  return { teams, error }
+}
+export function DynamicSettings() {
+  const { teams, error } = useDirectory()
+  const [id, pick] = useState(''),
+    [config, set] = useState<Config>({ templates: [], sources: [] }),
+    [rev, version] = useState(-1),
+    [msg, say] = useState(''),
+    [busy, lock] = useState(false),
+    [dirty, mark] = useState(false)
+  async function load(dept: string, n = '') {
+    if (!dept || (dirty && !confirm('Bỏ các thay đổi chưa lưu?'))) return
+    lock(true)
+    try {
+      const d = await request({ dept, edit: '1', rev: n })
+      pick(dept)
+      set(d.config)
+      if (!n) version(d.rev)
+      mark(!!n)
+      say(
+        n
+          ? 'Đang xem bản ' + n + '. Lưu để tạo phiên bản mới.'
+          : 'Đã mở bản ' + d.rev,
+      )
+    } catch (e) {
+      say(String(e))
+    } finally {
+      lock(false)
+    }
+  }
+  async function save() {
+    lock(true)
+    try {
+      validate(config)
+      const r = await request({ dept: id, edit: '1' }, { rev, config })
+      version(r.rev)
+      say('Đã lưu phiên bản ' + r.rev + '. Mở lại Báo cáo tổ để cập nhật.')
+      mark(false)
+    } catch (e) {
+      say(String(e))
+    } finally {
+      lock(false)
+    }
+  }
+  function change(next: Config) {
+    set(next)
+    mark(true)
+    say('Thay đổi chưa lưu.')
+  }
+  const { templates, sources } = config
+  function field(
+    r: Template | Source,
+    key: string,
+    label: string,
+    options?: Record<string, string>,
+  ) {
+    const value = (r as Row)[key]
+    const update = (v: unknown) =>
+      change(
+        'metric' in r
+          ? {
+              sources,
+              templates: templates.map((x) =>
+                x === r ? { ...x, [key]: v } : x,
+              ),
+            }
+          : {
+              templates,
+              sources: sources.map((x) => (x === r ? { ...x, [key]: v } : x)),
+            },
+      )
+    return (
+      <label>
+        {label}
+        {options ? (
+          <select value={value} onChange={(e) => update(e.target.value)}>
+            {Object.entries(options).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        ) : typeof value === 'boolean' ? (
+          <input
+            type="checkbox"
+            checked={value}
+            onChange={(e) => update(e.target.checked)}
+          />
+        ) : ['code', 'html', 'analysis', 'action'].includes(key) ? (
+          <textarea
+            rows={key === 'code' || key === 'html' ? 9 : 2}
+            value={value}
+            onChange={(e) => update(e.target.value)}
+          />
+        ) : (
+          <input
+            type={typeof value === 'number' ? 'number' : 'text'}
+            value={value}
+            onChange={(e) =>
+              update(
+                typeof value === 'number'
+                  ? Number(e.target.value)
+                  : e.target.value,
+              )
+            }
+          />
+        )}
+      </label>
+    )
+  }
+  function move(i: number, j: number) {
+    const a = templates.slice()
+    a.splice(j, 0, ...a.splice(i, 1))
+    change({ sources, templates: a })
+  }
+  return (
+    <section className="dyn panel-card">
+      <h2>Báo cáo động theo bộ phận</h2>
+      <p>
+        Chọn bộ phận, tạo nguồn dùng chung, sau đó tạo và bật từng mẫu. Mỗi lần
+        lưu tạo một phiên bản mới.
+      </p>
+      <select
+        aria-label="Bộ phận"
+        disabled={busy}
+        value={id}
+        onChange={(e) => load(e.target.value)}
+      >
+        <option value="" disabled>
+          Chọn bộ phận
+        </option>
+        {teams.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.name} · {d.id}
+          </option>
+        ))}
+      </select>
+      <p role="status">{error || msg}</p>
+      {id && (
+        <fieldset disabled={busy}>
+          <button disabled={!dirty} onClick={save}>
+            Lưu phiên bản mới
+          </button>
+          <select
+            aria-label="Lịch sử"
+            value=""
+            onChange={(e) => load(id, e.target.value)}
+          >
+            <option disabled value="">
+              Lịch sử · {rev} bản
+            </option>
+            {Array.from({ length: rev }, (_, i) => (
+              <option key={i} value={rev - i}>
+                Bản {rev - i}
+              </option>
+            ))}
+          </select>
+          <h3>1. Danh mục nguồn</h3>
+          {sources.map((s) => (
+            <details key={s.id}>
+              <summary>
+                {s.name || 'Nguồn mới'} ·{' '}
+                {templates.filter((t) => t.source === s.id).length} mẫu
+              </summary>
+              {field(s, 'name', 'Tên nguồn')}
+              {field(s, 'kind', 'Loại', {
+                sheet: 'Google Sheets riêng tư',
+                web: 'Apps Script',
+                db: 'Supabase · báo cáo đã phân quyền',
+                manual: 'Nhập thủ công',
+              })}
+              {s.kind === 'sheet' && (
+                <>
+                  {field(s, 'sheet', 'Đường dẫn Google Sheets')}
+                  {field(s, 'tab', 'Tên tab')}
+                  {field(s, 'date', 'Cột ngày')}
+                </>
+              )}
+              {s.kind === 'web' && field(s, 'url', 'Web App dùng chung /exec')}
+            </details>
+          ))}
+          <button
+            onClick={() =>
+              change({
+                templates,
+                sources: [...sources, { ...source, id: crypto.randomUUID() }],
+              })
+            }
+          >
+            Thêm nguồn
+          </button>
+          <h3>2. Mẫu báo cáo</h3>
+          {templates.map((t, i) => {
+            const kind = sources.find((s) => s.id === t.source)?.kind
+            return (
+              <details key={t.id}>
+                <summary>
+                  {i + 1}. {t.name || 'Mẫu mới'} ·{' '}
+                  {t.enabled ? 'Đang dùng' : 'Đang tắt'}
+                </summary>
+                {field(t, 'name', 'Tên mẫu')}
+                {field(t, 'enabled', 'Bật trong báo cáo tổ')}
+                {field(t, 'source', 'Nguồn', {
+                  '': 'Chọn nguồn',
+                  ...Object.fromEntries(sources.map((s) => [s.id, s.name])),
+                })}
+                {field(t, 'script', 'Dùng tập lệnh riêng')}
+                {t.script || kind === 'web' ? (
+                  <>
+                    <p>
+                      Mã chạy tại Google. Giới hạn người truy cập và không lưu
+                      khóa, mật khẩu trong hai tệp. Mã JSON của tổ là{' '}
+                      {t.legacy || id}.
+                    </p>
+                    {field(t, 'url', 'Web App riêng /exec')}
+                    {field(t, 'code', 'Code.gs')}
+                    {field(t, 'html', 'Index.html')}
+                  </>
+                ) : (
+                  <>
+                    {kind === 'sheet' && (
+                      <>
+                        {field(t, 'metric', 'Cách tính', {
+                          count: 'Đếm dòng',
+                          sum: 'Tổng',
+                          distinct: 'Đếm khác nhau',
+                          ratio: 'Tỷ lệ %',
+                        })}
+                        {t.metric !== 'count' &&
+                          field(t, 'column', 'Cột giá trị')}
+                        {t.metric === 'ratio' &&
+                          field(t, 'denominator', 'Cột mẫu số')}
+                      </>
+                    )}
+                    {kind === 'db' &&
+                      field(t, 'metric', 'Chỉ số', {
+                        count: 'Số công việc',
+                        done: 'Số hoàn thành',
+                        pass: 'Lượt tiêu chí đạt',
+                      })}
+                    {field(t, 'unit', 'Đơn vị')}
+                    {field(
+                      t,
+                      'quality',
+                      'Chất lượng chuyên môn (mục tiêu cố định)',
+                    )}
+                    {field(t, 'cycle', 'Chu kỳ', cycles)}
+                    {field(t, 'target', 'Chỉ tiêu')}
+                    {field(t, 'weight', 'Điểm khi đạt')}
+                    {field(t, 'bonus', 'Thưởng vượt')}
+                    {field(
+                      t,
+                      'formula',
+                      'Công thức · x là kết quả, y là số nhập bổ sung',
+                    )}
+                    {field(t, 'chart', 'Biểu đồ', {
+                      line: 'Đường',
+                      bar: 'Cột',
+                    })}
+                    <small>
+                      Ví dụ x * 100 / y. Chỉ tiêu khối lượng phân bổ theo ngày
+                      lịch. Điểm bằng tỷ lệ đạt tối đa 100% nhân trọng số, cộng
+                      thưởng nếu vượt. Không ghi vào KPI.
+                    </small>
+                  </>
+                )}
+                {field(t, 'analysis', 'Nhận xét')}
+                {field(t, 'action', 'Hướng khắc phục')}
+                <button disabled={!i} onClick={() => move(i, i - 1)}>
+                  Lên
+                </button>
+                <button
+                  disabled={i === templates.length - 1}
+                  onClick={() => move(i, i + 1)}
+                >
+                  Xuống
+                </button>
+                <button
+                  onClick={() =>
+                    change({
+                      sources,
+                      templates: [
+                        ...templates,
+                        {
+                          ...t,
+                          id: crypto.randomUUID(),
+                          name: t.name + ' (sao chép)',
+                          enabled: false,
+                        },
+                      ],
+                    })
+                  }
+                >
+                  Sao chép mẫu
+                </button>
+              </details>
+            )
+          })}
+          <button
+            onClick={() =>
+              change({
+                sources,
+                templates: [
+                  ...templates,
+                  {
+                    ...template,
+                    id: crypto.randomUUID(),
+                    source: sources[0]?.id || '',
+                  },
+                ],
+              })
+            }
+          >
+            Thêm mẫu
+          </button>
+          <button disabled={!dirty} onClick={save}>
+            Lưu phiên bản mới
+          </button>
+          <p role="status">{msg}</p>
+        </fieldset>
+      )}
+    </section>
+  )
+}
+type Item = Template & {
+  kind: Source['kind']
+  sourceName: string
+  date: string
+  origin: string
+}
+type Loaded = { blocks: Block[]; selected: boolean; signature: string }
+export function DynamicPanel({
+  data,
+  query,
+  change,
+}: {
+  data: Row
+  query: string
+  change: (packet?: Packet) => void
+}) {
+  const { teams, error } = useDirectory()
+  const { department, from, to } = data.filters
+  const [opened, set] = useState<string[]>([])
+  const [records, keep] = useState<Record<string, Loaded>>({})
+  const latest = useRef(records)
+  function update(id: string, item: Loaded) {
+    const next = { ...latest.current, [id]: item },
+      used = new Set<string>(),
+      blocks: Block[] = []
+    for (const v of Object.values(next))
+      if (v.selected) {
+        if (used.has(v.signature))
+          throw Error(
+            'Chỉ số này đã được chọn từ cùng nguồn. Bỏ chọn mẫu cũ trước.',
+          )
+        used.add(v.signature)
+        blocks.push(...v.blocks)
+      }
+    latest.current = next
+    keep(next)
+    change(
+      blocks.length
+        ? {
+            team: teams.find((d) => d.name === department)?.id || 'all',
+            from,
+            to,
+            label: department || 'Toàn khoa',
+            blocks,
+          }
+        : undefined,
+    )
+  }
+  const list = teams.filter((d) => !department || d.name === department)
+  return (
+    <section className="dyn panel-card">
+      <h3>
+        Hiệu suất và báo cáo riêng ·{' '}
+        {Object.values(records).filter((r) => r.selected).length} mẫu đã chọn
+      </h3>
+      {error ||
+        (!list.length
+          ? 'Chưa có bộ phận phù hợp.'
+          : 'Kiểm tra và tải từng mẫu. Đánh dấu mẫu cần ghép trước khi xuất.')}
+      {list.map((d) => (
+        <div key={d.id}>
+          {!department && (
+            <button
+              onClick={() =>
+                set(
+                  opened.includes(d.id)
+                    ? opened.filter((k) => k !== d.id)
+                    : [...opened, d.id],
+                )
+              }
+            >
+              {opened.includes(d.id) ? 'Thu gọn' : 'Mở'} · {d.name}
+            </button>
+          )}
+          {(department || opened.includes(d.id)) && (
+            <Group {...{ d, from, to, data, query, records, update }} />
+          )}
+        </div>
+      ))}
+    </section>
+  )
+}
+function Group({
+  d,
+  from,
+  to,
+  data,
+  query,
+  records,
+  update,
+}: {
+  d: Dept
+  from: string
+  to: string
+  data: Row
+  query: string
+  records: Record<string, Loaded>
+  update: (id: string, v: Loaded) => void
+}) {
+  const [cfg, set] = useState<{ list: Item[]; rev: number; draft: number }>(),
+    [msg, say] = useState('Đang kiểm tra danh mục…')
+  useEffect(() => {
+    let live = true
+    request({ dept: d.id })
+      .then((r) => {
+        if (live) set(r)
+      })
+      .catch((e) => {
+        if (live) say(String(e))
+      })
+    return () => {
+      live = false
+    }
+  }, [d.id])
+  if (!cfg) return <p>{msg}</p>
+  return (
+    <>
+      {!cfg.list.length && (
+        <p>
+          Chưa có mẫu đang bật. Kiểm tra nguồn và trạng thái trong Cài đặt → Báo
+          cáo động.
+        </p>
+      )}
+      {!!cfg.draft && (
+        <p>
+          {cfg.draft} mẫu đang tắt. Mẫu Apps Script cần đường dẫn Web App /exec.
+        </p>
+      )}
+      {cfg.list.map((t) => {
+        const id = d.id + '/' + cfg.rev + '/' + t.id
+        return (
+          <ItemView
+            key={id}
+            {...{ d, from, to, data, query, t }}
+            rev={cfg.rev}
+            record={records[id]}
+            update={(r) => update(id, r)}
+          />
+        )
+      })}
+    </>
+  )
+}
+function ItemView({
+  t,
+  d,
+  from,
+  to,
+  data,
+  query,
+  rev,
+  record,
+  update,
+}: {
+  t: Item
+  d: Dept
+  from: string
+  to: string
+  data: Row
+  query: string
+  rev: number
+  record?: Loaded
+  update: (r: Loaded) => void
+}) {
+  const [dirty, invalidate] = useState(false),
+    [raw, input] = useState(''),
+    [x, setX] = useState(''),
+    [y, setY] = useState(''),
+    [prev, setPrev] = useState(''),
+    [py, setPy] = useState(''),
+    [msg, say] = useState(''),
+    [busy, lock] = useState(false)
+  const team = t.legacy || d.id
+  const url = t.url + '?' + new URLSearchParams({ team, from, to })
+  const period = from && to && from <= to ? previousPeriod(from, to) : {from:'',to:''}
+  function toggle(selected: boolean) {
+    try {
+      if (record) update({ ...record, selected })
+      say('')
+    } catch (e) {
+      say(String(e))
+    }
+  }
+  async function read() {
+    lock(true)
+    invalidate(true)
+    say('Đang kiểm tra…')
+    try {
+      if(!period.from)throw Error('Chọn ngày bắt đầu và kết thúc.')
+      let blocks: Block[]
+      if (t.kind === 'web') {
+        let text = raw.trim()
+        if (!text) {
+          const res = await fetch(url + '&format=json', {
+            credentials: 'omit',
+            cache: 'no-store',
+            signal: AbortSignal.timeout(12000),
+          })
+          if (!res.ok || !res.headers.get('content-type')?.includes('json'))
+            throw Error('Mở Web App, sao chép JSON rồi dán vào ô nhập.')
+          text = await res.text()
+        }
+        if (text.length > 500000) throw Error('Kết quả quá lớn.')
+        blocks = validatePacket(JSON.parse(text), team, from, to).blocks.map(
+          (b) => ({
+            ...b,
+            analysis: t.analysis || b.analysis,
+            action: t.action || b.action,
+          }),
+        )
+      } else {
+        let a: number | null = x.trim() ? Number(x) : null,
+          b: number | null = prev.trim() ? Number(prev) : null
+        if (t.kind === 'sheet' && raw.trim()) {
+          const rows = raw
+            .trim()
+            .split(/\r?\n/)
+            .map((line) => line.split('\t'))
+          const cfg = {
+            name: t.name,
+            spreadsheet: '',
+            sheet: '',
+            dateColumn: t.date,
+            metrics: [{ ...t, label: t.name, method: t.metric as 'count' }],
+          }
+          a = sourceMetrics(cfg, rows, from, to)[0].value
+          b = sourceMetrics(cfg, rows, period.from, period.to)[0].value
+        } else if (t.kind === 'sheet') {
+          const v = await request({
+            dept: d.id,
+            rev: String(rev),
+            metric: t.id,
+            from,
+            to,
+          })
+          a = v.x
+          b = v.prior
+        }
+        if (t.kind === 'db') {
+          const metric = (r: Row) => {
+            const rows = (t.metric === 'pass' ? r.checks : r.tasks)?.filter(
+              (v: Row) => v.department === d.name,
+            )
+            if (!rows?.length) return null
+            return t.metric === 'pass'
+              ? rows.reduce((n: number, v: Row) => n + Number(v.pass), 0)
+              : t.metric === 'done'
+                ? rows.filter((v: Row) => v.reportDone).length
+                : rows.length
+          }
+          a = metric(data)
+          const q = new URLSearchParams(query)
+          q.set('from', period.from)
+          q.set('to', period.to)
+          q.set('department', d.name)
+          const res = await fetch('/api/modules?' + q, { cache: 'no-store' })
+          const prior = await res.json()
+          if (
+            !res.ok ||
+            !prior.ok ||
+            prior.filters.department !== d.name ||
+            prior.filters.person
+          )
+            throw Error('Không đọc được kỳ trước trong phạm vi hiện tại.')
+          b = metric(prior)
+        }
+        if (a == null || !Number.isFinite(a))
+          throw Error('Chưa có giá trị hợp lệ trong kỳ này.')
+        if (t.formula.includes('y') && (!y.trim() || (b != null && !py.trim())))
+          throw Error('Nhập đủ giá trị y.')
+        blocks = [
+          performance(
+            t,
+            from,
+            to,
+            a,
+            Number(y),
+            b == null ? undefined : calculate(t.formula, b, Number(py)),
+          ),
+        ]
+      }
+      const signature = JSON.stringify([
+        d.id,
+        t.kind,
+        t.kind === 'web' ? t.url : t.kind === 'db' ? 'db' : t.origin,
+        t.metric,
+        t.column,
+        t.denominator,
+        t.formula,
+      ])
+      update({
+        signature,
+        selected: false,
+        blocks: blocks.map((b) => ({
+          ...b,
+          title: (data.filters.department ? '' : d.name + ' · ') + b.title,
+        })),
+      })
+      invalidate(false)
+      say('Đã kiểm tra. Chọn ghép để đưa kết quả vào báo cáo.')
+    } catch (e) {
+      say(
+        String(e) +
+          (t.kind === 'web'
+            ? ' Nếu Google yêu cầu đăng nhập, hãy giữ quyền riêng tư và dùng JSON.'
+            : ''),
+      )
+    } finally {
+      lock(false)
+    }
+  }
+  return (
+    <details open>
+      <summary>
+        {t.name} · {t.sourceName} · v{rev}
+      </summary>
+      <fieldset
+        disabled={busy || record?.selected}
+        onChange={() => invalidate(true)}
+      >
+        {t.kind === 'sheet' && (
+          <details>
+            <summary>Đọc tại máy nếu Google chưa kết nối</summary>
+            <p>
+              Dán cột {t.date} và các cột cần tính, gồm tiêu đề và hai kỳ. Bỏ
+              trống để đọc trực tiếp. Chỉ dán dữ liệu cần thiết.
+            </p>
+            <textarea
+              aria-label="Dữ liệu tab"
+              value={raw}
+              onChange={(e) => input(e.target.value)}
+            />
+          </details>
+        )}
+        {t.kind === 'web' ? (
+          <>
+            <a href={url} target="_blank" rel="noreferrer">
+              Mở báo cáo tổ ↗
+            </a>
+            <textarea
+              aria-label="JSON"
+              maxLength={500000}
+              placeholder="Dán JSON nếu Google yêu cầu đăng nhập"
+              value={raw}
+              onChange={(e) => input(e.target.value)}
+            />
+          </>
+        ) : (
+          <>
+            {t.kind === 'manual' && (
+              <>
+                <label>
+                  Kỳ này
+                  <input
+                    type="number"
+                    value={x}
+                    onChange={(e) => setX(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Kỳ trước
+                  <input
+                    type="number"
+                    value={prev}
+                    onChange={(e) => setPrev(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
+            {t.formula.includes('y') && (
+              <>
+                <label>
+                  y kỳ này
+                  <input
+                    type="number"
+                    value={y}
+                    onChange={(e) => setY(e.target.value)}
+                  />
+                </label>
+                <label>
+                  y kỳ trước
+                  <input
+                    type="number"
+                    value={py}
+                    onChange={(e) => setPy(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
+            <small>
+              Đối chiếu {period.from} – {period.to}
+            </small>
+          </>
+        )}
+        <button onClick={read}>Kiểm tra và tải số liệu</button>
+      </fieldset>
+      <p role="status">{msg}</p>
+      {record && !dirty && (
+        <>
+          <label>
+            Ghép vào giao ban và PowerPoint
+            <input
+              type="checkbox"
+              checked={record.selected}
+              disabled={busy}
+              onChange={(e) => toggle(e.target.checked)}
+            />
+          </label>
+          {record.blocks.map((b, i) => (
+            <article key={i}>
+              <b>{b.title}</b>
+              <div style={{ overflowX: 'auto' }}>
+                <table>
+                  <thead>
+                    <tr>
+                      {b.columns.map((v, j) => (
+                        <th key={j}>{v}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {b.rows.map((r, j) => (
+                      <tr key={j}>
+                        {r.map((v, k) => (
+                          <td key={k}>{v}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {b.chart && <Trend b={b} />}
+              <p>{b.analysis}</p>
+              <p>{b.action}</p>
+            </article>
+          ))}
+        </>
+      )}
+    </details>
+  )
+}
+
+function Trend({ b }: { b: Block }) {
+  const values = b.rows.map((r) => Number(r[1])),
+    lo = Math.min(0, ...values),
+    hi = Math.max(0, ...values),
+    w = 300 / values.length
+  const y = (v: number) => 76 - ((v - lo) * 64) / (hi - lo || 1)
+  return (
+    <svg
+      viewBox="0 0 320 90"
+      style={{ maxWidth: 480, width: '100%' }}
+      aria-label={b.title}
+    >
+      <path d={'M10 ' + y(0) + 'h300'} stroke="#829db2" />
+      {b.chart === 'line' && (
+        <polyline
+          points={values
+            .map((v, i) => [10 + w * (i + 0.5), y(v)].join(','))
+            .join(' ')}
+          fill="none"
+          stroke="#1463aa"
+          strokeWidth={2}
+        />
+      )}
+      {values.map((v, i) => (
+        <g key={i}>
+          <title>
+            {b.rows[i][0]} · {v}
+          </title>
+          {b.chart === 'bar' ? (
+            <rect
+              x={10 + i * w + w * 0.2}
+              y={Math.min(y(0), y(v))}
+              height={Math.abs(y(v) - y(0))}
+              width={w * 0.6}
+              fill="#1678ac"
+            />
+          ) : (
+            <circle cx={10 + w * (i + 0.5)} cy={y(v)} r="3" fill="#056eaa" />
+          )}
+        </g>
+      ))}
+    </svg>
+  )
+}

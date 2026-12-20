@@ -1,0 +1,64 @@
+.dyn {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dyn fieldset {
+  border: none;
+  padding: 0;
+  min-width: 0;
+}
+.dyn details {
+  padding: 12px;
+  border-radius: 10px;
+  margin: 10px 0;
+  background: #4286cd0e;
+  border: 1px solid #658db337;
+}
+.dyn summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.dyn label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  margin: 10px 0;
+}
+.dyn :is(button, select, input, textarea) {
+  box-sizing: border-box;
+  max-width: 100%;
+  border: 1px solid #8da8be80;
+  border-radius: 7px;
+  padding: 8px;
+  font: inherit;
+}
+.dyn textarea {
+  width: 100%;
+}
+.dyn button {
+  background: #135ca0;
+  color: white;
+  margin: 4px;
+  cursor: pointer;
+}
+.dyn button:disabled {
+  opacity: 0.5;
+}
+.dyn table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.dyn td,
+.dyn th {
+  text-align: left;
+  padding: 7px;
+  border-bottom: 1px solid #90aac04a;
+}
+.dyn p[role='status'] {
+  font-weight: 600;
+}
+.dyn progress {
+  width: 100%;
+}

@@ -2,9 +2,8 @@
 import {useState,useMemo,useRef,useEffect} from 'react'
 import {operations,comparison,scoreTable,format,pareto,type Row} from '../lib/operations'
 import {chapters,type Report} from '../lib/management-report'
-import {keys,type Packet} from '../lib/team-script'
+import {type Packet} from '../lib/team-script'
 import type {ThemeKey} from '../lib/slide-design'
-import {ScriptLinks} from './TeamScripts'
 import './operations.css'
 
 const stages=['Bản nháp','Chờ duyệt','Đã duyệt','Đã chốt','Lưu trữ']
@@ -29,16 +28,16 @@ function Preview({report}:{report:Report}){
  {c.note&&<p>{c.note}</p>}{c.action&&<p><b>Kiến nghị</b> · {c.action}</p>}</section>)}</article>
 }
 export default function Operations({data,scope,period,query,theme,admin,mode,packet}:{data:Row;scope:string;period:string;query:string;theme:ThemeKey;admin:boolean;mode:string;packet?:Packet}){
- const {from,to,department,person}=data.filters
+ const {from,to}=data.filters
  const [other,compare]=useState<Row>(),[kind,choose]=useState('elapsed'),[a,start]=useState(''),[b,end]=useState('')
  const [selected,pick]=useState(-1),[expanded,expand]=useState(false),[busy,lock]=useState(false),[msg,say]=useState('')
- const [note,write]=useState(''),[preview,view]=useState(false),[packets,attach]=useState<Record<string,Packet|undefined>>({})
- const [history,show]=useState<Row[]>([]),[saved,open]=useState<Row>(),[offset,page]=useState(0),[sources,load]=useState(false)
+ const [note,write]=useState(''),[preview,view]=useState(false)
+ const [history,show]=useState<Row[]>([]),[saved,open]=useState<Row>(),[offset,page]=useState(0)
  const controller=useRef<AbortController|null>(null)
  useEffect(()=>()=>controller.current?.abort(),[])
  const now=useMemo(()=>operations(data),[data]),past=useMemo(()=>other?operations(other):undefined,[other])
  const scores=scoreTable(now,past)
- const all=packet?[packet]:Object.values(packets).filter((p):p is Packet=>!!p)
+ const all=packet?[packet]:[]
  const make=():Report=>({scope,period,comparison:other?'Đối chiếu '+other.filters.from+' → '+other.filters.to:'Không đối chiếu',chapters:chapters({...data,priorMatrices:other?.formMatrices},now,past,all,note)})
  async function run(fn:()=>Promise<void>){lock(true);say('');try{await fn()}catch(e){say(String(e))}finally{lock(false)}}
  async function fetchPeriod(){
@@ -86,7 +85,6 @@ export default function Operations({data,scope,period,query,theme,admin,mode,pac
  <details open={mode==='checks'}><summary>Pareto · {errors.length} tiêu chí chưa đạt {other?' · '+errors.filter(r=>old.has(r.key)).length+' tiêu chí cũng gặp ở kỳ đối chiếu':''}</summary>
  <p>Thứ tự theo số lỗi, không phản ánh mức độ ảnh hưởng. Cần xác minh từng trường hợp trước khi kết luận tái phạm.</p>
  {errors.map((r,i)=><div key={r.key} className="op-error">{i+1}. {r.code} · {r.label} {old.has(r.key)&&<b> · Gặp ở cả hai kỳ</b>}<div><meter min={0} max={100} value={r.share||0}/> {r.count} lượt · {format(r.share,'%')} · Tích lũy {format(r.cumulative,'%')}</div></div>)}</details>
- {!department&&!person&&<><button onClick={()=>load(!sources)}>Nguồn Apps Script các tổ · {all.length} đã ghép</button>{sources&&keys.map(k=><ScriptLinks key={k} team={k} from={from} to={to} packet={packets[k]} onChange={v=>attach(prev=>({...prev,[k]:v}))}/>)}</>}
  <details><summary>Nhận xét của người lập báo cáo</summary><textarea value={note} rows={3} maxLength={1400} placeholder="Bổ sung nội dung cần quyết định tại giao ban" onChange={e=>write(e.target.value)}/></details>
  {data.canExport&&<div className="op-tools"><button hidden id="op-launch" onClick={()=>{view(true);requestAnimationFrame(()=>document.getElementById('op-export')?.scrollIntoView({block:'center'}))}}/><button id="op-export" onClick={()=>{open(undefined);view(!preview||!!saved)}}>{preview&&!saved?'Đóng xem trước':'Xem trước 12 chương'}</button>
  {preview&&<>{['pptx','xlsx','docx'].map((ext,i)=><button key={ext} disabled={busy} onClick={()=>run(()=>download(ext))}>{['PowerPoint điều hành','Excel','Word'][i]}</button>)}<button onClick={()=>window.print()}>In / PDF</button></>}
