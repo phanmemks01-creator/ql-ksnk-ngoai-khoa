@@ -263,7 +263,7 @@ export default function ScreenReportExport({planRef,findings=[],root,regions,sco
       </button>
     })}
    </div>
-   {plan&&plan.entries.length>0&&<div className="ks-plan"><label><input type="checkbox" checked={combine} disabled={busy} onChange={e=>attach(e.target.checked)}/> Ghép {plan.entries.length} biểu đồ tùy chỉnh và nhận xét vào bản giao ban</label>
+   {plan&&plan.entries.length>0&&<div className="ks-plan"><label><input type="checkbox" checked={combine} disabled={busy} onChange={e=>attach(e.target.checked)}/> Ghép {plan.entries.length} biểu đồ tùy chỉnh{plan.board?" và hiệu suất "+plan.board.team:""} và nhận xét vào bản giao ban</label>
     {combine&&<><p>Nhóm biểu đồ bổ sung độc lập với danh sách mục chi tiết bên dưới. Kiểm tra nội dung trước khi xuất.</p><ol>{plan.entries.map(e=><li key={e.i}>{e.title} · {Math.ceil(e.keys.length/8)} slide</li>)}</ol></>}</div>}
    <details className="report-export-section-picker"><summary>Nội dung đưa vào tệp · {selectedIds.size}/{regions.length} mục</summary><div className="report-export-pick-list">
     <div className="report-export-pick-actions"><button type="button" className="edit-btn" onClick={()=>{setChosenRegions(null);setPreview(false)}} disabled={busy}>Chọn tất cả</button><button type="button" className="filter-reset" onClick={()=>{setChosenRegions([]);setPreview(false)}} disabled={busy}>Bỏ chọn</button></div>
