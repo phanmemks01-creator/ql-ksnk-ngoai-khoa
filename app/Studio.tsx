@@ -1,4 +1,5 @@
 'use client'
+import {previousPeriod} from '../lib/team-script'
 import {useEffect,useRef,useState} from 'react'
 import {DndContext,closestCenter,KeyboardSensor,PointerSensor,useSensor,useSensors} from '@dnd-kit/core'
 import {SortableContext,sortableKeyboardCoordinates,rectSortingStrategy} from '@dnd-kit/sortable'
@@ -36,8 +37,8 @@ function Chart({config,data,previous,preview}:{config:Card;data:Data;previous?:R
  const keys=[...new Set([...current.keys(),...last.keys()])]
  const [offset,jump]=useState(0)
  const start=offset<keys.length?offset:0
- const labels=keys.slice(start,start+12),values=labels.map(k=>current.get(k)||0),old=labels.map(k=>last.get(k)||0)
- const max=Math.max(1,...values,...old)
+ const labels=keys.slice(start,start+12),values=labels.map(k=>current.get(k)??NaN),old=labels.map(k=>last.get(k)??NaN)
+ const max=Math.max(1,...values.filter(Number.isFinite),...old.filter(Number.isFinite))
  const palette=[color,'#14a5a0','#e19025','#7050bb','#df6271','#163e69']
  const pie=['Tròn','Donut'].includes(kind)
  const series=(type:string,points:number[],name:string)=>({name,type,data:points,smooth:true})
@@ -47,7 +48,7 @@ function Chart({config,data,previous,preview}:{config:Card;data:Data;previous?:R
  kind==='Gauge'?{series:[{type:'gauge',radius:'76%',max,axisLine:{lineStyle:{color:[[1,color]]}},detail:{fontSize:18},data:[{value:values[0],name:labels[0]}]}]}:
  kind==='Radar'?{radar:{radius:'58%',indicator:labels.map(name=>({name,max}))},series:[{type:'radar',data:[{name:'Kỳ này',value:values}]}]}:
  kind==='Heatmap'?{xAxis:{type:'category',data:labels,axisLabel:{rotate:25}},yAxis:{type:'category',data:['Kỳ này']},visualMap:{show:false,min:0,max,inRange:{color:['#e2eefb',color]}},series:[{type:'heatmap',label:{show:true},data:values.map((v,i)=>[i,0,v])}]}:
- {legend:{show:compare||kind==='Kết hợp'},xAxis:{type:'category',data:labels,axisLabel:{rotate:25,width:85,overflow:'truncate'}},yAxis:{type:'value'},series:[series(kind==='Đường'?'line':'bar',values,'Kỳ này'),...(compare?[series(kind==='Cột'?'bar':'line',old,'Kỳ trước')]:kind==='Kết hợp'?[series('line',values.map(()=>values.reduce((a,b)=>a+b,0)/values.length),'Trung bình hiển thị')]:[])]})}
+ {legend:{show:compare||kind==='Kết hợp'},xAxis:{type:'category',data:labels,axisLabel:{rotate:25,width:85,overflow:'truncate'}},yAxis:{type:'value'},series:[series(kind==='Đường'?'line':'bar',values,'Kỳ này'),...(compare?[series(kind==='Cột'?'bar':'line',old,'Kỳ trước')]:kind==='Kết hợp'?[series('line',values.map(()=>[...current.values()].reduce((a,b)=>a+b,0)/current.size),'Trung bình các nhóm')]:[])]})}
  const json=JSON.stringify(options)
  useEffect(()=>{
   const el=ref.current
@@ -69,11 +70,11 @@ function Chart({config,data,previous,preview}:{config:Card;data:Data;previous?:R
  {kind==='Gauge'&&<small>Nhóm đầu tiên · thang đo theo giá trị lớn nhất.</small>}
  {keys.length>12&&<div><button disabled={!start} onClick={()=>jump(start-12)}>Trước</button> {start+1}–{start+labels.length} / {keys.length} nhóm <button disabled={start+12>=keys.length} onClick={()=>jump(start+12)}>Sau</button></div>}
  <details open={preview||!!detail}><summary>Số liệu và chi tiết</summary>
- {keys.map(k=><button key={k} onClick={()=>pick(k===detail?'':k)}>{k} · {current.get(k)||0}{previous?' / '+(last.get(k)||0):''}</button>)}
+ {keys.map(k=><button key={k} onClick={()=>pick(k===detail?'':k)}>{k} · {current.get(k)??'—'}{previous?' / '+(last.get(k)??'—'):''}</button>)}
  {detail&&previous&&<><b>Kỳ trước</b>{previous.filter(r=>detail==='*'||groupName(r,field)===detail).map((row,i)=><p key={i}>{data.fields.map(k=>String(row[k]??'')).join(' · ')}</p>)}<b>Kỳ này</b></>}
  {detail&&data.rows.filter(r=>detail==='*'||groupName(r,field)===detail).map((row,i)=><p key={i}>{data.fields.map(k=>String(row[k]??'')).join(' · ')}</p>)}</details></>
 }
-export default function Studio({sources,period,canExport,scope,query,planRef,theme="ocean"}:{theme?:import("../lib/slide-design").ThemeKey;planRef?:React.MutableRefObject<SlidePlan|null>;sources:Record<string,Data>;period:string;canExport:boolean;scope:string;query:string}){
+export default function Studio({packet,sources,period,canExport,scope,query,planRef,theme="ocean"}:{packet?:import("../lib/team-script").Packet;theme?:import("../lib/slide-design").ThemeKey;planRef?:React.MutableRefObject<SlidePlan|null>;sources:Record<string,Data>;period:string;canExport:boolean;scope:string;query:string}){
  const {who}=useWorkFeed()
  const key='ksnk.report.v1.'+(who||'sample')
  const [cards,set]=useState<Card[]>([initial,{...initial,source:'tasks',by:3,measure:0,kind:'Donut'}])
@@ -85,7 +86,7 @@ export default function Studio({sources,period,canExport,scope,query,planRef,the
  const sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:6}}),useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates}))
  const [selected,select]=useState('')
  const presets:[string,string,number,number,string][]=[
- ['Tổng hợp','overview',0,1,'Cột'],['Công việc','tasks',3,0,'Donut'],['Nhân viên','tasks',1,0,'Cột'],['Theo tổ','overview',0,2,'Cột'],['KPI','kpi',0,2,'Cột'],['Giám sát','checks',1,0,'Cột'],['Kế hoạch','plans',0,0,'Tròn'],['Vi phạm','violations',1,0,'Cột'],['Tồn tại','issues',2,0,'Cột']]
+ ['Nhân sự','staff',1,0,'Cột'],['Tổng hợp','overview',0,1,'Cột'],['Công việc','tasks',3,0,'Donut'],['Nhân viên','tasks',1,0,'Cột'],['Theo tổ','overview',0,2,'Cột'],['KPI','kpi',0,2,'Cột'],['Giám sát','checks',1,0,'Cột'],['Kế hoạch','plans',0,0,'Tròn'],['Vi phạm','violations',1,0,'Cột'],['Tồn tại','issues',2,0,'Cột']]
  function addPreset(label:string,source:string,by:number,measure:number,kind:string){
   show(true);view(false)
   const item={...initial,source,by,measure,kind,color:['#155bc5','#0d897b','#7653bc','#bb600d'][cards.length%4]}
@@ -101,7 +102,7 @@ export default function Studio({sources,period,canExport,scope,query,planRef,the
   if(!who){compare(Object.fromEntries(Object.entries(sources).map(([id,s])=>[id,s.rows.slice(0,-1)])));setPeriod('Kỳ mẫu trước');return}
   const q=new URLSearchParams(query),to=Date.parse(q.get('to')||''),from=Date.parse(q.get('from')||'')
   if(!(to>=from))throw Error('Chọn khoảng ngày để so sánh.')
-  q.set('from',new Date(2*from-to-86400000).toISOString().slice(0,10));q.set('to',new Date(from-86400000).toISOString().slice(0,10))
+  const prev=previousPeriod(q.get('from')!,q.get('to')!);q.set('from',prev.from);q.set('to',prev.to)
   const res=await fetch('/api/modules?'+q,{cache:'no-store'}),v=await res.json()
   if(!res.ok||!v.ok||canExport&&!v.canExport)throw Error('Không lấy được kỳ đối chiếu với quyền hiện tại.')
   compare({...v,overview:v.rows,staff:v.kpiReport?.rows,kpi:v.kpiReport?.rows,done:v.tasks?.filter((r:Row)=>r.reportDone),late:v.tasks?.filter((r:Row)=>r.reportOverdue)})
@@ -138,6 +139,7 @@ export default function Studio({sources,period,canExport,scope,query,planRef,the
    overview.addText((now.size?total.toLocaleString('vi-VN'):'—')+(prior?'   /   '+(past.size?previous.toLocaleString('vi-VN'):'—'):''),{x:9.4,y:2.22+.55*i,w:3,h:.46,bold:true,fontSize:18,color:'1664BE',align:'right'})
   })
   if(prior)overview.addText('Kỳ này / kỳ trước · '+priorPeriod,{x:.8,y:6.65,w:11,h:.28,fontSize:11,color:'546A87'})
+  if(packet)(await import('../lib/team-export')).teamSlides(deck,packet,period,()=>++page)
   chartSlides(deck,plan,scope,period,()=>++page)
   const end=section('Kết luận & phân tích · Hướng khắc phục')
   end.addText(notes.trim()||'Tổng hợp '+entries.length+' chỉ số trong phạm vi '+scope+'. Đối chiếu các nhóm có chênh lệch và thống nhất người phụ trách, thời hạn xử lý.',{x:.9,y:2.45,w:11.5,h:3.7,fill:{color:'F1F6FF'},margin:.3,align:'left',valign:'top',fontSize:19,color:'123E6E',fit:'shrink'})
@@ -145,20 +147,21 @@ export default function Studio({sources,period,canExport,scope,query,planRef,the
  }
  async function save(type:string){
   if(!canExport)return
-  const rows=cards.flatMap(c=>{
+  const rows=entries.flatMap(({c})=>{
    const d=sources[c.source],f=d.fields[c.by],m=c.measure?d.fields[c.measure]:''
    const now=group(d.rows,f,m),past=group(prior?.[c.source]||[],f,m)
-   return [...new Set([...now.keys(),...past.keys()])].map(k=>[names[c.source],d.labels[c.by],k,metric(c,d.labels),now.get(k)||0,...(prior?[past.get(k)||0]:[])])
+   return [...new Set([...now.keys(),...past.keys()])].map(k=>[names[c.source],d.labels[c.by],k,metric(c,d.labels),now.get(k)??'—',...(prior?[past.get(k)??'—',now.has(k)&&past.has(k)?Number((now.get(k)!-past.get(k)!).toFixed(2)):'—']:[])])
   })
-  const lines=[['KSNK Ngoại khoa 115',scope,period],['Nguồn','Phân theo','Nhóm','Chỉ số','Kỳ này',...(prior?[priorPeriod]:[])],...rows]
+  const lines=[['KSNK Ngoại khoa 115',scope,period],['Nguồn','Phân theo','Nhóm','Chỉ số','Kỳ này',...(prior?[priorPeriod,'Chênh lệch']:[])],...rows]
   let blob:Blob
   if(type==='xlsx'){
    const {Workbook}=await import('exceljs'),book=new Workbook(),page=book.addWorksheet('KSNK')
-   page.addRows(lines);page.views=[{state:'frozen',ySplit:2}];page.autoFilter='A2:E2';page.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};page.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF103663'}};page.columns.forEach(c=>c.width=30);page.getRow(2).font={bold:true,color:{argb:'FF13478A'}}
+   packet?.blocks.forEach((b,i)=>{const t=book.addWorksheet('Tổ '+(i+1));t.addRows([[b.title,scope,period],b.columns,...b.rows,['Kết luận',b.analysis],['Hướng khắc phục',b.action]]);t.getRow(2).font={bold:true};t.columns.forEach(c=>c.width=32)})
+   page.addRows(lines);page.views=[{state:'frozen',ySplit:2}];page.autoFilter=prior?'A2:G2':'A2:E2';page.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};page.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF103663'}};page.columns.forEach(c=>c.width=30);page.getRow(2).font={bold:true,color:{argb:'FF13478A'}}
    blob=new Blob([await book.xlsx.writeBuffer()])
   }else{
    const {Document,Paragraph,Packer,Table,TableCell,TableRow,WidthType,TextRun}=await import('docx')
-   blob=await Packer.toBlob(new Document({sections:[{children:[new Paragraph({heading:'Heading1',text:'Báo cáo chuyên đề KSNK'}),new Paragraph(lines[0].join(' · ')),new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:lines.slice(1).map((r,i)=>new TableRow({tableHeader:i===0,children:r.map(v=>new TableCell({shading:{fill:i===0?'143F78':i%2?'FFFFFF':'EBF4FC'},children:[new Paragraph({children:[new TextRun({text:String(v),size:20,color:i===0?'FFFFFF':'173B65',bold:i===0})]})]}))}))}),new Paragraph(notes)]}]}))
+   blob=await Packer.toBlob(new Document({sections:[{children:[new Paragraph({heading:'Heading1',text:'Báo cáo chuyên đề KSNK'}),new Paragraph(lines[0].join(' · ')),new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:lines.slice(1).map((r,i)=>new TableRow({tableHeader:i===0,children:r.map(v=>new TableCell({shading:{fill:i===0?'143F78':i%2?'FFFFFF':'EBF4FC'},children:[new Paragraph({children:[new TextRun({text:String(v),size:20,color:i===0?'FFFFFF':'173B65',bold:i===0})]})]}))}))}),...(packet?.blocks||[]).flatMap(b=>[new Paragraph({heading:'Heading2',text:b.title}),...[b.columns,...b.rows].map(r=>new Paragraph(r.join(' · '))),new Paragraph('Kết luận · '+b.analysis),new Paragraph('Hướng khắc phục · '+b.action)]),new Paragraph(notes)]}]}))
   }
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Bao-cao-KSNK.'+type;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
  }
@@ -172,18 +175,18 @@ export default function Studio({sources,period,canExport,scope,query,planRef,the
  <button disabled={cards.length>=8} onClick={()=>{const next=presets.find(([,source,by,measure])=>sources[source]&&!cards.some(c=>c.source===source&&c.by===by&&c.measure===measure));if(next){const [,source,by,measure,kind]=next;set([...cards,{...initial,source,by,measure,kind}])}else set([...cards,initial])}}>+ Biểu đồ</button>
  <button onClick={()=>run(async()=>{if(!template.trim())throw Error('Nhập tên mẫu.');const items=Array.from(new Set([...templates,template.trim()]));localStorage.setItem(templateKey,JSON.stringify(cards));localStorage.setItem(key+'.list',JSON.stringify(items));listTemplates(items);say('Đã lưu bố cục trên thiết bị này.')})}>Lưu mẫu</button>
  <button onClick={()=>run(async()=>{const list:Card[]=JSON.parse(localStorage.getItem(templateKey)||'[]');if(!Array.isArray(list)||!list.length||list.length>8||!list.every(c=>Object.hasOwn(sources,c.source)&&kinds.includes(c.kind)&&sources[c.source].fields[c.by]&&/^#[0-9a-f]{6}$/i.test(c.color)))throw Error('Chưa có mẫu hợp lệ.');set(list)})}>Dùng mẫu</button>
- <button disabled={busy} onClick={()=>prior?compare(undefined):run(before)}>{prior?'Bỏ đối chiếu':'So kỳ liền trước'}</button>
+ <button disabled={busy} onClick={()=>prior?(compare(undefined),setPeriod('')):run(before)}>{prior?'Bỏ đối chiếu':'So kỳ liền trước'}</button>
  {canExport&&<button className="ks-ppt" disabled={busy||!entries.length} onClick={()=>run(slides)}>PowerPoint · {entries.length} biểu đồ</button>}
  <button onClick={()=>view(!preview)}>{preview?'Chỉnh sửa':'Xem trước'}</button>
  {canExport&&preview&&<><button onClick={()=>window.print()}>In / PDF</button><button disabled={busy} onClick={()=>run(slides)}>PowerPoint tùy chỉnh</button>{['xlsx','docx'].map(t=><button key={t} disabled={busy} onClick={()=>run(()=>save(t))}>{t==='xlsx'?'Excel':'Word'}</button>)}</>}
  </div>
  <div className="ks-plan"><strong>Bố cục PowerPoint · {entries.length} biểu đồ</strong>
  <p>Bìa → Mục lục → Tổng quan → Biểu đồ và hướng khắc phục → Kết luận</p>
- <ol>{entries.map(e=><li key={e.i}>{e.title} · {Math.ceil(e.keys.length/8)} slide</li>)}</ol>
+ {packet&&<p>Gồm {packet.blocks.length} bảng riêng của tổ và phân tích.</p>}<ol>{entries.map(e=><li key={e.i}>{e.title} · {Math.ceil(e.keys.length/8)} slide</li>)}</ol>
  {cards.length>entries.length&&<p>Đã bỏ {cards.length-entries.length} thẻ không chọn, trùng cấu hình hoặc không có dữ liệu. Thẻ trùng giữ màu của thẻ đầu.</p>}
- <small>Tối đa 8 nhóm mỗi slide. Heatmap, gauge và biểu đồ kết hợp chuyển sang thanh ngang. Điểm KPI được tính bình quân khi gộp nhóm.</small></div>
+ <small>Tối đa 8 nhóm mỗi slide. Heatmap và gauge chuyển sang thanh ngang. Điểm KPI được tính bình quân khi gộp nhóm.</small></div>
  <label>Nhận xét và kết luận<textarea rows={2} maxLength={900} value={notes} onChange={e=>note(e.target.value)} placeholder="Nội dung kết luận đưa vào PowerPoint và Word"/></label>
- {preview&&<p>PowerPoint dùng biểu đồ chỉnh sửa được. Heatmap, gauge, kết hợp và nhóm tròn quá 8 mục chuyển sang thanh ngang.</p>}{prior&&<p>Kỳ này / kỳ trước ({priorPeriod}) · Hai kỳ có cùng số ngày.</p>}<p role="status">{busy?'Đang xử lý…':notice}</p>
+ {preview&&<p>PowerPoint dùng biểu đồ chỉnh sửa được. Heatmap, gauge và nhóm tròn quá 8 mục chuyển sang thanh ngang.</p>}{prior&&<p>Kỳ này / kỳ trước ({priorPeriod}) · Tháng trọn kỳ được so theo lịch.</p>}<p role="status">{busy?'Đang xử lý…':notice}</p>
  <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({active,over})=>{if(over&&active.id!==over.id)move(Number(active.id),Number(over.id))}}>
  <SortableContext items={cards.map((_,i)=>String(i))} strategy={rectSortingStrategy}>
  <div className="nk-grid">{cards.map((c,i)=>{
@@ -193,7 +196,7 @@ export default function Studio({sources,period,canExport,scope,query,planRef,the
  {!preview&&<div className="studio-fields"><button onClick={()=>move(i,i?i-1:cards.length-1)}>↑ Đổi vị trí</button>
  <select aria-label="Nguồn" value={c.source} onChange={e=>update(i,{source:e.target.value,by:0,measure:0})}>{Object.keys(sources).map(k=><option key={k} value={k}>{names[k]}</option>)}</select>
  <select aria-label="Phân nhóm" value={c.by} onChange={e=>update(i,{by:+e.target.value})}>{d.labels.map((l,j)=><option key={l} value={j}>{l}</option>)}</select>
- <select aria-label="Chỉ số" value={c.measure} onChange={e=>update(i,{measure:+e.target.value})}><option value={0}>Số lượt</option>{d.labels.map((l,j)=>(c.source==='overview'&&j>0||c.source==='kpi'&&j===2)&&<option key={l} value={j}>{c.source==='kpi'?'Điểm KPI bình quân':l}</option>)}</select>
+ <select aria-label="Chỉ số" value={c.measure} onChange={e=>update(i,{measure:+e.target.value})}><option value={0}>Số lượt</option>{d.labels.map((l,j)=>(c.source==='overview'&&j>0||c.source==='kpi'&&j===2||c.source==='checks'&&j>=4)&&<option key={l} value={j}>{c.source==='kpi'?'Điểm KPI bình quân':l}</option>)}</select>
  <select aria-label="Biểu đồ" value={c.kind} onChange={e=>update(i,{kind:e.target.value})}>{kinds.map(k=><option key={k}>{k}</option>)}</select>
  <input aria-label="Màu" type="color" value={c.color} onChange={e=>update(i,{color:e.target.value})}/>
  <input aria-label="Chiều cao" type="range" min="240" max="600" value={c.height} onChange={e=>update(i,{height:+e.target.value})}/>

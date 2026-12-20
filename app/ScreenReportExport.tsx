@@ -129,10 +129,11 @@ function addTablePages(pptx:any,heading:string,scope:string,period:string,table:
  tablePages(pptx,heading,scope,period,headers,rows,inc,table.rows.length)
  return Math.max(0,table.rows.length-rows.length)
 }
-export default function ScreenReportExport({planRef,findings=[],root,regions,scope,period,canExport,progress,summary,theme,setTheme}:{
- planRef?:RefObject<SlidePlan|null>;findings?:Finding[];root:RefObject<HTMLDivElement|null>;regions:Region[];scope:string;period:string;canExport:boolean;progress:ProgressRow[];summary:Record<string,number>;theme:ThemeKey;setTheme:(value:ThemeKey)=>void
+export default function ScreenReportExport({packet,planRef,findings=[],root,regions,scope,period,canExport,progress,summary,theme,setTheme}:{
+ packet?:import("../lib/team-script").Packet;planRef?:RefObject<SlidePlan|null>;findings?:Finding[];root:RefObject<HTMLDivElement|null>;regions:Region[];scope:string;period:string;canExport:boolean;progress:ProgressRow[];summary:Record<string,number>;theme:ThemeKey;setTheme:(value:ThemeKey)=>void
 }){
  const plan=planRef?.current
+ const [withTeam,setTeam]=useState(true)
  const [combine,attach]=useState(!!plan?.active)
  const [chosenRegions,setChosenRegions]=useState<string[]|null>(null),[mode,setMode]=useState<ExportMode>('summary'),[includePhotos,setIncludePhotos]=useState(true)
  const [includeCharts,setIncludeCharts]=useState(true),[includeTables,setIncludeTables]=useState(false),[includeOverview,setIncludeOverview]=useState(true),[photoLayout,setPhotoLayout]=useState<1|2|4>(2)
@@ -162,6 +163,9 @@ export default function ScreenReportExport({planRef,findings=[],root,regions,sco
    const sections=regions.filter(r=>selectedIds.has(r.id))
    sections.forEach((r,i)=>write(agenda,String(i+1).padStart(2,'0')+'   '+r.label,.8+Math.floor(i/7)*6,2.36+i%7*.59,5.7,.52,14,i%2?BLUE:INK,true))
    const extra=combine&&plan?.entries.length?plan:null
+   if(packet&&withTeam){
+    write(agenda,'Báo cáo riêng của tổ · '+packet.blocks.length+' bảng phân tích',.8,6.16,11.5,.35,13,BLUE,true)
+   }
    if(extra)write(agenda,'Chuyên đề bổ sung · '+extra.entries.length+' biểu đồ theo bố cục đã chọn',.8,6.55,11.5,.35,13,BLUE,true)
    if(includeOverview&&selectedIds.has('overview')){
     summarySlide(pptx,scope,period,next(),briefingMetrics(summary))
@@ -173,6 +177,7 @@ export default function ScreenReportExport({planRef,findings=[],root,regions,sco
      addProgressChart(pptx,slide,progress.slice(start,start+5),themes[theme].blue);chartCount++
     }
    }
+   if(packet&&withTeam)chartCount+=(await import('../lib/team-export')).teamSlides(pptx,packet,period,next)
    const limit=mode==='summary'?12:60
    if(extra){
     chartSlides(pptx,extra,scope,period,next)
@@ -263,6 +268,7 @@ export default function ScreenReportExport({planRef,findings=[],root,regions,sco
       </button>
     })}
    </div>
+   {packet&&<div className="ks-plan"><label><input type="checkbox" disabled={busy} checked={withTeam} onChange={e=>setTeam(e.target.checked)}/> Ghép báo cáo tổ, kết luận và hướng khắc phục</label>{packet.blocks.map((b,i)=><p key={i}>{b.title} · {b.rows.length} dòng {b.chart?' · Biểu đồ chỉnh sửa được':''}</p>)}</div>}
    {plan&&plan.entries.length>0&&<div className="ks-plan"><label><input type="checkbox" checked={combine} disabled={busy} onChange={e=>attach(e.target.checked)}/> Ghép {plan.entries.length} biểu đồ tùy chỉnh và nhận xét vào bản giao ban</label>
     {combine&&<><p>Nhóm biểu đồ bổ sung độc lập với danh sách mục chi tiết bên dưới. Kiểm tra nội dung trước khi xuất.</p><ol>{plan.entries.map(e=><li key={e.i}>{e.title} · {Math.ceil(e.keys.length/8)} slide</li>)}</ol></>}</div>}
    <details className="report-export-section-picker"><summary>Nội dung đưa vào tệp · {selectedIds.size}/{regions.length} mục</summary><div className="report-export-pick-list">
