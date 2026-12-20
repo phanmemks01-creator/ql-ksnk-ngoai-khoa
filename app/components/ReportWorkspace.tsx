@@ -11,15 +11,20 @@ const Charts=dynamic(()=>import('./ReportCharts'),{ssr:false,loading:()=><div cl
 type Section={id:string;label:string}
 type Params={from:string;to:string;department:string;person:string;reportSection:string[]}
 type FilterProps={
+ mode?:string;switchMode?:(v:string)=>void;
  current:Params; fixedDepartment?:string; fixedPerson?:string; selectedDepartment?:string
  departments:string[]; busy:boolean; apply:(next:Params)=>void; defaults:string[]
  sectionPicker:(ids:string[],change:(v:string[])=>void)=>ReactNode
  personPicker:(value:string,department:string,change:(v:string)=>void)=>ReactNode
 }
 export const displayPeriod=(s:string)=>s.replace(/(\d{4})-(\d\d)-(\d\d)/g,'$3/$2/$1')
-const presets=['Tuần này','Tuần trước','Tháng này','Tháng trước','Hôm nay','Quý này','Năm nay']
+const presets=['Tuần này','Tuần trước','Tháng này','Tháng trước','Hôm nay','Quý này','Năm nay','Hôm qua','6 tháng đầu năm','6 tháng cuối năm','Đầu tháng đến nay']
 function range(index:number){
- const now=new Date()
+ const now=new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())+'T00:00:00')
+ const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(now)
+ if(index===10)return {from:day.slice(0,8)+'01',to:day}
+ if(index===7){const y=new Date(Date.parse(day)-86400000).toISOString().slice(0,10);return {from:y,to:y}}
+ if(index===8||index===9)return {from:day.slice(0,4)+(index===8?'-01-01':'-07-01'),to:day.slice(0,4)+(index===8?'-06-30':'-12-31')}
  const start=new Date(now.getFullYear(),now.getMonth(),now.getDate())
  if(index===4){}else if(index>=5)start.setMonth(index===5?Math.floor(now.getMonth()/3)*3:0,1);else if(index<2)start.setDate(start.getDate()-(start.getDay()+6)%7-index*7)
  else start.setMonth(start.getMonth()-(index-2),1)
@@ -29,7 +34,7 @@ function range(index:number){
  const iso=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
  return {from:iso(start),to:iso(end)}
 }
-export function ReportFilters({current,fixedDepartment,fixedPerson,selectedDepartment,departments,busy,apply,defaults,sectionPicker,personPicker}:FilterProps){
+export function ReportFilters({mode='all',switchMode,current,fixedDepartment,fixedPerson,selectedDepartment,departments,busy,apply,defaults,sectionPicker,personPicker}:FilterProps){
  const [draft,setDraft]=useState<Params|null>(null)
  const active={...current,department:fixedDepartment||current.department||selectedDepartment||'',person:fixedPerson||current.person||''}
  const next=draft||active
@@ -39,16 +44,19 @@ export function ReportFilters({current,fixedDepartment,fixedPerson,selectedDepar
  const checks=active.reportSection.length===2&&active.reportSection.includes('matrix')&&active.reportSection.includes('checklists')
  const choices=[...new Set([...departments,active.department].filter(Boolean))]
  const blocked=busy||!next.from||!next.to||next.from>next.to
- const pick=(department:string)=>submit({...next,department,person:fixedPerson||'',reportSection:defaults})
+ const pick=(department:string)=>{switchMode?.(department?'team':'all');submit({...next,department,person:fixedPerson||'',reportSection:defaults})}
+ const navigate=(v:string,list:string[])=>{switchMode?.(v);if(draft||list.join()!==active.reportSection.join())submit({...next,reportSection:list})}
  const count=new Set(next.reportSection.map(id=>id.split(':')[0])).size
  return <form className="report-filter" onSubmit={e=>{e.preventDefault();if(!invalid&&!busy)submit(next)}}>
   <div style={{display:'flex',flexWrap:'wrap',gap:9,alignItems:'center',gridColumn:'1/-1',paddingBottom:9}} role="group" aria-label="Loại báo cáo giao ban">
-   {!fixedDepartment&&!selectedDepartment&&<Button type="button" variant={!active.department&&!checks?'default':'outline'} disabled={blocked} onClick={()=>pick('')}>Báo cáo toàn khoa</Button>}
-   <Button type="button" variant={active.department&&!checks?'default':'outline'} disabled={blocked||!choices.length} onClick={()=>pick(fixedDepartment||next.department||choices[0])}>Báo cáo tổ</Button>
+   <Button type="button" variant={mode==='overview'?'default':'outline'} disabled={blocked} onClick={()=>navigate('overview',defaults)}>Tổng quan điều hành</Button>
+   {!fixedDepartment&&!selectedDepartment&&<Button type="button" variant={mode==='all'&&!active.department&&!checks?'default':'outline'} disabled={blocked} onClick={()=>pick('')}>Báo cáo toàn khoa</Button>}
+   <Button type="button" variant={mode==='team'&&active.department&&!checks?'default':'outline'} disabled={blocked||!choices.length} onClick={()=>pick(fixedDepartment||next.department||choices[0])}>Báo cáo tổ</Button>
    <select aria-label="Chọn tổ giao ban" style={{maxWidth:'100%',minHeight:36}} disabled={blocked||!!fixedDepartment} value={active.department} onChange={e=>pick(e.target.value)}>
     <option disabled value="">Chọn tổ giao ban</option>{choices.map(d=><option key={d} value={d}>{d}</option>)}
    </select>
-   <Button type="button" variant={checks?'default':'outline'} disabled={blocked} onClick={()=>submit({...next,reportSection:['checklists','matrix']})}>Phân tích bảng kiểm giám sát</Button>
+   <Button type="button" variant={checks?'default':'outline'} disabled={blocked} onClick={()=>navigate('checks',['checklists','matrix'])}>Phân tích bảng kiểm giám sát</Button>
+   {([['staff','Nhân sự và KPI',['kpi','tasks']],['improve','Tồn tại và cải tiến',['issues','incidents','next-week']],['design','Thiết kế tùy chỉnh',defaults]] as [string,string,string[]][]).map(([v,label,list])=><Button key={v} variant={mode===v?'default':'outline'} disabled={blocked} type="button" onClick={()=>navigate(v,list)}>{label}</Button>)}
   </div>
   <div className="r-period">
    <div className="preset-list" role="group" aria-label="Kỳ báo cáo">
@@ -73,7 +81,7 @@ export function ReportFilters({current,fixedDepartment,fixedPerson,selectedDepar
    <div className="flex items-center gap-2">
     <Button type="submit" disabled={Boolean(invalid)||busy}><ListFilter size={16}/>Áp dụng</Button>
     <Button variant="outline" size="icon" title="Đặt lại bộ lọc" aria-label="Đặt lại bộ lọc" disabled={busy}
-     onClick={()=>submit({...range(2),department:fixedDepartment||selectedDepartment||'',person:fixedPerson||'',reportSection:defaults})}><RotateCcw size={16}/></Button>
+     onClick={()=>submit({...range(10),department:fixedDepartment||selectedDepartment||'',person:fixedPerson||'',reportSection:defaults})}><RotateCcw size={16}/></Button>
    </div>
   </div>
   {invalid?<p role="alert">{invalid}</p>:draft?<p role="status">Bấm Áp dụng để cập nhật số liệu và tệp xuất theo bộ lọc mới.</p>:null}
