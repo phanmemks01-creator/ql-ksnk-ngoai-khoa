@@ -1,0 +1,38 @@
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const ts=require('typescript')
+const Pptx=require('pptxgenjs')
+const JSZip=require('jszip')
+require.extensions['.ts']=(m,p)=>m._compile(ts.transpileModule(fs.readFileSync(p,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,p)
+const {keys,sample,validatePacket,validPackage,previousPeriod}=require('../lib/team-script.ts')
+const {design}=require('../lib/slide-design.ts')
+const {teamSlides}=require('../lib/team-export.ts')
+async function run(){
+ for(const key of keys){
+  const cfg=sample(key,'')
+  new (require('vm').Script)(cfg.code)
+  assert(validPackage(cfg))
+  assert(!validPackage({...cfg,enabled:true}))
+  assert(!validPackage({...cfg,url:'https://example.org/macros/s/abc/exec'}))
+  assert(validPackage({...cfg,url:'https://script.google.com/macros/s/abcdefghijklmn/exec',enabled:true}))
+  const input={team:key,from:'2026-12-01',to:'2026-12-31',blocks:[{title:'Bảng thử',columns:['Tên','Số lượng'],rows:Array.from({length:21},(_,i)=>['Nhóm '+i,i]),chart:'bar',analysis:'Phân tích mẫu',action:'Hành động mẫu'}]}
+  const validate=x=>validatePacket(x,key,input.from,input.to)
+  assert.throws(()=>validate({...input,team:'wrong'}))
+  assert.throws(()=>validate({...input,from:'2026-12-02'}))
+  assert.throws(()=>validate({...input,blocks:[]}))
+  assert.throws(()=>validate({...input,blocks:[{...input.blocks[0],rows:[['A','']]}]}))
+  const p=new Pptx()
+  design(p,'lagoon')
+  let pages=0
+  assert.equal(teamSlides(p,validate(input),'12/2026',()=>++pages),3)
+  const z=await JSZip.loadAsync(await p.write({outputType:'nodebuffer'}))
+  const end=await z.file('ppt/slides/slide'+pages+'.xml').async('string')
+  assert(end.includes('Phân tích mẫu')&&end.includes('Hành động mẫu'))
+  assert.equal(Object.keys(z.files).filter(n=>n.startsWith('ppt/charts/chart')).length,3)
+  assert((await z.file('ppt/slides/slide1.xml').async('string')).includes('a:tbl'))
+ }
+ assert.deepEqual(previousPeriod('2026-12-01','2026-12-31'),{from:'2026-11-01',to:'2026-11-30'})
+ assert.equal(previousPeriod('2024-03-01','2024-03-31').to,'2024-02-29')
+ console.log('PASS 4 teams, script and link validation, team and date isolation, editable tables, 3 charts per team, conclusions')
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

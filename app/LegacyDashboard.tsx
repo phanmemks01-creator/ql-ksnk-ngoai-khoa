@@ -37,7 +37,9 @@ import ApprovalPanel from './ApprovalPanel';
 import ScreenReportExport from './ScreenReportExport';
 import BriefingExport from './BriefingExport';
 import MenuSettings from './MenuSettings';
-import {SourceSettings,DepartmentMetrics} from './ReportSources';
+import {teamFor} from '../lib/team-script';
+import {ScriptSettings,ScriptLinks} from './TeamScripts';
+import {SourceSettings} from './ReportSources';
 import {defaultMenu,normalizeMenu,type MenuItem} from '../lib/menu';
 import MatrixExplorer from './MatrixExplorer';
 import MatrixSettings from './MatrixSettings';
@@ -495,9 +497,9 @@ function ModuleSummary({module,payload}:{module:string;payload:AnyRecord}){
 }
 function ConfigPanel(){
  const [index,set]=useState(0)
- const components=[SourceSettings,MenuSettings,ReportTemplates,MatrixSettings,PasswordSettings]
+ const components=[ScriptSettings,SourceSettings,MenuSettings,ReportTemplates,MatrixSettings,PasswordSettings]
  const Active=components[index]
- return <div className="config-grid"><nav className="config-nav" aria-label="Nhóm cài đặt">{['Đơn vị và dữ liệu','Thanh điều hướng','Mẫu báo cáo','Ma trận giám sát','Mật khẩu'].map((label,i)=><button key={label} aria-pressed={index===i} onClick={()=>set(i)}>{label}</button>)}</nav><div className="config-body"><Active/></div></div>
+ return <div className="config-grid"><nav className="config-nav" aria-label="Nhóm cài đặt">{['Tập lệnh báo cáo tổ','Đơn vị và dữ liệu','Thanh điều hướng','Mẫu báo cáo','Ma trận giám sát','Mật khẩu'].map((label,i)=><button key={label} aria-pressed={index===i} onClick={()=>set(i)}>{label}</button>)}</nav><div className="config-body"><Active/></div></div>
 }
 function Explorer({module,rows,choose}:{module:string;rows:AnyRecord[];choose?:(r:AnyRecord)=>void}){
  const [q,search]=useState(''),[tab,filter]=useState(''),[count,more]=useState(6)
@@ -728,7 +730,6 @@ function ReportKpiBars({rows}:{rows:AnyRecord[]}){const max=Math.max(100,...rows
 function ReportIssueInlineTable({rows,onSave}:{rows:AnyRecord[];onSave:(body:AnyRecord)=>void}){return <div><p className="report-autosave-hint">Các ô đã chỉnh sửa sẽ tự động lưu khi rời khỏi ô nhập.</p><div className="table-wrap"><table className="report-inline-table report-issue-inline-table"><thead><tr><th>Mã</th><th>Ngày</th><th>Bộ phận</th><th>Nội dung</th><th>Nguyên nhân</th><th>Phương án</th><th>Phụ trách</th><th>Hạn</th><th>Trạng thái</th><th>Kiến nghị</th><th>Ghi chú</th></tr></thead><tbody>{rows.length?rows.map(row=><ReportIssueInlineRow key={row.row_no||row.id} row={row} onSave={onSave}/>):<tr><td colSpan={11} className="empty-cell">Chưa có dữ liệu.</td></tr>}</tbody></table></div></div>}
 function ReportIssueInlineRow({row,onSave}:{row:AnyRecord;onSave:(body:AnyRecord)=>void}){const[state,setState]=useState({...row});const save=(field:string)=>onSave({kind:'ISSUE',row_no:row.row_no,[field]:state[field]});const evidenceId=reportEvidenceId(row,'issues');const input=(field:string,area=false)=><>{area?<textarea rows={2} value={text(state[field])} onChange={e=>setState(x=>({...x,[field]:e.target.value}))} onBlur={()=>save(field)}/>:<input value={text(state[field])} onChange={e=>setState(x=>({...x,[field]:e.target.value}))} onBlur={()=>save(field)}/>}</>;return <tr><td>{row.id||'—'}</td><td>{input('date')}</td><td>{input('department')}</td><td>{input('issue',true)}<div className="report-row-evidence"><div><b>Ảnh minh chứng:</b> <ReportEvidence value={row.imageName} legacyId={evidenceId} module="issues" kind="image" emptyLabel="Chưa có ảnh minh chứng"/></div><div><b>Tài liệu minh chứng:</b> <ReportEvidence value={row.documentName} legacyId={evidenceId} module="issues" kind="document" emptyLabel="Chưa có tài liệu minh chứng"/></div></div></td><td>{input('cause',true)}</td><td>{input('action',true)}</td><td>{input('owner')}</td><td>{input('deadline')}</td><td>{input('status')}</td><td>{input('recommendation',true)}</td><td>{input('note',true)}</td></tr>}
 
-function CssdReportPanel({filters}:{filters:AnyRecord}){const[data,setData]=useState<AnyRecord|null>(null);const[loading,setLoading]=useState(true);useEffect(()=>{let active=true;setLoading(true);fetch(`/api/report/cssd?from=${encodeURIComponent(filters?.from||'')}&to=${encodeURIComponent(filters?.to||'')}`,{cache:'no-store'}).then(async response=>{const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||'Không tải được dữ liệu DỤNG CỤ');if(active)setData(result);}).catch(error=>{if(active)setData({ok:false,error:error instanceof Error?error.message:'Không tải được dữ liệu DỤNG CỤ'});}).finally(()=>{if(active)setLoading(false);});return()=>{active=false};},[filters?.from,filters?.to]);const metrics=[['Tổng lượt/bộ ghi nhận',data?.total||0],['Bộ dụng cụ khác nhau',data?.uniqueSets||0],['Ngày có hoạt động',data?.activeDays||0],['Bình quân/ngày hoạt động',data?.avgPerActiveDay||0],['Bình quân/ngày lịch',data?.avgPerCalendarDay||0],['Cao nhất/ngày',`${data?.peakCount||0}${data?.peakDay?` (${data.peakDay})`:''}`],['Định mức/ngày',data?.targetPerDay||'Chưa đặt'],['% công suất theo định mức',data?.utilizationPct==null?'Chưa đặt định mức':`${data.utilizationPct}%`]];const daily=(data?.daily||[]) as AnyRecord[];const max=Math.max(1,...daily.map(x=>Number(x.total)||0));return <section className="panel-card report-cssd-panel"><div className="toolbar-line"><div><h3>⚙ CÔNG SUẤT HOẠT ĐỘNG CSSD</h3><p className="muted">Dữ liệu lấy theo cấu hình đường link báo cáo DỤNG CỤ và kỳ đang chọn.</p></div><span className="report-source-badge">{data?.sourceSheet||'DỤNG CỤ BẬN'}</span></div>{loading?<p>Đang tải dữ liệu CSSD...</p>:data?.configured===false?<div className="report-config-warning">Chưa cấu hình đường link dữ liệu DỤNG CỤ. Vào Cài đặt → Nguồn báo cáo DỤNG CỤ để nhập link Google Sheet.</div>:!data?.ok?<div className="report-config-warning danger">Không tải được dữ liệu CSSD: {data?.error}</div>:<><div className="cssd-metric-grid">{metrics.map(([label,value])=><div key={text(label)}><small>{label}</small><b>{value}</b></div>)}</div><div className="cssd-status-grid"><div><span>ĐỦ</span><b>{data.statusSummary?.DU||0}</b></div><div className="danger"><span>THIẾU</span><b>{data.statusSummary?.THIEU||0}</b></div><div className="danger"><span>HẾT HẠN</span><b>{data.statusSummary?.HET_HAN||0}</b></div><div><span>TRẠNG THÁI KHÁC</span><b>{data.statusSummary?.KHAC||0}</b></div></div><div className="cssd-daily-chart"><b>SẢN LƯỢNG XỬ LÝ DỤNG CỤ THEO NGÀY</b><div className="cssd-bars">{daily.length?daily.map((item,index)=><div className="cssd-bar-item" key={item.date||index}><strong>{item.total||0}</strong><i style={{height:`${Math.max(4,(Number(item.total)||0)/max*100)}%`}}/><span>{item.date||'—'}</span></div>):<span className="empty compact">Chưa có dữ liệu theo ngày.</span>}</div></div><div className="table-wrap"><table><thead><tr><th>Ngày</th><th>Tổng</th><th>Đủ</th><th>Thiếu</th><th>Hết hạn</th><th>Khác</th></tr></thead><tbody>{daily.length?daily.map((item,index)=><tr key={item.date||index}><td>{item.date}</td><td>{item.total||0}</td><td>{item.DU||0}</td><td>{item.THIEU||0}</td><td>{item.HET_HAN||0}</td><td>{item.KHAC||0}</td></tr>):<tr><td colSpan={6} className="empty-cell">Chưa có sản lượng trong kỳ.</td></tr>}</tbody></table></div><div className="cssd-detail-grid"><div><h4>DỤNG CỤ THIẾU</h4><DataTable rows={data.thieuList||[]} columns={['date','tenBo','nguoiGiao','nguoiNhan','ghiChu']} headers={['Ngày','Tên bộ','Người giao','Người nhận','Ghi chú']}/></div><div><h4>DỤNG CỤ HẾT HẠN</h4><DataTable rows={data.hetHanList||[]} columns={['date','tenBo','nguoiGiao','nguoiNhan','ghiChu']} headers={['Ngày','Tên bộ','Người giao','Người nhận','Ghi chú']}/></div></div></>}</section>}
 function ScriptReportsView({payload,onCreate,onEdit,onRemove,onInline,filterBar,loading,error}:{filterBar:React.ReactNode;loading:boolean;error:string;payload:AnyRecord;onCreate:()=>void;onEdit:(row:AnyRecord)=>void;onRemove:(row:AnyRecord)=>void;onInline:(body:AnyRecord)=>void}){
  const selected=Array.isArray(payload.filters?.reportSection)?payload.filters.reportSection as string[]:text(payload.filters?.reportSection||'').split(',').filter(Boolean);
  const show=(name:string)=>!Array.isArray(payload.filters?.reportSection)&&!selected.length||selected.includes(name)||reportGroupOptions(name).some(option=>selected.includes(`${name}:${option.key}`));const showWorkType=(section:string,key:string)=>!Array.isArray(payload.filters?.reportSection)&&!selected.length||selected.includes(section)||selected.includes(`${section}:${key}`);
@@ -744,6 +745,7 @@ function ScriptReportsView({payload,onCreate,onEdit,onRemove,onInline,filterBar,
  const toggleMatrixCode=(code:string,checked:boolean)=>setSelectedMatrixCodes(checked
   ?Array.from(new Set([...effectiveMatrixCodes,code]))
   :effectiveMatrixCodes.filter(value=>value!==code));
+
  const reportRows=(payload.rows||[]) as AnyRecord[];
  const issueRows=(payload.issues||[]) as AnyRecord[];
  const reportRoot=useRef<HTMLDivElement>(null);
@@ -753,7 +755,7 @@ function ScriptReportsView({payload,onCreate,onEdit,onRemove,onInline,filterBar,
  const drill:Record<string,{rows:AnyRecord[];fields:string[];labels:string[]}>={
   tasks:{rows:taskList,fields:['title','assignee','endDate','status'],labels:['Công việc','Người thực hiện','Hạn','Trạng thái']},
   plans:{rows:recordArray(payload.plans),fields:['type','content','owner','toDate'],labels:['Loại','Kế hoạch','Phụ trách','Hạn']},
-  checks:{rows:recordArray(payload.checks),fields:['date','formName','person','department'],labels:['Ngày','Phiếu','Nhân viên','Bộ phận']},
+  checks:{rows:recordArray(payload.checks),fields:['date','formName','person','department','pass','fail','applied'],labels:['Ngày','Phiếu','Nhân viên','Bộ phận','Đạt','Không đạt','Áp dụng']},
   violations:{rows:recordArray(payload.violations),fields:['date','errorName','person','department'],labels:['Ngày','Lỗi','Nhân viên','Bộ phận']},
   issues:{rows:issueRows,fields:['issue','action','owner','deadline'],labels:['Tồn tại','Phương án','Phụ trách','Hạn']},
  };
@@ -770,13 +772,16 @@ function ScriptReportsView({payload,onCreate,onEdit,onRemove,onInline,filterBar,
  const scope=[payload.filters?.department||hero?.department||'Toàn khoa KSNK',payload.filters?.person].filter(Boolean).join(' · ')
  const ready=!!payload.filters&&!loading&&!error
  const stamp=JSON.stringify(payload.filters)
+ const [custom,setCustom]=useState<{stamp:string;packet?:import('../lib/team-script').Packet}>()
+ const reportTeam=teamFor(payload.filters?.department)||hero?.key
+ const packet=custom?.stamp===stamp&&custom?.packet?.team===reportTeam&&!payload.filters?.person?custom?.packet:undefined
  return <div className="module-stack report-screen" ref={reportRoot}>
   <header className="page-heading">
    <div><h2>Báo cáo mới</h2><p>{payload.filters?scope+'  ·  '+displayPeriod(period):'Báo cáo giao ban KSNK'}</p></div>
    <Dialog key={stamp}><DialogTrigger asChild><Button disabled={!ready||!payload.canExport}><Presentation size={18}/>Xuất PowerPoint</Button></DialogTrigger>
     <DialogContent className="export-dialog"><DialogTitle>Xuất báo cáo</DialogTitle>
      <DialogDescription>{scope} · {displayPeriod(period)}</DialogDescription>
-     <ScreenReportExport planRef={planRef} findings={insights} theme={theme} setTheme={setTheme} progress={progress} canExport={ready&&payload.canExport===true} root={reportRoot} regions={regions} summary={summary} scope={scope} period={period}/>
+     <ScreenReportExport packet={packet} planRef={planRef} findings={insights} theme={theme} setTheme={setTheme} progress={progress} canExport={ready&&payload.canExport===true} root={reportRoot} regions={regions} summary={summary} scope={scope} period={period}/>
      {ready&&payload.canExport&&<BriefingExport theme={theme} filters={payload.filters||{}} options={payload.departments||[]}/>}
     </DialogContent>
    </Dialog>
@@ -786,11 +791,11 @@ function ScriptReportsView({payload,onCreate,onEdit,onRemove,onInline,filterBar,
   {loading&&<div className="report-loading" role="status">Đang tải báo cáo…</div>}
   {ready&&!payload.canExport&&<p className="muted">Tài khoản chưa được cấp quyền xuất báo cáo.</p>}
   {payload.filters&&<div className="report-content" inert={!ready}>
-  {ready&&<Studio planRef={planRef} theme={theme} key={stamp} query={paramsFor('reports',payload.filters)} sources={{...drill,overview:{rows:reportRows,fields:['department','taskCount','completedTasks','overdueTasks','checklistCount','violationCount'],labels:['Bộ phận','Tổng giao','Hoàn thành','Quá hạn','Phiếu','Vi phạm']},staff:{rows:recordArray(payload.kpiReport?.rows),fields:['department','position','name'],labels:['Bộ phận','Chức vụ','Nhân viên']},kpi:{rows:recordArray(payload.kpiReport?.rows),fields:['name','department','total'],labels:['Nhân viên','Bộ phận','Điểm KPI']}}} period={displayPeriod(period)} canExport={payload.canExport===true} scope={scope}/>}
+  {ready&&<Studio packet={packet} planRef={planRef} theme={theme} key={stamp} query={paramsFor('reports',payload.filters)} sources={{...drill,overview:{rows:reportRows,fields:['department','taskCount','completedTasks','overdueTasks','checklistCount','violationCount'],labels:['Bộ phận','Tổng giao','Hoàn thành','Quá hạn','Phiếu','Vi phạm']},staff:{rows:recordArray(payload.kpiReport?.rows),fields:['department','position','name'],labels:['Bộ phận','Chức vụ','Nhân viên']},kpi:{rows:recordArray(payload.kpiReport?.rows),fields:['name','department','total'],labels:['Nhân viên','Bộ phận','Điểm KPI']}}} period={displayPeriod(period)} canExport={payload.canExport===true} scope={scope}/>}
   <ReportOverview summary={summary} progress={progress} showProgress={show('overview')} metric={metric} choose={setMetric}>
    {drill[metric]&&<DataTable rows={drill[metric].rows} columns={drill[metric].fields} headers={drill[metric].labels}/>}
   </ReportOverview>
-  {hero&&<DepartmentMetrics team={hero.key} from={payload.filters?.from} to={payload.filters?.to}/>}{hero?.key==='cssd'&&<CssdReportPanel filters={payload.filters||{}}/>}
+  {ready&&!payload.filters.person&&<ScriptLinks key={stamp} packet={packet} onChange={packet=>setCustom({stamp,packet})} team={reportTeam} from={payload.filters.from} to={payload.filters.to}/>}
   <ReportIndex sections={regions}/>
   <Decisions items={insights}/>
   <div data-report-region="overview" style={{display:show('overview')?undefined:'none'}} className="panel-card"><h3>1. CHỈ SỐ TỔNG QUAN</h3><DataTable rows={reportRows} columns={['department','taskCount','completedTasks','overdueTasks','violationCount','violationPoints','checklistCount','checklistApplied','checklistPass','checklistFails','checklistNa','checklistRate','planCount','openPlans','issueCount']} headers={['Bộ phận','Tổng CV','Hoàn thành','Quá hạn','Vi phạm','Điểm trừ','Phiếu kiểm','Áp dụng','Đạt','Không đạt','K.A.D','Tỷ lệ %','Kế hoạch','Chưa xong','Tồn tại']}/>{conclusion('overview')}</div>
