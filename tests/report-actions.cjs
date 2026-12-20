@@ -1,0 +1,33 @@
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const ts=require('typescript')
+const Pptx=require('pptxgenjs')
+const JSZip=require('jszip')
+require.extensions['.ts']=(m,p)=>m._compile(ts.transpileModule(fs.readFileSync(p,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,p)
+const {topics,finding}=require('../lib/report-actions.ts')
+const {design,actionSlides}=require('../lib/slide-design.ts')
+const {rollup,chartSlides}=require('../lib/studio-slides.ts')
+async function verify(){
+ const ids=Object.keys(topics).slice(0,12)
+ for(const id of ids)assert.equal(finding(id,{}).state,'Chưa đánh giá')
+ const data={summary:{taskTotal:4,taskDone:2,overdue:1,weeklyDone:1,monthlyDone:0,violationPoints:2},tasks:[{reportDone:true},{reportOverdue:true}],incidentIssues:[{}],otherIssues:[{status:'Đã đóng'}],weekly:[{}],monthly:[{}],checks:[{applied:1,pass:1,fail:0},{applied:9,pass:7,fail:2}],formMatrices:[{evaluated:5,pass:4,fail:1,formCount:2}],errorStats:[{errorName:'A',count:3,alert:true}],violations:[{}],kpiReport:{rows:[{total:95,ranking:'A'}],summary:{averageScore:95}},nextWeekPlan:Array.from({length:222},()=>({kind:'PLAN'}))}
+ const items=ids.map(id=>finding(id,data))
+ assert.match(items[6].result,/80%/)
+ assert.match(items[11].result,/222/)
+ assert.equal(finding('checklists',{checks:[{applied:0,na:6}]}).state,'Chưa đánh giá')
+ const c={source:'kpi',kind:'Cột',by:0,measure:2,color:'#1762ce'}
+ assert.equal(rollup(c,[{total:88},{total:100}],new Map()),94)
+ const deck=new Pptx();design(deck,'ocean')
+ let n=0
+ const now=new Map(Array.from({length:35},(_,i)=>['NV'+i,80+i]))
+ chartSlides(deck,{entries:[{c,title:'KPI',now,past:new Map(),keys:[...now.keys()]}],comparison:''},'KSNK','2026-12-01',()=>++n)
+ assert.equal(n,5)
+ actionSlides(deck,items,'KSNK','2026-12-01',()=>++n)
+ const zip=await JSZip.loadAsync(await deck.write({outputType:'nodebuffer'}))
+ const xml=(await Promise.all(zip.file(/^ppt\/slides\/slide\d+.xml$/).map(x=>x.async('string')))).join('')
+ assert.equal((xml.match(/Kết luận &amp; phân tích/g)||[]).length,17)
+ assert(!/NaN|undefined/.test(xml))
+ assert.equal(zip.file(/^ppt\/charts\/chart\d+.xml$/).length,5)
+ console.log('PASS: 12 sections, missing data, 222 plans, 35 KPI groups on 5 editable charts, '+n+' slides')
+}
+verify().catch(e=>{console.error(e);process.exitCode=1})

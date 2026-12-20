@@ -1,5 +1,6 @@
 import {measured} from '../../../../lib/cpu-budget'
-import {design,coverSlide,sectionSlide,summarySlide,tablePages,palette,themes} from '../../../../lib/slide-design'
+import {finding,type Topic} from '../../../../lib/report-actions'
+import {actionSlides,design,coverSlide,sectionSlide,summarySlide,tablePages,palette,themes} from '../../../../lib/slide-design'
 import {actor,db} from '../../../../lib/auth'
 import {featureScope,inFeatureScope,managedDepartments} from '../../../../lib/feature-permissions'
 import {GET as reports} from '../../modules/route'
@@ -17,7 +18,7 @@ function sections(data:Row,keys:SectionKey[],scale:typeof defaults){
    case 'overview':plain(key,['Bộ phận','Giao việc','Hoàn thành','Quá hạn','Phiếu giám sát','Vi phạm'],['department','taskCount','completedTasks','overdueTasks','checklistCount','violationCount'],data.rows);break
    case 'tasks':plain(key,['Công việc','Thực hiện','Hạn','Trạng thái','Phê duyệt'],['title','assignee','endDate','status','approvalStatus'],data.tasks);break
    case 'issues':plain(key,['Tồn tại','Phương án','Phụ trách','Hạn'],['issue','action','owner','deadline'],data.issues);break
-   case 'next':plain(key,['Nội dung','Phụ trách','Từ ngày','Đến ngày','Trạng thái'],['title','owner','fromDate','toDate','status'],data.nextWeekPlan);break
+   case 'next':plain(key,['Nội dung','Phụ trách','Từ ngày','Đến ngày','Trạng thái'],['content','owner','fromDate','toDate','status'],data.nextWeekPlan);break
    case 'opinions':plain(key,['Bộ phận','Mẫu phiếu','Ý kiến'],['department','formName','opinion'],data.opinions);break
    case 'errors':plain(key,['Loại','Lỗi','Số lần','Cảnh báo'],['type','errorName','count','alertLabel'],[...data.errorStats.map((r:Row)=>({...r,type:'Thường quy'})),...data.suddenErrorStats.map((r:Row)=>({...r,type:'Vi phạm'}))]);break
    case 'staff':case 'content':{
@@ -73,7 +74,9 @@ async function handlePost(req:Request){
   url.searchParams.set('department',department)
   const response=await reports(new Request(url));if(!response.ok)return response
   const data=await response.json()
-  groups.push({metrics:briefingMetrics(data.summary||{}),progress:departmentProgress(data.rows||[]),name:[data.reportHero?.department||data.filters?.department||department||'Toàn khoa KSNK',data.filters?.person].filter(Boolean).join(' · '),title:data.reportHero?.title||'Báo cáo giao ban KSNK',slogan:data.reportHero?.slogan||'',accent:(data.reportHero?.accent||'#17416F').slice(1),sections:sections(data,keys,settings.data?.data?.scale||defaults)})
+  const linked:Record<SectionKey,Topic[]>={overview:['overview'],tasks:['tasks'],issues:['incidents','issues'],errors:['routine','sudden'],staff:['matrix'],content:['matrix'],opinions:['opinions'],next:['next-week']}
+  const findings=[...new Set((keys as SectionKey[]).flatMap(k=>linked[k]))].map(id=>finding(id,data))
+  groups.push({findings,metrics:briefingMetrics(data.summary||{}),progress:departmentProgress(data.rows||[]),name:[data.reportHero?.department||data.filters?.department||department||'Toàn khoa KSNK',data.filters?.person].filter(Boolean).join(' · '),title:data.reportHero?.title||'Báo cáo giao ban KSNK',slogan:data.reportHero?.slogan||'',accent:(data.reportHero?.accent||'#17416F').slice(1),sections:sections(data,keys,settings.data?.data?.scale||defaults)})
  }
  const period=[filters?.from,filters?.to].join(' – ')
  let bytes:ArrayBuffer
@@ -116,6 +119,7 @@ async function handlePost(req:Request){
     const heading=sec.title+(limited.length<sec.rows.length?' · '+limited.length+' dòng đầu':'')
     tablePages(deck,heading,g.name,period,sec.columns,rows,next,sec.rows.length,emphasis)
    }
+   actionSlides(deck,g.findings,g.name,period,next)
   }
   bytes=await deck.write({outputType:'arraybuffer'}) as ArrayBuffer
  }

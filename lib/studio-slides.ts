@@ -1,0 +1,49 @@
+import type Pptx from 'pptxgenjs'
+import {sectionSlide} from './slide-design'
+type Card={source:string;kind:string;by:number;measure:number;color:string}
+type Entry={title:string;c:Card;keys:string[];now:Map<string,number>;past:Map<string,number>;i:number;total:number;previous:number}
+export type SlidePlan={entries:Entry[];notes:string;comparison:string;active:boolean}
+export function metric(c:Card,labels:string[]){
+ return c.measure?(c.source==='kpi'?'Điểm KPI bình quân':labels[c.measure]):'Số lượt'
+}
+export const chartTitle=(c:Card,labels:string[],source:string)=>source+' · '+metric(c,labels)+' theo '+labels[c.by]
+export function rollup(c:Card,rows:Record<string,unknown>[],values:Map<string,number>){
+ if(c.source==='kpi'&&c.measure===2){
+  const scores=rows.filter(r=>r.total!=null&&r.total!=='').map(r=>Number(r.total)).filter(Number.isFinite)
+  return scores.length?Math.round(scores.reduce((a,b)=>a+b,0)*100/scores.length)/100:0
+ }
+ return [...values.values()].reduce((a,b)=>a+b,0)
+}
+const actions:Record<string,string>={
+ tasks:'Đối chiếu việc chưa xong với hạn giao và xác nhận đầu mối xử lý.',
+ overview:'Đối chiếu khối lượng từng tổ với số việc hoàn thành trước khi phân bổ nguồn lực.',
+ staff:'Rà soát danh sách nhân sự theo tổ và chức vụ trước khi phân công.',
+ kpi:'Kiểm tra từng thành phần điểm và tiếp nhận phản hồi trước khi chốt KPI.',
+ plans:'Xác nhận mốc chuyển tiếp và sản phẩm cần bàn giao.',
+ checks:'Đối chiếu số lượt áp dụng và tái kiểm các tiêu chí chưa đạt.',
+ violations:'Xác minh biên bản, ghi biện pháp phòng ngừa và kiểm tra tái diễn.',
+ issues:'Chốt người phụ trách, hạn và minh chứng cho từng tồn tại.',
+ done:'Kiểm tra minh chứng hoàn thành trước khi đóng việc.',
+ late:'Xác nhận nguyên nhân chậm và thống nhất hạn xử lý mới.'
+}
+export function chartSlides(deck:Pptx,plan:SlidePlan,scope:string,period:string,next:()=>number){
+ const {entries,comparison:priorPeriod}=plan,prior=!!priorPeriod
+ const section=(title:string)=>sectionSlide(deck,title,scope,period,next())
+  for(const {title,c,keys,now,past,total,previous} of entries){
+   for(let start=0;start<keys.length;start+=8){
+    const s=section(title+(keys.length>8?' · '+(start/8+1)+'/'+Math.ceil(keys.length/8):''))
+    s.addText('Kết luận & phân tích'+(prior?'   /   Kỳ trước · '+priorPeriod:''),{x:.8,y:5.36,w:11.7,h:.25,fontSize:11,bold:true,color:'1263B4'})
+    const labels=keys.slice(start,start+8),values=labels.map(k=>now.get(k)||0),old=labels.map(k=>past.get(k)||0)
+    const pie=!prior&&keys.length<=8&&['Tròn','Donut'].includes(c.kind)&&values.some(v=>v>0)&&values.every(v=>v>=0)
+    const type=pie?(c.kind==='Tròn'?deck.ChartType.pie:deck.ChartType.doughnut):c.kind==='Đường'?deck.ChartType.line:c.kind==='Radar'&&labels.length>=3?deck.ChartType.radar:deck.ChartType.bar
+    const series=[{name:'Kỳ này',labels,values},...(prior?[{name:'Kỳ trước',labels,values:old}]:[])]
+    s.addChart(type,series,{x:.75,y:2.22,w:11.7,h:3.23,barDir:c.kind==='Cột'?'col':'bar',barGrouping:'clustered',showValue:true,showLegend:!!prior||pie,legendPos:'b',catAxisLabelFontSize:11,valAxisLabelFontSize:10,dataLabelFormatCode:'0.##',chartColors:[c.color.slice(1),'109B90','D49831','8059BE','C8536A','5382AB','24BDB3','DB723A']})
+    const peak=Math.max(...values),low=Math.min(...values)
+    const result=low===peak?'Các nhóm trên trang có cùng giá trị '+peak.toLocaleString('vi-VN')+'.':'Khoảng giá trị trên trang từ '+low.toLocaleString('vi-VN')+' đến '+peak.toLocaleString('vi-VN')+'.'
+    const delta=prior&&now.size&&past.size?' Chênh lệch toàn chỉ số so với kỳ trước '+(total-previous).toLocaleString('vi-VN',{maximumFractionDigits:2,signDisplay:'exceptZero'})+'.':''
+    const line=(!now.size?'Không có dữ liệu kỳ này.':peak===low?result:'Cao nhất trên trang · '+labels[values.indexOf(peak)]+' ('+peak.toLocaleString('vi-VN')+'). '+result)+delta
+    s.addText(line,{x:.8,y:5.64,w:11.7,h:.42,fontSize:13,bold:true,color:'194477',fit:'shrink'})
+    s.addText('Hướng khắc phục · '+actions[c.source],{x:.8,y:6.12,w:11.7,h:.66,fill:{color:'EAF3FF'},fontSize:14,color:'163E69',fit:'shrink'})
+   }
+  }
+}

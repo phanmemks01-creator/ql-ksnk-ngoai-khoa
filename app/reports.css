@@ -121,3 +121,34 @@ body .app-main .r-fields :is(select,input),.r-fields .ui-btn{height:40px;margin:
  .ui-dialog .screen-export .report-export-buttons button{width:100%;justify-content:center}
 }
 .ui-dialog .screen-export .export-hint{grid-column:1/-1;font-size:12px}
+
+.ks-action,.ks-register{--ka:#1164b1;--kp:#f1f7ff;--ki:#12345a;--kt:#415974;--kl:#dce7f5;background:var(--kp);border-radius:14px;color:var(--ki);margin:18px 0 4px;padding:clamp(13px,2vw,22px);font-size:14px;line-height:1.5;text-align:left;overflow-wrap:anywhere;break-inside:avoid}
+.ks-register{background:white;border:1px solid var(--kl);margin:0 0 14px}
+.ks-line,.ks-line strong{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+.ks-line strong{font-size:17px;color:var(--ki)}
+.ks-line span{font-weight:650;font-size:13px;color:var(--ka);background:white;border-radius:20px;padding:5px 12px}
+[data-state="Rà soát"]{--ka:#ad3d2b}
+[data-state="Chưa đánh giá"]{--ka:#52647a}
+.ks-pair,.ks-action dl{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:13px 0 0}
+.ks-pair>div+div{padding-left:16px;border-left:3px solid var(--ka)}
+.ks-action dl{grid-template-columns:1fr 1fr 1.4fr;border-top:1px solid var(--kl);padding-top:12px}
+.ks-action dt,.ks-register small{color:var(--kt);font-size:13px}
+.ks-action dd{font-weight:600;margin:2px 0}
+.ks-action p,.ks-register p{margin:5px 0;color:var(--kt);font-size:14px}
+.ks-register details{margin:12px 0}
+.ks-register summary{font-weight:650;cursor:pointer;padding:6px 0}
+.ks-register button{width:100%;display:grid;grid-template-columns:1fr 2.2fr 1fr 20px;align-items:center;gap:12px;background:var(--kp);border:0;border-left:4px solid var(--ka);color:var(--ki);border-radius:8px;padding:12px;margin:6px 0;text-align:left;font-size:14px}
+.ks-register button:hover{outline:2px solid #7cb5f6}
+@media(max-width:760px){.ks-pair,.ks-action dl,.ks-register button{grid-template-columns:1fr;gap:8px}.ks-register button svg{display:none}}
+@media screen{html[data-mode=dark] :is(.ks-action,.ks-register){--kp:#18385c;--ki:#ebf4ff;--kt:#c6dbf6;--kl:#426183;background:#102947}}
+.ks-plan{padding:14px 18px;background:#eff6ff;border-radius:12px;margin:12px 0;line-height:1.5;color:#153a68}
+.ks-plan ol{padding-left:22px;list-style:decimal;margin:8px 0}
+.ks-plan li{font-size:13px;overflow-wrap:anywhere;margin-bottom:4px}
+.ks-plan label,.ks-include{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-weight:600;font-size:14px}
+.ks-include{margin:7px}
+.ks-include input,.ks-plan input[type=checkbox]{width:17px;height:17px;accent-color:#145fbd}
+.nk-studio button.ks-ppt{background:#164f9d;color:white;font-weight:650}
+.nk-studio .nk-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.nk-studio .nk-grid article>h3{margin:14px 0}
+html[data-mode=dark] .ks-plan :is(label,p,small){color:#153a68!important}
+@media print{.ks-plan,.ks-include{display:none!important}}
