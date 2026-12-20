@@ -1,3 +1,4 @@
+import {measured} from '../../../lib/cpu-budget'
 import {cookies} from 'next/headers'
 import {createClient} from '@supabase/supabase-js'
 import {effectiveSupabaseUrl} from '../../../lib/supabase'
@@ -9,7 +10,8 @@ import {canOperateLegacy,db,signIn,signOut} from '../../../lib/auth';
 import {timingSafeEqual,createHash} from 'crypto';
 const digest=(v:string)=>createHash('sha256').update(v).digest();
 export async function GET(){return NextResponse.json({authenticated:await canOperateLegacy()});}
-export async function POST(req:Request){
+export async function POST(req:Request){return measured(()=>cpuPOST(req))}
+async function cpuPOST(req:Request){
  let step='request';
  try{
  const {username:raw,password,unit}=await req.json();

@@ -1,3 +1,4 @@
+import {measured} from '../../../../lib/cpu-budget'
 import {actor,db} from '../../../../lib/auth'
 import {privateSheet} from '../../../../lib/google-sheet'
 import {validSource,sourceMetrics,type SourceConfig} from '../../../../lib/source-metrics'
@@ -14,7 +15,8 @@ async function calculate(cfg:SourceConfig,from:string,to:string){
  if(!tab)throw Error('Chưa cấu hình tài khoản dịch vụ Google Sheets phía máy chủ.')
  return {sheet:tab.name,metrics:sourceMetrics(cfg,tab.rows,from,to)}
 }
-export async function GET(req:Request){
+export async function GET(req:Request){return measured(()=>cpuGET(req))}
+async function cpuGET(req:Request){
  const user=await actor(),params=new URL(req.url).searchParams,key=params.get('key')||''
  if(!user||!keys.includes(key))return Response.json({error:'Ngoài phạm vi'},{status:403})
  try{
@@ -24,7 +26,8 @@ export async function GET(req:Request){
   return Response.json({results:await Promise.all(sources.filter(s=>s.enabled).map(async s=>{try{return {id:s.id,name:s.config.name,...await calculate(s.config,params.get('from')||'',params.get('to')||'')}}catch(e){return {id:s.id,name:s.config.name,error:e instanceof Error?e.message:'Không đọc được nguồn'}}}))},{headers:{'Cache-Control':'private,no-store'}})
  }catch{return Response.json({error:'Không tải được danh mục nguồn'},{status:503})}
 }
-export async function POST(req:Request){
+export async function POST(req:Request){return measured(()=>cpuPOST(req))}
+async function cpuPOST(req:Request){
  const user=await actor();if(!user?.admin||req.headers.get('origin')!==new URL(req.url).origin)return Response.json({error:'Thiếu quyền cấu hình'},{status:403})
  const b=await req.json();if(!keys.includes(b.key)||!validSource(b.config))return Response.json({error:'Kiểm tra tên nguồn, ID bảng, tab, cột ngày và chỉ số.'},{status:400})
  try{

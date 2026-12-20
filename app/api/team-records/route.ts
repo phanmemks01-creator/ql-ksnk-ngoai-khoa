@@ -1,6 +1,8 @@
+import {measured} from '../../../lib/cpu-budget'
 import {actor,db} from '../../../lib/auth';
 import {teamRecords,TeamModule} from '../../../lib/team-records';
-export async function POST(req:Request){
+export async function POST(req:Request){return measured(()=>cpuPOST(req))}
+async function cpuPOST(req:Request){
  const a=await actor();
  if(!a||!(a.team_lead||a.legacy_operator)||!a.work_view||(!a.legacy_operator&&!(a.team_department||a.department||'').trim()))return Response.json({error:'Ngoài phạm vi quản lý.'},{status:403});
  const b=await req.json();

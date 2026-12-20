@@ -1,3 +1,4 @@
+import {after} from 'next/server'
 import {pressure} from './load-policy'
 
 // Local pacing, not a Vercel billing meter. Count overlapping handlers once.
@@ -29,7 +30,28 @@ export async function measured(run:()=>Promise<Response>){
    const delta=process.cpuUsage(state.start)
    const minute=Math.floor(Date.now()/60000)
    state.minutes.set(minute,(state.minutes.get(minute)||0)+(delta.user+delta.system)/1000)
+   scheduleSample((delta.user+delta.system)/1000)
    budgetLevel()
   }
  }
+}
+
+// Combine samples from overlapping calls before publishing. Serverless workers
+// may stop between flushes. This is a local estimate, never a billing receipt.
+const batch={pending:0,last:0,queued:false}
+function scheduleSample(ms:number){
+ if(!(process.env.SUPABASE_SERVICE_ROLE_KEY||process.env.SUPABASE_ADMIN_KEY||process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_KEY))return
+ batch.pending+=ms
+ if(batch.queued||batch.pending<250&&Date.now()-batch.last<30000)return
+ batch.queued=true
+ batch.last=Date.now()
+ try{
+  after(async()=>{
+   const amount=Math.ceil(batch.pending)
+   batch.pending=0
+   try{if(amount>0)await (await import('./cpu-sample')).sampleCpu(amount)}
+   catch{console.warn('[KSNK] Không gửi được ước tính CPU')}
+   finally{batch.queued=false}
+  })
+ }catch{batch.queued=false}
 }

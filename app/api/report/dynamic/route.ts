@@ -1,3 +1,4 @@
+import {measured} from '../../../../lib/cpu-budget'
 import { actor, db } from '../../../../lib/auth'
 import {
   featureScope,
@@ -244,5 +245,5 @@ const run = (r: Request) =>
       503,
     ),
   )
-export const GET = run
-export const POST = run
+export async function GET(req:Request){return measured(()=>run(req))}
+export async function POST(req:Request){return measured(()=>run(req))}

@@ -1,3 +1,4 @@
+import {measured} from '../../../lib/cpu-budget'
 import {NextResponse} from 'next/server';
 import {supabaseAdmin,effectiveSupabaseUrl} from '../../../lib/supabase';
 import {evidenceStoragePath} from '../../../lib/evidence-url';
@@ -199,7 +200,8 @@ async function processEvidence(body:Record<string,any>,user:Person,db:NonNullabl
  return NextResponse.json({ok:true,file:record});
 }
 
-export async function POST(req:Request){
+export async function POST(req:Request){return measured(()=>cpuPOST(req))}
+async function cpuPOST(req:Request){
  const user=await actor();if(!user)return NextResponse.json({ok:false,error:'Chưa đăng nhập'},{status:401});
  try{
   const db=supabaseAdmin();if(!db)throw new Error('SUPABASE_SERVICE_ROLE_KEY chưa cấu hình');
@@ -220,7 +222,8 @@ export async function POST(req:Request){
  }catch(e){console.error('[evidence:post]',{code:'UPLOAD_FAILED',type:e instanceof Error?e.name:'UnknownError'});return NextResponse.json({ok:false,error:e instanceof Error?e.message:String(e)},{status:500});}
 }
 
-export async function GET(req:Request){
+export async function GET(req:Request){return measured(()=>cpuGET(req))}
+async function cpuGET(req:Request){
  const user=await actor();if(!user)return NextResponse.json({ok:false,error:'Chưa đăng nhập'},{status:401});
  try{
   const db=supabaseAdmin();if(!db)throw new Error('SUPABASE_SERVICE_ROLE_KEY chưa cấu hình');
@@ -248,7 +251,8 @@ export async function GET(req:Request){
  }catch(e){return NextResponse.json({ok:false,error:e instanceof Error?e.message:String(e)},{status:500});}
 }
 
-export async function DELETE(req:Request){
+export async function DELETE(req:Request){return measured(()=>cpuDELETE(req))}
+async function cpuDELETE(req:Request){
  const user=await actor();if(!user)return NextResponse.json({ok:false,error:'Chưa đăng nhập'},{status:401});
  try{
   const db=supabaseAdmin();if(!db)throw new Error('SUPABASE_SERVICE_ROLE_KEY chưa cấu hình');
