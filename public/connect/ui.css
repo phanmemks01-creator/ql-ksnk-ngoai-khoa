@@ -216,3 +216,9 @@ body:has(.signin){background:radial-gradient(ellipse at 15% 90%,#c9dfff,transpar
  #app .tabs button,#dialogBody :is(.phoneTabs,.actions) button{min-height:42px}
  #app .bar,#dialogBody .modalbar{flex-wrap:wrap;gap:8px}
 }
+body .signin .signin-art{background:radial-gradient(circle at 88% 95%,#4a9bff 0,transparent 55%),linear-gradient(145deg,#1558cb,#1769e0 62%,#287ef0)}
+body .signin .signin-title small,body .signin .signin-wordmark b{color:#fff}
+body .signin .card.login .primary,body #app button.primary,body #dialogBody button.primary{background:#2563eb;border-color:#2563eb;color:#fff;border-radius:10px;min-height:40px}
+body .signin .card.login .primary:hover,body #app button.primary:hover{background:#124bb5}
+body #app .bar h2{color:#123b70}
+body #app button:focus-visible{outline:3px solid #82b9ff;outline-offset:2px}

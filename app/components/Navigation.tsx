@@ -5,21 +5,32 @@ import { LayoutDashboard, ListChecks, NotebookPen, TriangleAlert, CalendarDays, 
   ChartNoAxesCombined, Users, Gauge, Settings2, Bell, PanelLeft, ShieldPlus, X,
   MessageCircleMore, UserRoundCog, ShieldCheck, Wifi, WifiOff, ArrowUpRight } from 'lucide-react'
 import {menuLabels, type MenuItem} from '../../lib/menu'
+import {grouped,groupOf,sections} from '../../lib/navigation'
 import {Button} from './ui/button'
 
 const icons = {home:LayoutDashboard,tasks:ListChecks,reminders:NotebookPen,violations:TriangleAlert,
  plans:CalendarDays,checklists:ClipboardCheck,reports:ChartNoAxesCombined,staff:Users,kpi:Gauge,settings:Settings2,alerts:Bell}
-export const titles = {home:'Tổng quan',tasks:'Giao việc',reminders:'Nhắc việc',violations:'Lỗi đột xuất & vi phạm',
- plans:'Kế hoạch tuần, tháng',checklists:'Bảng kiểm giám sát',reports:'Báo cáo mới',staff:'Nhân sự & hợp đồng',kpi:'KPI 100 điểm',settings:'Cài đặt',alerts:'Danh sách cảnh báo'}
+export const titles = {home:'Tổng quan',tasks:'Giao việc',reminders:'Nhắc việc',violations:'Vi phạm và sự cố',
+ plans:'Kế hoạch',checklists:'Bảng kiểm giám sát',reports:'Báo cáo',staff:'Nhân sự',kpi:'Đánh giá KPI',settings:'Cài đặt',alerts:'Cảnh báo'}
 type Key = keyof typeof titles
+export type Utility='meeting'|'document'|'chat'|'account'|'admin'|'permissions'|'departments'
+const tools=[
+ ['meeting','Lịch họp',CalendarDays],['document','Kho tài liệu',NotebookPen],['chat','Trao đổi',MessageCircleMore],
+ ['departments','Danh mục bộ phận',Users],['admin','Quản lý tài khoản',UserRoundCog],['permissions','Phân quyền',ShieldCheck]
+] as const
 type Props = {
+  utility?:Utility;unread?:number
   menu:MenuItem[]; active:Key|null; open:boolean; toggle:(v:boolean)=>void; onSelect:(key:Key)=>void
   settings:{softwareName:string;unitName:string;logoUrl:string}; connected:boolean|null; admin:boolean; name:string
 }
-export function Navigation({menu,active,open,toggle,onSelect,settings,connected,admin,name}:Props){
+export function Navigation({utility,unread,menu,active,open,toggle,onSelect,settings,connected,admin,name}:Props){
  const trigger=useRef<HTMLButtonElement>(null)
  const panel=useRef<HTMLElement>(null)
  const reduce=useReducedMotion()
+ const ordered=grouped(menu)
+ useEffect(()=>{
+  if(open)panel.current?.querySelector('nav [aria-current="page"]')?.scrollIntoView({block:'nearest'})
+ },[active,utility,open])
  useEffect(()=>{
    if(!open||!matchMedia('(max-width:900px)').matches)return
    const node=panel.current
@@ -51,27 +62,33 @@ export function Navigation({menu,active,open,toggle,onSelect,settings,connected,
     <div>KSNK <strong>115</strong><small>NGOẠI KHOA NGHỆ AN</small></div>
     <Button className="rail-close" variant="ghost" size="icon" aria-label="Đóng menu" onClick={()=>toggle(false)}><X size={19}/></Button>
    </div>
-   <nav aria-label="Nghiệp vụ"><p>Điều hành</p>
-    {menu.map(item=>{
-     const Icon=icons[item.key], selected=(active||'home')===item.key
-     const label=menuLabels[item.key]===item.label?titles[item.key]:item.label
-     return <Fragment key={item.key}>
-      {admin&&item.key==='settings'&&<><p>Quản trị</p><a href="/ngoai-khoa/bo-phan"><Users size={19}/><span>Cài đặt tên bộ phận</span></a></>}
-     <button type="button" data-module={item.key} aria-current={selected?'page':undefined} onClick={()=>onSelect(item.key)}>
-      {selected&&<m.i className="rail-active" layoutId="menu-highlight" transition={{duration:reduce?0:.18}}/>}
-      <Icon size={19}/><span>{label}</span>
-     </button>
-     {item.key==='home'&&<button type="button" data-module="alerts" aria-current={active==='alerts'?'page':undefined} onClick={()=>onSelect('alerts')}>
-      {active==='alerts'&&<m.i className="rail-active" layoutId="menu-highlight"/>}<Bell size={19}/><span>Danh sách cảnh báo</span>
-     </button>}</Fragment>
+   <nav aria-label="Nghiệp vụ">
+    {sections.map((section,index)=>{
+      const modules=ordered.filter(item=>groupOf(item.key)===index)
+      const links=index===4?tools.slice(0,3):index===5&&admin?tools.slice(3):[]
+      if(!modules.length&&!links.length)return null
+      const extras=links.map(([key,label,Icon])=><a key={key} data-module={key} aria-current={utility===key?'page':undefined} href={key==='departments'?'/ngoai-khoa/bo-phan':'/ngoai-khoa?work='+key}><Icon size={19}/><span>{label}</span></a>)
+      return <Fragment key={section.label}><p>{section.label}</p>
+       {index===5&&extras}
+       {modules.map(item=>{
+        const Icon=icons[item.key],selected=!utility&&(active||'home')===item.key
+        const label=menuLabels[item.key]===item.label?titles[item.key]:item.label
+        return <Fragment key={item.key}>
+         <button type="button" data-module={item.key} aria-current={selected?'page':undefined} onClick={()=>onSelect(item.key)}>
+          {selected&&<m.i className="rail-active" layoutId="menu-highlight" transition={{duration:reduce?0:.18}}/>}
+          <Icon size={19}/><span>{label}</span>
+         </button>
+         {item.key==='home'&&<button type="button" data-module="alerts" aria-current={active==='alerts'?'page':undefined} onClick={()=>onSelect('alerts')}>
+          {active==='alerts'&&<m.i className="rail-active" layoutId="menu-highlight"/>}<Bell size={19}/><span>Cảnh báo</span>
+          {!!unread&&<b className="unread-count" aria-label={unread+' chưa đọc'}>{unread}</b>}
+         </button>}
+        </Fragment>
+       })}
+       {index===4&&extras}
+      </Fragment>
     })}
-    <p>Phối hợp</p>
-    <a href="/ngoai-khoa?work=meeting"><CalendarDays size={19}/>Lịch họp</a>
-    <a href="/ngoai-khoa?work=document"><NotebookPen size={19}/>Kho tài liệu</a>
-    <a href="/ngoai-khoa?work=chat"><MessageCircleMore size={19}/>Trao đổi</a>
-    {admin&&<><p>Tài khoản và quyền</p><a href="/ngoai-khoa?work=admin"><UserRoundCog size={19}/>Quản trị nhân viên</a><a href="/ngoai-khoa?work=permissions"><ShieldCheck size={19}/>Ma trận cấp quyền</a></>}
    </nav>
-   <div className={'rail-status '+(connected===false?'offline':'')} role="status">{connected===false?<WifiOff size={16}/>:<Wifi size={16}/>}{connected===null?'Đang kiểm tra…':connected?'Đã kết nối dữ liệu':'Chưa kết nối dữ liệu'}</div>
+   {!utility&&   <div className={'rail-status '+(connected===false?'offline':'')} role="status">{connected===false?<WifiOff size={16}/>:<Wifi size={16}/>}{connected===null?'Đang kiểm tra…':connected?'Đã kết nối dữ liệu':'Chưa kết nối dữ liệu'}</div>}
   </aside>
  </LazyMotion>
 }

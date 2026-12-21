@@ -6,7 +6,7 @@ export function chartPageSize(c:Series,kind?:string){
 }
 export function matrixPlot(deck:Pptx,slide:Pptx.Slide,c:Series,kind:string|undefined,i:number,size:number,bounds:{x:number;y:number;w:number;h:number}){
    const labels=c.labels.slice(i,i+size)
-   const opts={...bounds,showLegend:true,showTitle:false,chartColors:kind==='pareto'?['C53848','155CC0']:['16774E','C53848'],catAxisLabelFontSize:10,valAxisLabelFontSize:11}
+   const opts={...bounds,showLegend:true,showTitle:false,chartColors:kind==='pareto'?['C53848','1769E0']:['16774E','C53848'],catAxisLabelFontSize:10,valAxisLabelFontSize:11}
    if(kind==='donut'){
     slide.addChart(deck.ChartType.doughnut,[{name:'Lượt chấm',labels:['Đạt','Không đạt và Kém'],values:[c.passed.reduce((a,b)=>a+b,0),c.errors.reduce((a,b)=>a+b,0)]}],opts)
     return

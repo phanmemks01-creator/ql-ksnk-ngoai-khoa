@@ -6,6 +6,7 @@ import {Moon,Sun,CalendarDays,ArrowUpRight,ListChecks,ChartColumn,Clock3} from '
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query'
 import {useReactTable,getCoreRowModel,getPaginationRowModel,getSortedRowModel,flexRender,type ColumnDef} from '@tanstack/react-table'
 import {PieChart,Pie,Cell,ResponsiveContainer,BarChart,Bar,XAxis,YAxis,Tooltip} from 'recharts'
+import MonthlyBreakdown from './components/MonthlyBreakdown'
 import {Button} from './components/ui/button'
 import {useWorkFeed,type Item} from './WorkBoard'
 import {isWorkEnded} from '../lib/work-warning-policy'
@@ -24,8 +25,8 @@ const high=(x:Item)=>/cao|khẩn|gấp|trọng điểm/i.test(x.priority||'')
 const ended=(x:Item)=>isWorkEnded(x.status||'')
 const phase=(x:Item)=>ended(x)?'Hoàn thành':/^(mới|chưa|chờ nhận)/i.test(x.status||'Mới')?'Chưa thực hiện':'Đang thực hiện'
 const groups=['Tổng công việc','Hoàn thành','Đang thực hiện','Chưa thực hiện','Hôm nay','Sắp đến hạn','Quá hạn','Ưu tiên','Chờ phê duyệt']
-const colors=['#2563eb','#16a34a','#ea580c','#dc2626','#0d7984','#b85c07','#7c3aed','#ab4209','#5749b0']
-type Nav=(key:'plans'|'kpi'|'tasks'|'reminders')=>void
+const colors=['#2563eb','#16a34a','#ea580c','#64748b','#0d7984','#b85c07','#dc2626','#ab4209','#7c3aed']
+type Nav=(key:'checklists'|'violations'|'plans'|'kpi'|'tasks'|'reminders')=>void
 type Props={manager:boolean;onOpen:Nav;sample?:Item[]}
 export default function Overview(props:Props){
  const [client]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:false,staleTime:60000,refetchOnWindowFocus:false}}}))
@@ -73,12 +74,14 @@ function Panel({manager,onOpen,sample}:Props){
  const select=(key:string)=>{pick(key);segmentBy('');tab('Danh sách');inspect('')}
  const visible=useMemo(()=>chosen.filter(x=>!segment||dimension(x)===segment).sort((a,b)=>bucket==='Mới giao'?0:(due(a)||'9999').localeCompare(due(b)||'9999')),[chosen,segment,axis,bucket])
  const open=(id:string)=>sample?inspect(sample.find(x=>x.id===id)?.title||''):feed.open(id)
+ const moduleKey=extra==='Giám sát'?'checklists':extra==='Vi phạm'?'violations':extra==='KPI'?'kpi':'plans'
  const query=useQuery({queryKey:[who,extra,day],enabled:!!extra&&!sample,queryFn:async({signal})=>{
   const week=extra==='Tuần',meeting=extra==='Lịch họp'
   const f=week?monday:month,t=week?shift(monday,6):endMonth
-  const r=await fetch(meeting?'/api/resources':'/api/modules?module='+(extra==='KPI'?'kpi':'plans')+'&from='+f+'&to='+t+(extra==='KPI'?'':'&type='+encodeURIComponent(week?'TUẦN':'THÁNG')),meeting?{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'upcoming',who})}:{signal,cache:'no-store'})
+  const r=await fetch(meeting?'/api/resources':'/api/modules?module=' +moduleKey+'&from='+f+'&to='+t+(moduleKey==='checklists'?'&checklistMode=headers':moduleKey!=='plans'?'':'&type='+encodeURIComponent(week?'TUẦN':'THÁNG')),meeting?{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'upcoming',who})}:{signal,cache:'no-store'})
   if(!r.ok)throw Error('Không lấy được dữ liệu trong quyền hiện tại.')
   const d=await r.json()
+  if(moduleKey==='checklists'&&d.canViewChecklistHistory===false)throw Error('Tài khoản chưa được cấp quyền xem lịch sử phiếu.')
   return (meeting?d:d.rows) as Record<string,string>[]
  }})
  const result=query.data||[]
@@ -114,16 +117,16 @@ function Panel({manager,onOpen,sample}:Props){
  <details><summary>Chi tiết theo {axis.toLowerCase()}</summary>{bars.map(v=><button key={v.label} onClick={()=>{select(groups[0]);segmentBy(v.label);reveal()}}>{v.label} · {v.done}/{v.pending+v.done}</button>)}</details>
  </div>
 </div>
+ {!sample&&<div className="hub-panel"><h3><CalendarDays size={18}/> Chuyên môn và kế hoạch</h3><div className="hub-tools">{['Giám sát','Vi phạm','KPI','Tuần','Tháng','Lịch họp'].map(k=><button key={k} aria-pressed={extra===k} onClick={()=>choose(extra===k?'':k)}>{['KPI','Vi phạm','Giám sát'].includes(k)?k+' tháng':k==='Lịch họp'?'Lịch họp · 48 giờ':'Kế hoạch '+k.toLowerCase()}</button>)}</div>
+ {extra&&(query.isPending?<p>Đang tải…</p>:query.isError?<p role="alert">{query.error.message}</p>:<>
+ {extra==='Lịch họp'?<a href="/ngoai-khoa?work=meeting">Mở lịch họp · {result.length} cuộc sắp tới</a>:<button onClick={()=>onOpen(moduleKey)}>{moduleKey==='checklists'?'Mở bảng kiểm':moduleKey==='violations'?'Mở vi phạm':extra==='KPI'?(personal?'Cá nhân · '+personal.total+' điểm · '+personal.ranking:'KPI trong phạm vi được xem'):'Hoàn thành '+result.filter(x=>isWorkEnded(x.status||'')).length+'/'+result.length} ↗</button>}
+ {moduleKey!=='plans'?<MonthlyBreakdown kind={extra} key={extra} rows={result}/>:result.map((r,i)=><p key={i}>{extra==='Lịch họp'?new Date(r.starts).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' · '+r.title:r.content+' · '+r.status}</p>)}</>)}</div>}
  <div className="hub-panel" ref={listing} style={{scrollMarginTop:90}}><div className="hub-line"><h3><ListChecks size={18}/> {bucket} · {visible.length}</h3>
  <div className="hub-tools">{['Danh sách','Bảng','Kanban','Lịch','Tiến độ'].map(k=><button key={k} aria-pressed={view===k} onClick={()=>tab(k)}>{k}</button>)}</div></div>
  {segment&&<button onClick={()=>segmentBy('')}>{segment} ×</button>}
  {detail&&<p role="status">Mẫu · {detail}</p>}
  {!visible.length?<p>Không có công việc trong nhóm này.</p>:view==='Lịch'?<><Calendar start={due(visible.find(x=>due(x))||visible[0])||day} events={visible.filter(due).map(x=>({id:x.id,title:x.title,date:due(x)}))} open={open}/><p>{visible.filter(x=>!due(x)).length} việc chưa đặt hạn</p></>:view==='Kanban'||view==='Tiến độ'?<div className={view==='Kanban'?'hub-board':'hub-progress'}>{groups.slice(1,4).map(g=>{const items=visible.filter(x=>phase(x)===g);return <div key={g}><strong>{g} · {items.length}</strong><progress value={items.length} max={visible.length}/>{items.map(x=><button key={x.id} onClick={()=>open(x.id)}>{x.title}<small>{fmt(due(x))}</small></button>)}</div>})}</div>:<TaskRows key={bucket+view+segment+period+dept+person+status+from+to} rows={visible} open={open} grid={view==='Bảng'}/>}
  </div>
- {!sample&&<div className="hub-panel"><h3><CalendarDays size={18}/> Kế hoạch và kết quả</h3><div className="hub-tools">{['Tuần','Tháng','KPI','Lịch họp'].map(k=><button key={k} aria-pressed={extra===k} onClick={()=>choose(extra===k?'':k)}>{k==='KPI'?'KPI tháng':k==='Lịch họp'?'Lịch họp · 48 giờ':'Kế hoạch '+k.toLowerCase()}</button>)}</div>
- {extra&&(query.isPending?<p>Đang tải…</p>:query.isError?<p role="alert">{query.error.message}</p>:<>
- {extra==='Lịch họp'?<a href="/ngoai-khoa?work=meeting">Mở lịch họp · {result.length} cuộc sắp tới</a>:<button onClick={()=>onOpen(extra==='KPI'?'kpi':'plans')}>{extra==='KPI'?(personal?'Cá nhân · '+personal.total+' điểm · '+personal.ranking:'KPI trong phạm vi được xem'):'Hoàn thành '+result.filter(x=>isWorkEnded(x.status||'')).length+'/'+result.length} ↗</button>}
- {result.map((r,i)=><p key={i}>{extra==='KPI'?r.name+' · '+r.total+' điểm · '+r.ranking:extra==='Lịch họp'?new Date(r.starts).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' · '+r.title:r.content+' · '+r.status}</p>)}</>)}</div>}
  </motion.section>
 }
 function TaskRows({rows,open,grid}:{rows:Item[];open:(id:string)=>void;grid:boolean}){

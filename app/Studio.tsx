@@ -13,7 +13,7 @@ type Data={rows:Row[],fields:string[],labels:string[]}
 type Card={omit?:boolean;source:string;by:number;kind:string;color:string;wide:boolean;height:number;measure:number}
 const names:Record<string,string>={overview:'Tổng hợp',staff:'Nhân sự',tasks:'Công việc',done:'Hoàn thành',late:'Quá hạn',plans:'Kế hoạch',checks:'Giám sát',violations:'Vi phạm',issues:'Tồn tại',kpi:'KPI nhân sự'}
 const kinds=['Cột','Đường','Tròn','Donut','Radar','Heatmap','Gauge','Kết hợp','Thanh ngang','Vùng','Phễu','Treemap','Phân tán','Cột chồng','Chồng 100%']
-const initial:Card={source:'overview',by:0,measure:1,kind:'Cột',color:'#155cc0',wide:false,height:290}
+const initial:Card={source:'overview',by:0,measure:1,kind:'Cột',color:'#1769e0',wide:false,height:290}
 function groupName(r:Row,f:string){
  const name=String(r[f]??'')||'Chưa ghi'
  return f==='name'&&r.staffId?name+' · '+r.staffId:name
@@ -105,7 +105,7 @@ export default function Studio({admin=false,packet,sources,period,canExport,scop
  ['Nhân sự','staff',1,0,'Cột'],['Tổng hợp','overview',0,1,'Cột'],['Công việc','tasks',3,0,'Donut'],['Nhân viên','tasks',1,0,'Cột'],['Theo tổ','overview',0,2,'Cột'],['KPI','kpi',0,2,'Cột'],['Giám sát','checks',1,0,'Cột'],['Kế hoạch','plans',0,0,'Tròn'],['Vi phạm','violations',1,0,'Cột'],['Tồn tại','issues',2,0,'Cột']]
  function addPreset(label:string,source:string,by:number,measure:number,kind:string){
   show(true);view(false)
-  const item={...initial,source,by,measure,kind,color:['#155cc0','#0d897b','#7653bc','#bb600d'][cards.length%4]}
+  const item={...initial,source,by,measure,kind,color:['#1769e0','#0d897b','#7653bc','#bb600d'][cards.length%4]}
   const existing=cards.findIndex(c=>c.source===source&&c.by===by&&c.measure===measure)
   if(existing>=0)set([{...cards[existing],omit:false},...cards.filter((_,j)=>j!==existing)])
   else if(cards.length<8)set([item,...cards])

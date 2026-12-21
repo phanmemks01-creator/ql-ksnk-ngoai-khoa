@@ -17,7 +17,7 @@ export async function generate(r:Report,ext:string,theme:ThemeKey){
    if(!c.rows.length&&!c.note&&!c.action)continue
    if(head==='06'&&c.chart)for(let i=0;i<c.rows.length;i+=10){
     const slide=sectionSlide(deck,c.title,r.scope,r.period,next()),rows=c.rows.slice(i,i+10)
-    slide.addChart(c.chart==='line'?deck.ChartType.line:deck.ChartType.bar,[{name:c.headers[1],labels:rows.map(a=>a[0]),values:rows.map(a=>Number(a[1]))}],{x:.8,y:2.22,w:11.7,h:4.28,barDir:'col',chartColors:['155CC0'],showValue:true,showLegend:true,legendPos:'b'})
+    slide.addChart(c.chart==='line'?deck.ChartType.line:deck.ChartType.bar,[{name:c.headers[1],labels:rows.map(a=>a[0]),values:rows.map(a=>Number(a[1]))}],{x:.8,y:2.22,w:11.7,h:4.28,barDir:'col',chartColors:['1769E0'],showValue:true,showLegend:true,legendPos:'b'})
    }
    if(head==='03')for(let i=0;i<c.rows.length;i+=6){
     const slide=sectionSlide(deck,c.title,r.scope,r.period,next())

@@ -77,7 +77,7 @@ async function handlePost(req:Request){
   const data=await response.json()
   const linked:Record<SectionKey,Topic[]>={overview:['overview'],tasks:['tasks'],issues:['incidents','issues'],errors:['routine','sudden'],staff:['matrix'],content:['matrix'],opinions:['opinions'],next:['next-week']}
   const findings=[...new Set((keys as SectionKey[]).flatMap(k=>linked[k]))].map(id=>finding(id,data))
-  groups.push({briefs:keys.includes('content')||keys.includes('staff')?checklistBriefs(data):[],findings,metrics:briefingMetrics(data.summary||{}),progress:departmentProgress(data.rows||[]),name:[data.reportHero?.department||data.filters?.department||department||'Toàn khoa KSNK',data.filters?.person].filter(Boolean).join(' · '),title:data.reportHero?.title||'Báo cáo giao ban KSNK',slogan:data.reportHero?.slogan||'',accent:(data.reportHero?.accent||'#17416F').slice(1),sections:sections(data,keys,settings.data?.data?.scale||defaults)})
+  groups.push({briefs:keys.includes('content')||keys.includes('staff')?checklistBriefs(data):[],findings,metrics:briefingMetrics(data.summary||{}),progress:departmentProgress(data.rows||[]),name:[data.reportHero?.department||data.filters?.department||department||'Toàn khoa KSNK',data.filters?.person].filter(Boolean).join(' · '),title:data.reportHero?.title||'Báo cáo giao ban KSNK',slogan:data.reportHero?.slogan||'',accent:(data.reportHero?.accent||'#1769E0').slice(1),sections:sections(data,keys,settings.data?.data?.scale||defaults)})
  }
  const period=[filters?.from,filters?.to].join(' – ')
  let bytes:ArrayBuffer

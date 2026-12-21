@@ -8,7 +8,7 @@ export function teamSlides(deck:Pptx,data:Packet,period:string,next:()=>number){
   tablePages(deck,b.title,scope,period,b.columns,b.rows.map(r=>r.map(String)),next)
   if(b.chart)for(let i=0;i<b.rows.length;i+=9){
    const page=sectionSlide(deck,b.title,scope,period,next()),r=b.rows.slice(i,i+9)
-   page.addChart(b.chart==='line'?deck.ChartType.line:deck.ChartType.bar,[{name:b.columns[1],labels:r.map(a=>String(a[0])),values:r.map(a=>Number(a[1]))}],{x:.8,y:2.22,w:11.7,h:4.28,barDir:'col',chartColors:['155CC0'],showValue:true,showLegend:true,legendPos:'b',catAxisLabelFontSize:11})
+   page.addChart(b.chart==='line'?deck.ChartType.line:deck.ChartType.bar,[{name:b.columns[1],labels:r.map(a=>String(a[0])),values:r.map(a=>Number(a[1]))}],{x:.8,y:2.22,w:11.7,h:4.28,barDir:'col',chartColors:['1769E0'],showValue:true,showLegend:true,legendPos:'b',catAxisLabelFontSize:11})
    count++
   }
   const slide=sectionSlide(deck,b.title,scope,period,next())
