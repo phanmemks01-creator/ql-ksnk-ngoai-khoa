@@ -1158,17 +1158,41 @@ function EvidenceUpload({multiple=false,reminderRef='',evidenceModule='reminders
 
 export function ChecklistScoringTable({details,change}:{details:AnyRecord[];change:(key:string,value:any)=>void}){
  const update=(index:number,key:string,value:any)=>change('details',details.map((item,position)=>position===index?{...item,[key]:value}:item));
- const answered=details.filter(x=>text(x.result)).length
- const remaining=details.filter(x=>!text(x.result).trim()||(['khong dat','kem'].includes(normalize(x.result))&&!text(x.note).trim())).length
- const failed=details.filter(x=>['khong dat','kem'].includes(normalize(x.result))).length
+ const [filled,setFilled]=useState<Set<AnyRecord>>(()=>new Set())
+ const answered=details.filter(x=>text(x.result).trim()).length
+ const blank=details.length-answered
+ const errors=details.filter(x=>['khong dat','kem'].includes(normalize(x.result)))
+ const missingNotes=errors.filter(x=>!text(x.note).trim()).length
+ const undoCount=details.filter(item=>filled.has(item)).length
+ function passRemaining(){
+  if(!blank)return
+  const added=new Set<AnyRecord>()
+  const next=details.map(item=>{
+   if(text(item.result).trim())return item
+   const marked={...item,result:'ĐẠT'}
+   added.add(marked)
+   return marked
+  })
+  setFilled(added)
+  change('details',next)
+ }
+ function undo(){
+  // Keep any rows manually edited after the quick action.
+  change('details',details.map(item=>filled.has(item)?{...item,result:''}:item))
+  setFilled(new Set())
+ }
  return <div className="nk-scores">
  <div className="score-meter"><b aria-live="polite">Đã chấm {answered}/{details.length} tiêu chí</b>
- <span>{failed} không đạt hoặc kém</span>
- <button type="button" disabled={!remaining} onClick={e=>{
- const row=e.currentTarget.closest('.nk-scores')?.querySelector<HTMLElement>('article[data-missing="true"]')
+ <span>{errors.length} không đạt hoặc kém</span>
+ {blank>0&&<button type="button" className="quick-pass" onClick={passRemaining}>
+  Chấm nhanh Đạt tất cả · {blank} mục chưa chấm
+ </button>}
+ {undoCount>0&&<button type="button" onClick={undo}>Hoàn tác chấm nhanh · {undoCount}</button>}
+ {missingNotes>0&&<button type="button" onClick={e=>{
+ const row=e.currentTarget.closest('.nk-scores')?.querySelector<HTMLElement>('article[data-failed="true"][data-missing="true"]')
  row?.scrollIntoView({block:'center'})
- row?.querySelector<HTMLElement>(row.dataset.failed==='true'?'textarea':'button')?.focus({preventScroll:true})
- }}>{remaining?'Cần bổ sung · '+remaining+' ↓':'Đã chấm đủ'}</button>
+ row?.querySelector('textarea')?.focus({preventScroll:true})
+ }}>Bổ sung ghi chú lỗi · {missingNotes} ↓</button>}
  <progress aria-label="Tiến độ chấm" max={details.length||1} value={answered}/></div>
  {details.map((item,index)=>{
  const result=normalize(item.result),fail=['khong dat','kem'].includes(result)

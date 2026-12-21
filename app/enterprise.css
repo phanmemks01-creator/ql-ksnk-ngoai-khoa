@@ -230,3 +230,13 @@ body .nk-hub .month-bars>button:is(:hover,[aria-pressed=true]),.month-detail{bac
 .month-track i{display:block;height:100%;border-radius:5px}
 .month-detail{padding:12px}
 @media(max-width:620px){body .nk-hub .month-bars>button{grid-template-columns:1fr auto;gap:7px}.month-track{grid-row:2;grid-column:1/-1}}
+
+body .nk-scores .score-meter button.quick-pass {
+  min-height:44px; white-space:normal; line-height:1.35;
+  background:#145ccc; color:#fff; border-color:#145ccc; font-weight:700;
+}
+body .nk-scores .score-meter button.quick-pass:hover {background:#104ba6}
+body .nk-scores .score-meter button:focus-visible {outline:3px solid #60a5fa;outline-offset:3px}
+@media(max-width:600px){
+  body .nk-scores .score-meter button {width:100%;min-height:44px;white-space:normal}
+}
