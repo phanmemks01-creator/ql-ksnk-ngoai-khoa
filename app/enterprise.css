@@ -1,0 +1,148 @@
+@media screen {
+html:not([data-mode=dark]) .app-shell{background:#f1f5f9}
+body .app-shell .rail{background:linear-gradient(168deg,#142f54 40%,#102644);border:0;color:white}
+body #rail .rail-brand,body #rail .rail-status{border-color:#ffffff26;background:transparent;color:white}
+body #rail .rail-brand strong{color:#8ccaff}
+body #rail .rail-brand small,body #rail nav p{color:#b7cde8}
+body #rail nav :is(button,a),body #rail .rail-close{color:#e9f2ff;font-size:14px}
+body #rail nav :is(button,a):hover:not([aria-current]){background:#ffffff18;color:white}
+body #rail nav .rail-active{background:linear-gradient(98deg,#2458cb,#2563eb)}
+body #rail .rail-status{color:#8ce8c1}
+body #rail .rail-status.offline{color:#ffc6c6}
+body #rail svg{color:inherit}
+.app-main .alert-bridge{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;width:100%;border:1px solid var(--ks-border);padding:10px 15px;background:var(--ks-white);color:var(--ks-ink);border-radius:13px;font-size:14px;cursor:pointer}
+.alert-bridge strong{color:var(--ks-text);font-weight:500}
+.alert-bridge span{border-radius:30px;color:#a31930;background:#fff0ef;padding:3px 10px}
+.alert-bridge b{color:var(--ks-blue);margin-left:auto}
+body .app-main .nk-hub .hub-cards button,body .app-main .work-summary .work-metrics button{
+ background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 74%,#071832),color-mix(in srgb,var(--accent) 87%,#071832));color:white;border:0;box-shadow:0 3px 10px #152d5010}
+body .app-main :is(.nk-hub .hub-cards,.work-summary .work-metrics) button :is(span,b,svg){color:white;font-size:14px}
+body .app-main :is(.nk-hub .hub-cards,.work-summary .work-metrics) button b{font-size:25px}
+body .app-main :is(.nk-hub .hub-cards,.work-summary .work-metrics) button[aria-pressed=true]{outline:2px solid var(--ks-ink);outline-offset:2px}
+.insights-grid{display:grid;grid-template-columns:minmax(270px,1fr) minmax(0,2fr);gap:14px;min-width:0}
+.insights-grid h3{font-size:16px;color:var(--ks-ink)}
+.insights-grid details button{display:block;width:100%;text-align:left;margin-top:4px}
+.status-ring{position:relative;text-align:center}
+.status-ring>div:last-child{position:absolute;inset:0;display:grid;align-content:center;font-size:12px;pointer-events:none}
+.status-ring b{font-size:23px}
+body .nk-hub button.phase-row{display:flex;width:100%;gap:9px;align-items:center;justify-content:start;padding:6px 8px;background:transparent;color:var(--ks-ink);border:0;font-size:14px}
+body .nk-hub button.phase-row:hover{background:var(--ks-soft)}
+.phase-row b{margin-left:auto}
+.phase-row i,.bar-key:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:#2563eb;margin-right:4px}
+.bar-key.done:before{background:#16a34a}
+body .app-shell .app-main [data-report-region]{--band:#2563eb;scroll-margin-top:92px;min-width:0;border-top:3px solid var(--band)}
+body .app-shell .app-main [data-report-region]:is([data-report-region=incidents],[data-report-region=sudden]){--band:#dc3545}
+body .app-shell .app-main [data-report-region]:is([data-report-region=issues],[data-report-region=routine]){--band:#b5510d}
+body .app-shell .app-main [data-report-region]:is([data-report-region=matrix],[data-report-region=checklists]){--band:#087961}
+body .app-shell .app-main [data-report-region][data-report-region=kpi]{--band:#7045ba}
+body .app-main [data-report-region] h3.region-heading{display:inline-flex;align-items:center;vertical-align:middle;gap:10px;font-size:clamp(16px,1.4vw,20px);background:none;text-transform:none;letter-spacing:0;color:var(--ks-ink);padding:0;margin:0 12px 12px 0}
+.region-heading>span{display:grid;place-items:center;background:var(--band);color:white;border-radius:10px;font-size:15px;min-width:34px;height:34px}
+.section-volume{display:inline-block;margin:0 0 10px;padding:4px 10px;border-radius:30px;background:var(--ks-soft);font-size:13px;font-weight:600;color:var(--ks-text)}
+body .app-main [data-report-region] :is(.report-autosave-hint,.report-analysis-box,.report-subsection-title){font-size:14px;font-style:normal;border-radius:10px;background:var(--ks-soft);color:var(--ks-text);padding:9px 12px;margin:8px 0}
+body .app-main [data-report-region] .report-row-title{font-size:16px;color:var(--ks-ink);font-weight:700;line-height:1.42}
+body .app-main [data-report-region] .report-row-description{font-size:14px;background:transparent;border:none;padding:0;color:var(--ks-text)}
+body .app-main [data-report-region] :is(.report-row-evidence,.report-violation-evidence-stack){display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;padding:0;border:none}
+body .app-main [data-report-region] :is(.report-row-evidence,.report-violation-evidence-stack)>:has(.no-attachment){display:none}
+body .app-main [data-report-region] .report-row-evidence:not(:has(a,button,.evidence-item,.muted:not(.no-attachment))){margin:0}
+body .app-main [data-report-region] :is(.report-row-evidence,.report-violation-evidence-stack)>*{max-width:100%;min-width:0;padding:5px;border:0;background:var(--ks-soft)}
+body .app-main [data-report-region] :is(.report-kpi-summary,.brief-counts,.report-matrix-metrics){gap:10px;margin:10px 0}
+body .app-main [data-report-region] .report-error-stats-table{min-width:520px}
+body .app-main [data-report-region] .report-error-stats-table td{font-size:14px;padding:10px;white-space:normal}
+body .app-main [data-report-region] .report-error-stats-table td:nth-child(3){color:#c23545;font-weight:700}
+body .app-main [data-report-region] .report-error-stats-table td:nth-child(2){font-weight:700}
+body .app-main [data-report-region] .report-task-category h4{font-size:15px;margin:10px 0}
+body .app-main [data-report-region] .ks-action{background:var(--ks-soft);border:1px solid var(--ks-border);border-radius:12px;padding:14px}
+body .app-main [data-report-region] .ks-action textarea{background:var(--ks-white);color:var(--ks-ink)}
+/* Preserve real table rows and export headers. Only the display changes. */
+body .app-main [data-report-region] .table-wrap:has(.record-grid){overflow:visible;max-height:none;border:0;background:none}
+body .app-main table.record-grid,body .app-main table.record-grid tbody{display:block;min-width:0!important;width:100%!important;background:none;border:none}
+body .app-main table.record-grid thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+body .app-main table.record-grid tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;padding:15px;margin-bottom:12px;border:1px solid var(--ks-border);border-radius:12px;background:var(--ks-white);box-shadow:0 3px 9px #152d5007;align-items:start}
+body .app-main table.record-grid tbody tr>td:nth-child(n){display:block;position:static;min-width:0!important;width:auto!important;max-width:100%;padding:0;text-align:left;background:transparent;border:0;white-space:normal;font-size:14px;color:var(--ks-ink);overflow-wrap:anywhere;line-height:1.5}
+body .app-main table.record-grid tbody td[data-label]:before{content:attr(data-label);display:block;position:static;color:var(--ks-text);font-weight:600;font-size:13px;line-height:1.4;margin:0 0 5px;text-align:left;width:auto}
+body .app-main table.record-grid td.empty-cell{grid-column:1/-1}
+body .app-main table.record-grid :is(input,select,textarea){min-width:0!important;width:100%;max-width:100%;font-size:14px;line-height:1.45;padding:8px 10px;border-radius:9px;border:1px solid var(--ks-border);background:var(--ks-soft);color:var(--ks-ink)}
+body .app-main table.record-grid textarea{min-height:62px;resize:vertical}
+body .app-main table.record-grid.report-issue-inline-table tr{grid-template-columns:repeat(6,minmax(0,1fr))}
+.report-issue-inline-table.record-grid td:is(:nth-child(3),:nth-child(7),:nth-child(10),:nth-child(11)){grid-column:span 2}
+.report-issue-inline-table.record-grid td:is(:nth-child(4),:nth-child(5),:nth-child(6)){grid-column:span 2;grid-row:2}
+.report-issue-inline-table.record-grid td:nth-child(9){grid-column:span 2}
+.record-grid:is(.period-work,.report-next-week-table,.report-violation-table) td:nth-child(3){grid-column:span 2;grid-row:1}
+.record-grid.period-work td:nth-child(6){grid-column:span 2}
+.record-grid.period-work td:first-child:not([colspan]){color:var(--ks-blue);font-weight:700}
+body .app-main table.record-grid.report-error-detail-table tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+.record-grid.report-error-detail-table td:nth-child(2){grid-column:span 2}
+.record-grid.report-issue-inline-table td:nth-child(7){grid-row:1;grid-column:5/7}
+.record-grid.report-issue-inline-table td:nth-child(9){grid-column:span 1}
+.record-grid.period-work td:nth-child(4){grid-row:2;grid-column:1}
+.record-grid.period-work td:nth-child(5){grid-row:1;grid-column:4}
+.record-grid.period-work td:nth-child(3){grid-column:1/3}
+.record-grid.period-work td:first-child:not([colspan]){grid-column:1/-1;grid-row:3}
+body .app-main table.period-work.record-grid tr:not(:has(.empty-cell)){position:relative;padding-left:52px}
+body .app-main table.period-work.record-grid tr>td:first-child:not([colspan]){position:absolute;inset:14px auto auto 10px;font-weight:700;background:var(--ks-soft);padding:4px 6px;border-radius:7px;color:var(--ks-blue)}
+body .app-main table.period-work.record-grid tr>td:first-child:not([colspan]):before{display:none}
+body .app-main .checklist-space .summary-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(134px,100%),1fr));gap:10px}
+body .app-main .checklist-space .summary-cards>div{background:linear-gradient(130deg,var(--ks-white),var(--ks-soft));border:1px solid var(--ks-border);border-left:4px solid var(--ks-blue);border-radius:12px;padding:12px}
+body .app-main .checklist-space .summary-cards>div:nth-child(3){border-left-color:#16a34a}
+body .app-main .checklist-space .summary-cards>div:nth-child(4){border-left-color:#dc2626}
+body .app-main .checklist-space .summary-cards :is(span,b){color:var(--ks-ink);display:block}
+body .app-main .checklist-space .summary-cards b{font-size:23px}
+body .app-main .checklist-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:6px;background:var(--ks-soft);border-radius:12px}
+body .app-main .checklist-tabs button{flex:1 1 160px;border:0;border-radius:9px;background:transparent;color:var(--ks-text);font-size:14px;min-height:44px}
+body .app-main .checklist-tabs button.active{color:white;background:#1859bc}
+body :is(.violation-form,[data-editor=violationError] .form-grid) h4{grid-column:1/-1;background:var(--ks-soft);color:var(--ks-blue);padding:9px 14px;border-radius:10px;margin:0}
+body :is([data-editor=violations],[data-editor=violationError],[data-editor=checklists]) .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+body .nk-scores .score-meter{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;color:var(--ks-ink);background:var(--ks-white);border-radius:12px;border:1px solid var(--ks-border);padding:12px}
+body .score-meter progress{width:100%;accent-color:#2563eb}
+body .nk-scores .score-meter button{margin-left:auto;border:1px solid var(--ks-border);background:var(--ks-soft);color:var(--ks-blue);border-radius:9px;padding:8px 12px}
+body .nk-scores article{border:1px solid var(--ks-border);border-left:4px solid #2563eb;border-radius:13px;padding:14px;scroll-margin:100px;background:var(--ks-white)}
+body .nk-scores article[data-failed=true]{border-left-color:#dc2626}
+body .nk-scores article h3{font-size:16px;line-height:1.5;color:var(--ks-ink)}
+body .nk-scores article p{font-size:14px;color:var(--ks-text)}
+body .nk-scores article [role=group] button{min-height:46px;font-size:14px;border-radius:10px;white-space:normal}
+body .nk-scores article[data-failed=true] textarea{min-height:66px;border-color:#d96b73}
+body .app-main :is(.checklist-run-start,.checklist-definition-detail,.checklist-review-panel,.violation-detail-panel,.checklist-definition-editor){border-top:3px solid #2563eb}
+body .app-main .violation-detail-panel{border-top-color:#cf394e}
+@media(max-width:1100px){
+.insights-grid{grid-template-columns:minmax(0,1fr)}
+body .app-main table.record-grid tbody tr{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+body .app-main table.record-grid tr td[data-label]:nth-child(n){grid-column:auto;grid-row:auto}
+body .app-main table.record-grid tr td:is([data-label="Nội dung"],[data-label="Công việc"],[data-label="Nội dung lỗi"],[data-label="Nội dung vi phạm"]){grid-column:1/-1}
+}
+@media(max-width:760px){
+body .app-main table.record-grid tbody tr,body :is([data-editor=violations],[data-editor=violationError],[data-editor=checklists]) .form-grid{grid-template-columns:minmax(0,1fr)!important}
+body .app-main table.record-grid.period-work tbody tr:not(:has(.empty-cell)){padding:14px}
+body .app-main table.period-work.record-grid tr>td:first-child:not([colspan]){position:static;justify-self:start}
+body .app-main table.record-grid :is(input,select,textarea){font-size:16px}
+body .app-main .checklist-tabs button{flex:1 1 95px;font-size:12px;white-space:normal}
+body .nk-scores article [role=group] button{font-size:12px;padding:6px 3px}
+body .app-main .checklist-space .summary-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+body .app-main .alert-bridge{gap:8px}
+body .app-main .alert-bridge b{margin-left:0}
+}
+}
+@media screen {
+body .app-main .nk-hub .hub-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+body .app-main .nk-hub .hub-cards[data-review=true]{grid-template-columns:repeat(3,minmax(0,1fr))}
+body .app-main table.period-work.record-grid tr>td:first-child:not([colspan]){grid-area:auto}
+body .app-main .record-grid.report-next-week-table tr>td:nth-child(8){grid-column:1/-1}
+body .app-main .record-grid.report-violation-table tr>td:nth-child(7){grid-column:span 2}
+@media(min-width:1320px){
+ body .app-main .nk-hub .hub-cards{grid-template-columns:repeat(8,minmax(0,1fr))}
+ body .app-main .nk-hub .hub-cards[data-review=true]{grid-template-columns:repeat(9,minmax(0,1fr))}
+ body .app-main .nk-hub .hub-cards button{padding:10px;align-content:space-between}
+}
+@media(max-width:760px){
+ body .app-main .nk-hub .hub-cards[data-review]{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body .app-main .record-grid.report-violation-table tr>td:nth-child(7){grid-column:1/-1}
+}
+}
+@media screen and (max-width:1000px){
+body .app-main :is([data-screen=violations],.checklist-space,[data-report-region]) table:not(.record-grid):has(td[data-label]){width:100%!important;min-width:0!important;display:block;table-layout:auto}
+body .app-main :is([data-screen=violations],.checklist-space,[data-report-region]) table:not(.record-grid):has(td[data-label]) thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+body .app-main :is([data-screen=violations],.checklist-space,[data-report-region]) table:not(.record-grid):has(td[data-label]) tbody{display:block}
+body .app-main :is([data-screen=violations],.checklist-space,[data-report-region]) table:not(.record-grid) tr:has(td[data-label]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(134px,100%),1fr));gap:10px;padding:12px;border-bottom:2px solid var(--ks-border)}
+body .app-main :is([data-screen=violations],.checklist-space,[data-report-region]) table:not(.record-grid) td[data-label]{font-size:14px;display:block;max-width:100%;min-width:0;width:auto;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:2px;border:0}
+body .app-main :is([data-screen=violations],.checklist-space,[data-report-region]) table:not(.record-grid) td[data-label]:before{content:attr(data-label);display:block;color:var(--ks-text);font-size:12px;font-weight:600;margin-bottom:4px}
+body .app-main :is([data-screen=violations],.checklist-space,[data-report-region]) td.actions-cell{grid-column:1/-1}
+}
