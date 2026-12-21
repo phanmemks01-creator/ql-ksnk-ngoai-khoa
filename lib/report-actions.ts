@@ -1,6 +1,6 @@
 type Row=Record<string,any>
 export const topics={
- overview:'Tổng quan hoạt động',tasks:'Công việc trọng điểm và đột xuất',incidents:'Nhật ký sự cố',issues:'Tồn tại và kiến nghị',weekly:'Kế hoạch tuần',monthly:'Kế hoạch tháng',checklists:'Kết quả giám sát',routine:'Lỗi thường quy',sudden:'Lỗi đột xuất và vi phạm',matrix:'Ma trận phiếu giám sát',kpi:'KPI nhân viên','next-week':'Kế hoạch tuần sau',opinions:'Ý kiến và kiến nghị'
+ overview:'Tổng quan hoạt động',tasks:'Kết quả thực hiện công việc',incidents:'Nhật ký sự cố',issues:'Tồn tại và kiến nghị',weekly:'Kế hoạch tuần',monthly:'Kế hoạch tháng',checklists:'Kết quả giám sát',routine:'Lỗi thường quy',sudden:'Lỗi đột xuất và vi phạm',matrix:'Ma trận phiếu giám sát',kpi:'KPI nhân viên','next-week':'Kế hoạch tuần sau',opinions:'Ý kiến và kiến nghị'
 }
 export type Topic=keyof typeof topics
 export type Finding={id:Topic;title:string;result:string;analysis:string;action:string;owner:string;when:string;proof:string;state:'Rà soát'|'Theo dõi'|'Chưa đánh giá'}

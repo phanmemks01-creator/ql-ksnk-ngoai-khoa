@@ -1,4 +1,5 @@
 'use client';
+import {renderedSeries} from '../lib/report-chart-capture'
 import {exportRequest} from '../lib/load-policy'
 import dynamic from 'next/dynamic'
 import {useEffect,useMemo,useRef,useState} from 'react'
@@ -21,18 +22,22 @@ export default function MatrixExplorer({marks,form,code,filters,canExport}:{mark
    const chartImage=needsImage&&canvas&&canvas.width&&canvas.height?canvas.toDataURL('image/png'):undefined
    if(needsImage&&(!chartImage||!chartImage.startsWith('data:image/png;base64,')))
     throw Error('Biểu đồ chưa vẽ xong. Hãy thử xuất lại sau khi biểu đồ hiển thị.')
-   const chartCaption=[dimensions[dimension],charts[kind as keyof typeof charts]||kind,limit?'Top '+limit:'Tất cả'].join(' · ')
+   const chartCaption=[dimensions[dimension],charts[kind as keyof typeof charts]||kind,limit&&dimension!=='day'?'Top '+limit:'Tất cả'].join(' · ')
    const response=await exportRequest('/api/report/matrix-export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({format,filters,code,dimension,kind,limit,mode,chartImage,chartCaption})})
    if(!response.ok)throw Error('Không xuất được báo cáo. Hãy kiểm tra quyền và kết nối.')
    const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download=code+'-ma-tran.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)
   }catch(e){setError(String(e))}finally{setBusy(false)}
  }
- return <section><div className="toolbar-line"><label>Phân tích <select value={dim} onChange={e=>{setDim(e.target.value as Dimension);setKind('stack');select(null)}}>{Object.entries(dimensions).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+ return <section className="matrix-explorer"><div className="toolbar-line"><label>Phân tích <select disabled={kind==='area'||kind==='line'} value={dimension} onChange={e=>{setDim(e.target.value as Dimension);setKind('stack');select(null)}}>{Object.entries(dimensions).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
  <label>Dạng biểu đồ <select value={kind} onChange={e=>{setKind(e.target.value);select(null)}}>{Object.entries(charts).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
- <label>Hiển thị <select value={limit} onChange={e=>setLimit(+e.target.value)}><option value={5}>Top 5</option><option value={10}>Top 10</option><option value={0}>Tất cả</option></select></label>
+ <label>Hiển thị <select disabled={dimension==='day'} value={dimension==='day'?0:limit} onChange={e=>{select(null);setLimit(+e.target.value)}}><option value={5}>Top 5</option><option value={10}>Top 10</option><option value={0}>Tất cả</option></select></label>
  <label>Cảnh báo theo <select value={mode} onChange={e=>setMode(e.target.value as typeof mode)}><option value="rate">Tỷ lệ không đạt</option><option value="count">Số lỗi</option></select></label></div>
- {rows.length>0&&!['table','heat'].includes(kind)&&<div ref={chartRef} data-export-chart="matrix" data-chart-caption={[dimensions[dimension],charts[kind as keyof typeof charts]||kind,limit?'Top '+limit:'Tất cả',mode==='rate'?'Cảnh báo theo tỷ lệ không đạt':'Cảnh báo theo số lỗi'].join(' · ')}>
-  <Chart rows={rows} kind={kind} percent={true}/>
+ {rows.length>0&&<div className="matrix-note"><strong>{dimensions[dimension]} · {rows.length} nhóm</strong><span>{!limit||dimension==='day'?'Tất cả nhóm trong kỳ':'Giới hạn Top '+limit+' chỉ áp dụng cho phần phân tích bên dưới.'} Tỷ lệ đạt tính trên lượt tiêu chí hợp lệ. {['table','heat','donut'].includes(kind)?'Chọn tên trong bảng để xem lịch sử.':'Chọn tên hoặc điểm dữ liệu để xem lịch sử bên dưới.'}</span></div>}
+ {rows.length>0&&!['table','heat'].includes(kind)&&<div ref={node=>{
+   chartRef.current=node
+   if(node)renderedSeries.set(node,{kind,chart:{labels:rows.map(r=>r.label),pass:rows.map(r=>r.passRate),fail:rows.map(r=>r.errorRate),errors:rows.map(r=>r.errors),passed:rows.map(r=>r.pass)}})
+ }} data-export-chart="matrix" data-chart-caption={[dimensions[dimension],charts[kind as keyof typeof charts]||kind,limit&&dimension!=='day'?'Top '+limit:'Tất cả',mode==='rate'?'Cảnh báo theo tỷ lệ không đạt':'Cảnh báo theo số lỗi'].join(' · ')}>
+  <Chart rows={rows} kind={kind} percent={true} onPick={select}/>
  </div>}
  <div className="table-wrap"><table><thead><tr>{columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.key}><td><button onClick={()=>select(selected===r.key?null:r.key)}>{r.label}</button></td><td>{r.key}</td><td>{r.forms}</td><td>{r.total}</td><td>{r.pass}</td><td>{r.fail}</td><td>{r.poor}</td><td>{r.errors}</td><td>{fmt(r.passRate)}</td><td>{fmt(r.errorRate)}</td><td style={{borderLeft:'8px solid '+(scale.colors[severity(r,mode,scale)]||'#aaa'),background:kind==='heat'?(scale.colors[severity(r,mode,scale)]||'#aaa')+'40':undefined}}>{tag(r)}</td></tr>)}</tbody></table></div>
  {!rows.length&&<p>Chưa có dữ liệu giám sát trong kỳ.</p>}

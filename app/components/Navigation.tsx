@@ -10,7 +10,7 @@ import {Button} from './ui/button'
 const icons = {home:LayoutDashboard,tasks:ListChecks,reminders:NotebookPen,violations:TriangleAlert,
  plans:CalendarDays,checklists:ClipboardCheck,reports:ChartNoAxesCombined,staff:Users,kpi:Gauge,settings:Settings2,alerts:Bell}
 export const titles = {home:'Tổng quan',tasks:'Giao việc',reminders:'Nhắc việc',violations:'Lỗi đột xuất & vi phạm',
- plans:'Kế hoạch tuần, tháng',checklists:'Bảng kiểm giám sát',reports:'Báo cáo mới',staff:'Nhân sự & hợp đồng',kpi:'KPI 100 điểm',settings:'Cài đặt',alerts:'Cảnh báo'}
+ plans:'Kế hoạch tuần, tháng',checklists:'Bảng kiểm giám sát',reports:'Báo cáo mới',staff:'Nhân sự & hợp đồng',kpi:'KPI 100 điểm',settings:'Cài đặt',alerts:'Danh sách cảnh báo'}
 type Key = keyof typeof titles
 type Props = {
   menu:MenuItem[]; active:Key|null; open:boolean; toggle:(v:boolean)=>void; onSelect:(key:Key)=>void
@@ -56,17 +56,20 @@ export function Navigation({menu,active,open,toggle,onSelect,settings,connected,
      const Icon=icons[item.key], selected=(active||'home')===item.key
      const label=menuLabels[item.key]===item.label?titles[item.key]:item.label
      return <Fragment key={item.key}>
-     {admin&&item.key==='settings'&&<a href="/ngoai-khoa/bo-phan"><Users size={19}/><span>Cài đặt tên bộ phận</span></a>}
+      {admin&&item.key==='settings'&&<><p>Quản trị</p><a href="/ngoai-khoa/bo-phan"><Users size={19}/><span>Cài đặt tên bộ phận</span></a></>}
      <button type="button" data-module={item.key} aria-current={selected?'page':undefined} onClick={()=>onSelect(item.key)}>
       {selected&&<m.i className="rail-active" layoutId="menu-highlight" transition={{duration:reduce?0:.18}}/>}
       <Icon size={19}/><span>{label}</span>
-     </button></Fragment>
+     </button>
+     {item.key==='home'&&<button type="button" data-module="alerts" aria-current={active==='alerts'?'page':undefined} onClick={()=>onSelect('alerts')}>
+      {active==='alerts'&&<m.i className="rail-active" layoutId="menu-highlight"/>}<Bell size={19}/><span>Danh sách cảnh báo</span>
+     </button>}</Fragment>
     })}
     <p>Phối hợp</p>
     <a href="/ngoai-khoa?work=meeting"><CalendarDays size={19}/>Lịch họp</a>
     <a href="/ngoai-khoa?work=document"><NotebookPen size={19}/>Kho tài liệu</a>
     <a href="/ngoai-khoa?work=chat"><MessageCircleMore size={19}/>Trao đổi</a>
-    {admin&&<><a href="/ngoai-khoa?work=admin"><UserRoundCog size={19}/>Quản trị nhân viên</a><a href="/ngoai-khoa?work=permissions"><ShieldCheck size={19}/>Ma trận cấp quyền</a></>}
+    {admin&&<><p>Tài khoản và quyền</p><a href="/ngoai-khoa?work=admin"><UserRoundCog size={19}/>Quản trị nhân viên</a><a href="/ngoai-khoa?work=permissions"><ShieldCheck size={19}/>Ma trận cấp quyền</a></>}
    </nav>
    <div className={'rail-status '+(connected===false?'offline':'')} role="status">{connected===false?<WifiOff size={16}/>:<Wifi size={16}/>}{connected===null?'Đang kiểm tra…':connected?'Đã kết nối dữ liệu':'Chưa kết nối dữ liệu'}</div>
   </aside>

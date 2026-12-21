@@ -23,7 +23,7 @@ const summary={taskTotal:45,taskDone:38,overdue:4,checklistForms:19,violationCou
 const progress=data.map(r=>({department:r.department,total:r.taskCount,done:r.completedTasks,overdue:r.overdueTasks}))
 const period='01/12/2026 – 19/12/2026',scope='Dữ liệu mẫu · Khoa KSNK'
 export default function Demo(){
- const [tab,select]=useState(2),[details,set]=useState(photos),[message,say]=useState(''),[metric,choose]=useState(''),[theme,paint]=useState<ThemeKey>('lagoon')
+ const [tab,select]=useState(2),[details,set]=useState(photos),[message,say]=useState(''),[metric,choose]=useState(''),[theme,paint]=useState<ThemeKey>('ocean')
  const root=useRef<HTMLDivElement>(null)
  const answered=details.filter(x=>x.result).length
  return <main style={{maxWidth:1150,margin:'0 auto',padding:'12px'}}>

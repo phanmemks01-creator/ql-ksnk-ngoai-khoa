@@ -29,11 +29,11 @@ export function checklistBriefs(data:Data):ChecklistBrief[]{
 export function briefSlides(deck:Pptx,items:ChecklistBrief[],scope:string,period:string,next:()=>number){
  for(const b of items){
   const s=sectionSlide(deck,b.title,scope,period,next())
-  const metrics=[['Số phiếu',b.forms],['Đạt / áp dụng',b.pass+' / '+b.total],['Chưa đạt',b.errors],['Tỷ lệ đạt',b.rate]]
+  const metrics=[['Số phiếu',b.forms],['Lượt tiêu chí hợp lệ',b.total],['Đạt',b.pass],['Không đạt và kém',b.errors],['Tỷ lệ đạt',b.rate]]
   metrics.forEach(([k,v],i)=>{
-   const x=.75+3*i
-   s.addText(String(k),{x,y:2.18,w:2.84,h:.36,fontSize:12,color:'436184',align:'center',fill:{color:'EDF5FC'}})
-   s.addText(String(v),{x,y:2.54,w:2.84,h:.52,fontSize:20,bold:true,color:i===2&&b.errors?'B94126':'125298',align:'center',fill:{color:'EDF5FC'},fit:'shrink'})
+   const x=.69+2.42*i
+   s.addText(String(k),{x,y:2.18,w:2.27,h:.36,fontSize:12,color:'436184',align:'center',fill:{color:'EDF5FC'}})
+   s.addText(String(v),{x,y:2.54,w:2.27,h:.52,fontSize:20,bold:true,color:i===3&&b.errors?'BD3342':i===2?'15734B':'155CC0',align:'center',fill:{color:'EDF5FC'},fit:'shrink'})
   })
   ;[['Kết luận',b.conclusion],['Kiến nghị và hướng khắc phục',b.recommendation]].forEach(([k,v],i)=>{
    const y=3.23+1.6*i

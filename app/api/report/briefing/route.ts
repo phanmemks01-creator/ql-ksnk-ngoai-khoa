@@ -50,7 +50,7 @@ async function handlePost(req:Request){
  if(!user||req.headers.get('origin')!==new URL(req.url).origin)return Response.json({error:'Thiếu quyền xuất báo cáo tổng hợp'},{status:403})
  const exportScope=await featureScope(user,'reports','export')
  if(exportScope==='none')return Response.json({error:'Chưa được cấp quyền xuất Excel/PowerPoint.'},{status:403})
- const {format,keys,departments,filters,layout='detailed',theme='lagoon'}=await req.json()
+ const {format,keys,departments,filters,layout='detailed',theme='ocean'}=await req.json()
  if(!Array.isArray(departments)||!filters||typeof filters!=='object'||Array.isArray(filters))return Response.json({error:'Bộ lọc báo cáo không hợp lệ'},{status:400})
  if(typeof theme!=='string'||!Object.hasOwn(themes,theme)||!['summary','detailed'].includes(layout)||!['pptx','xlsx'].includes(format)||!Array.isArray(keys)||!keys.length||keys.length>8||new Set(keys).size!==keys.length||!keys.every(k=>Object.hasOwn(sectionTitles,k))||!Array.isArray(departments)||departments.length>24||!departments.every(d=>typeof d==='string'&&d.trim().length>0&&d.length<=160))return Response.json({error:'Lựa chọn xuất không hợp lệ'},{status:400})
  if(exportScope!=='hospital'){

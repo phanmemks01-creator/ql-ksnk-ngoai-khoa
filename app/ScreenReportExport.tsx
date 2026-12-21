@@ -1,5 +1,6 @@
 'use client'
 
+import {chartPageSize,matrixPlot} from '../lib/matrix-slides'
 import {briefSlides,type ChecklistBrief} from '../lib/checklist-brief'
 import {chartSlides,type SlidePlan} from '../lib/studio-slides'
 import type {Finding} from '../lib/report-actions'
@@ -57,7 +58,7 @@ function getTables(card:HTMLElement){
  }).filter(t=>t.columns.length||t.rows.length)
 }
 function getNotes(card:HTMLElement){
- const selection=card.querySelectorAll<HTMLElement>('h4,h5,p,li,.report-matrix-metrics>div,.cssd-metric-grid>div,.report-kpi-summary>div')
+ const selection=card.querySelectorAll<HTMLElement>('h4,h5,p,li,.brief-counts>div,.report-matrix-metrics>div,.cssd-metric-grid>div,.report-kpi-summary>div')
  const notes=Array.from(selection).filter(el=>shown(el)&&!el.closest('table')&&!el.closest('.ks-action,button,.report-autosave-hint,.toolbar-line,.report-matrix-multiselect'))
   .map(el=>shortened(cellText(el),175)).filter(x=>x.length>2&&!/^(tích chọn |không có mẫu phiếu|chưa có dữ liệu|không có dữ liệu)/i.test(x))
  return [...new Set(notes)].slice(0,36)
@@ -65,6 +66,10 @@ function getNotes(card:HTMLElement){
 function addChartPages(pptx:any,card:HTMLElement,heading:string,scope:string,period:string,inc:()=>number,selectedCharts?:Set<number>){
  const snapshots=captureVisibleReportCharts(card,heading).filter((_,index)=>!selectedCharts||selectedCharts.has(index))
  for(const snapshot of snapshots){
+  const plot=snapshot.native
+  const count=plot?.chart.labels.length||1
+  const size=plot?chartPageSize(plot.chart,plot.kind):1
+  for(let start=0;start<count;start+=size){
   const slide=sectionSlide(pptx,heading,scope,period,inc())
   write(slide,shortened(snapshot.title,100),.73,2.24,11.8,.40,17,BLUE,true)
   let chartTop=2.82
@@ -80,12 +85,18 @@ function addChartPages(pptx:any,card:HTMLElement,heading:string,scope:string,per
    chartTop=3.65
   }
   const availableHeight=6.68-chartTop
+  if(plot){
+   matrixPlot(pptx,slide,plot.chart,plot.kind,start,size,{x:.72,y:chartTop,w:11.9,h:availableHeight})
+  }else{
   const image=fitChartImage(snapshot.ratio,11.9,availableHeight)
   // Preserve the actual chosen Chart.js type, ranking, labels and colour
   // through a PNG snapshot; tables remain separately editable PPT elements.
   slide.addImage({data:snapshot.png,x:.72+(11.9-image.w)/2,
    y:chartTop+(availableHeight-image.h)/2,w:image.w,h:image.h})
-  write(slide,shortened(snapshot.caption,170),.75,6.77,11.8,.16,9,GREY)
+  }
+  const range=count>size?' · '+(start+1)+'–'+Math.min(start+size,count)+' / '+count:''
+  write(slide,shortened(snapshot.caption,148)+range,.75,6.77,11.8,.16,9,GREY)
+ }
  }
  return snapshots.length
 }

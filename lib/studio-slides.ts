@@ -47,7 +47,7 @@ export function chartSlides(deck:Pptx,plan:SlidePlan,scope:string,period:string,
     }else if(c.kind==='Kết hợp'){
      const avg=[...now.values()].reduce((a,b)=>a+b,0)/now.size
      s.addChart([{type:deck.ChartType.bar,data:[series[0]],options:{barDir:'col',chartColors:[c.color.slice(1)]}},{type:deck.ChartType.line,data:[prior?series[1]:{name:'Trung bình các nhóm',labels,values:labels.map(()=>avg)}],options:{chartColors:['E28625']}}],{x:.75,y:2.22,w:11.7,h:3.16,showLegend:true,legendPos:'b',catAxisLabelFontSize:11,showValue:true,dataLabelFormatCode:'0.##'} as unknown as unknown[])
-    }else s.addChart(type,series,{x:.75,y:2.22,w:11.7,h:3.23,barDir:c.kind==='Cột'?'col':'bar',barGrouping:'clustered',showValue:true,showLegend:!!prior||pie,legendPos:'b',catAxisLabelFontSize:11,valAxisLabelFontSize:10,dataLabelFormatCode:'0.##',chartColors:[c.color.slice(1),'109B90','D49831','8059BE','C8536A','5382AB','24BDB3','DB723A']})
+    }else s.addChart(type,series,{x:.75,y:2.22,w:11.7,h:3.23,barDir:c.kind==='Cột'?'col':'bar',barGrouping:'clustered',showValue:true,showLegend:!!prior||pie,legendPos:'b',catAxisLabelFontSize:11,valAxisLabelFontSize:10,dataLabelFormatCode:'0.##',chartColors:[c.color.slice(1),'168070','D97706','7047D7','C53848','142B46','24BDB3','DB723A']})
     const peak=Math.max(...values),low=Math.min(...values)
     const result=low===peak?'Các nhóm trên trang có cùng giá trị '+peak.toLocaleString('vi-VN')+'.':'Khoảng giá trị trên trang từ '+low.toLocaleString('vi-VN')+' đến '+peak.toLocaleString('vi-VN')+'.'
     const delta=prior&&now.size&&past.size?' Chênh lệch toàn chỉ số so với kỳ trước '+(total-previous).toLocaleString('vi-VN',{maximumFractionDigits:2,signDisplay:'exceptZero'})+'.':''
