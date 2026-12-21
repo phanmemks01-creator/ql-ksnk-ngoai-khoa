@@ -1,5 +1,6 @@
 'use client'
 
+import {meetingColumns} from '../lib/meeting-columns'
 import {chartPageSize,matrixPlot} from '../lib/matrix-slides'
 import {briefSlides,type ChecklistBrief} from '../lib/checklist-brief'
 import {chartSlides,type SlidePlan} from '../lib/studio-slides'
@@ -138,7 +139,8 @@ async function addEvidencePages(pptx:any,card:HTMLElement,heading:string,scope:s
 function addTablePages(pptx:any,heading:string,scope:string,period:string,table:{columns:string[];rows:string[][]},limit:number,inc:()=>number){
  const headers=table.columns.length?table.columns:table.rows[0]?.map((_,i)=>'Cột '+(i+1))||[]
  const rows=table.rows.slice(0,limit)
- tablePages(pptx,heading,scope,period,headers,rows,inc,table.rows.length)
+ const arranged=meetingColumns(headers,rows)
+ tablePages(pptx,heading,scope,period,arranged.columns,arranged.rows,inc,table.rows.length)
  return Math.max(0,table.rows.length-rows.length)
 }
 export default function ScreenReportExport({briefs=[],matrixIds=[],packet,planRef,findings=[],root,regions,scope,period,canExport,progress,summary,theme,setTheme}:{

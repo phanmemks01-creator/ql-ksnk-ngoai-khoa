@@ -8,6 +8,7 @@ import './ngoai.css'
 import './modules.css'
 import './hub.css'
 import './studio-light.css'
+import './enterprise.css'
 import type { Metadata, Viewport } from 'next'
 
 export const viewport: Viewport={width:'device-width',initialScale:1,userScalable:true,themeColor:'#155cc0'}

@@ -1,11 +1,11 @@
 'use client'
-import {useState,useEffect,useMemo} from 'react'
+import {useState,useEffect,useMemo,useRef} from 'react'
 import dynamic from 'next/dynamic'
 import {motion} from 'framer-motion'
 import {Moon,Sun,CalendarDays,ArrowUpRight,ListChecks,ChartColumn,Clock3} from 'lucide-react'
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query'
 import {useReactTable,getCoreRowModel,getPaginationRowModel,getSortedRowModel,flexRender,type ColumnDef} from '@tanstack/react-table'
-import {ResponsiveContainer,BarChart,Bar,XAxis,YAxis,Tooltip} from 'recharts'
+import {PieChart,Pie,Cell,ResponsiveContainer,BarChart,Bar,XAxis,YAxis,Tooltip} from 'recharts'
 import {Button} from './components/ui/button'
 import {useWorkFeed,type Item} from './WorkBoard'
 import {isWorkEnded} from '../lib/work-warning-policy'
@@ -24,7 +24,7 @@ const high=(x:Item)=>/cao|khẩn|gấp|trọng điểm/i.test(x.priority||'')
 const ended=(x:Item)=>isWorkEnded(x.status||'')
 const phase=(x:Item)=>ended(x)?'Hoàn thành':/^(mới|chưa|chờ nhận)/i.test(x.status||'Mới')?'Chưa thực hiện':'Đang thực hiện'
 const groups=['Tổng công việc','Hoàn thành','Đang thực hiện','Chưa thực hiện','Hôm nay','Sắp đến hạn','Quá hạn','Ưu tiên','Chờ phê duyệt']
-const colors=['#155cc0','#168050','#bd650e','#64748b','#0d7984','#bb6507','#c43849','#a94809','#7453b3']
+const colors=['#2563eb','#16a34a','#ea580c','#dc2626','#0d7984','#b85c07','#7c3aed','#ab4209','#5749b0']
 type Nav=(key:'plans'|'kpi'|'tasks'|'reminders')=>void
 type Props={manager:boolean;onOpen:Nav;sample?:Item[]}
 export default function Overview(props:Props){
@@ -62,6 +62,9 @@ function Panel({manager,onOpen,sample}:Props){
  for(const k of groups.slice(1,4))sets[k]=scope.filter(x=>phase(x)===k)
  if(review)sets['Chờ phê duyệt']=scope.filter(x=>x.waiting)
  const chosen=sets[bucket]||[]
+ const listing=useRef<HTMLDivElement>(null)
+ const reveal=()=>requestAnimationFrame(()=>listing.current?.scrollIntoView({block:'start'}))
+ const phases=groups.slice(1,4).map((name,i)=>({name,value:sets[name].length,color:colors[i+1]}))
  const [axis,chart]=useState('Ngày')
  const dimension=(x:Item)=>axis==='Tổ'?x.dept||'Chưa gắn tổ':due(x)||'Chưa đặt hạn'
  const metrics=new Map<string,{label:string;done:number;pending:number}>()
@@ -86,24 +89,36 @@ function Panel({manager,onOpen,sample}:Props){
  <Button variant="outline" size="icon" aria-label="Đổi chế độ sáng tối" onClick={()=>{localStorage.setItem('nk.mode',dark?'light':'dark');theme(!dark)}}>{dark?<Sun size={18}/>:<Moon size={18}/>}</Button></div>
  <div className="hub-tools">
  <select aria-label="Thời gian" value={period} onChange={e=>{range(e.target.value);select('Tổng công việc')}}>{['Hôm nay','Tuần này','Tháng này','Khoảng ngày','Tất cả'].map(k=><option key={k}>{k}</option>)}</select>
- {period==='Khoảng ngày'&&custom.map((v,i)=><input type="date" aria-label={i?'Đến ngày':'Từ ngày'} key={i} value={v} onChange={e=>dates(custom.map((a,j)=>j===i?e.target.value:a))}/>)}
+ {period==='Khoảng ngày'&&custom.map((v,i)=><input type="date" aria-label={i?'Đến ngày':'Từ ngày'} key={i} value={v} onChange={e=>{dates(custom.map((a,j)=>j===i?e.target.value:a));select(groups[0])}}/>)}
  {team&&<select aria-label="Tổ chuyên môn" value={dept} onChange={e=>{unit(e.target.value);employee('');select(groups[0])}}><option value="">Tất cả tổ được xem</option>{units.map(k=><option key={k}>{k}</option>)}</select>}
  <select aria-label="Người thực hiện" value={person} onChange={e=>{employee(e.target.value);select(groups[0])}}><option value={who}>Cá nhân tôi</option><option value="">{team?'Tất cả trong phạm vi':'Việc tôi tham gia'}</option>{team&&roster.map(id=><option key={id} value={id}>{feed.names[id]||'Nhân viên'} · {id.slice(0,6)}</option>)}</select>
  <select aria-label="Trạng thái" value={status} onChange={e=>{filter(e.target.value);select(groups[0])}}><option value="">Mọi trạng thái</option>{groups.slice(1,4).map(k=><option key={k}>{k}</option>)}</select>
  </div>
  <p>{invalid?'Vui lòng chọn lại khoảng ngày.':from?'Theo hạn hoàn thành từ '+fmt(from)+' đến '+fmt(to):'Toàn bộ thời gian'} · Sắp đến hạn luôn tính 3 ngày tới, kể cả ngoài kỳ</p>
- <div className="hub-cards">{groups.filter(g=>sets[g]).map(g=><button key={g} style={{'--accent':colors[groups.indexOf(g)]} as React.CSSProperties} aria-pressed={bucket===g} onClick={()=>select(g)}><span>{g}</span><b>{sets[g].length}</b><ArrowUpRight size={15}/></button>)}</div>
- <div className="hub-tools">{['Quá hạn kỳ trước','Chưa đặt hạn','Nhắc việc','Mới giao'].map(g=><button key={g} aria-pressed={bucket===g} onClick={()=>select(g)}>{g==='Mới giao'?'Mới giao · 7 ngày':g==='Nhắc việc'?'Nhắc việc cá nhân':g} <b>{sets[g].length}</b></button>)}</div>
- <div className="hub-panel"><div className="hub-line"><h3><ListChecks size={18}/> {bucket} · {visible.length}</h3>
+ <div className="hub-cards" data-review={review}>{groups.filter(g=>sets[g]).map(g=><button key={g} style={{'--accent':colors[groups.indexOf(g)]} as React.CSSProperties} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}><span>{g}</span><b>{sets[g].length}</b><ArrowUpRight size={15}/></button>)}</div>
+ <div className="hub-tools">{['Quá hạn kỳ trước','Chưa đặt hạn','Nhắc việc','Mới giao'].map(g=><button key={g} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}>{g==='Mới giao'?'Mới giao · 7 ngày':g==='Nhắc việc'?'Nhắc việc cá nhân':g} <b>{sets[g].length}</b></button>)}</div>
+ <div className="insights-grid">
+ <section className="hub-panel">
+  <h3><ChartColumn size={18}/> Cơ cấu công việc</h3>
+  <div className="status-ring">
+   {scope.length?<><ResponsiveContainer width="100%" height={164}><PieChart>
+    <Pie data={phases} dataKey="value" nameKey="name" innerRadius={55} outerRadius={75} startAngle={90} endAngle={-270} strokeWidth={2} isAnimationActive={false} onClick={(_,i)=>{select(phases[i].name);reveal()}}>
+     {phases.map(p=><Cell key={p.name} fill={p.color} cursor="pointer"/>)}
+    </Pie></PieChart></ResponsiveContainer><div><b>{Math.round(100*phases[0].value/scope.length)}%</b>hoàn thành</div></>:<p>Chưa có dữ liệu trong kỳ.</p>}
+  </div>
+  {phases.map(p=><button className="phase-row" key={p.name} onClick={()=>{select(p.name);reveal()}}><i style={{background:p.color}}/>{p.name}<b>{p.value}</b></button>)}
+ </section>
+  <div className="hub-panel"><div className="hub-line"><h3><ChartColumn size={18}/> Kết quả theo hạn giao</h3><div className="hub-tools">{(team?['Ngày','Tổ']:['Ngày']).map(k=><button key={k} aria-pressed={axis===k} onClick={()=>{chart(k);segmentBy('')}}>{k}</button>)}</div></div>
+ <p><span className="bar-key">Còn lại</span> · <span className="bar-key done">Hoàn thành</span> {sets['Hoàn thành'].length}/{scope.length} · {scope.length?Math.round(100*sets['Hoàn thành'].length/scope.length)+'%':'—'}</p>
+ {!bars.length&&<p>Không có công việc trong bộ lọc.</p>}{bars.length>0&&<div style={{overflowX:'auto'}}><div style={{minWidth:Math.max(260,bars.length*70)}}><ResponsiveContainer width="100%" height={185}><BarChart maxBarSize={68} data={bars} onClick={e=>{if(e.activeLabel){select(groups[0]);segmentBy(String(e.activeLabel));reveal()}}}><XAxis dataKey="label" tickFormatter={k=>date(k)?fmt(k).slice(0,5):k} fontSize={11}/><YAxis width={30} allowDecimals={false}/><Tooltip/><Bar name="Hoàn thành" dataKey="done" stackId="n" fill="#16a34a"/><Bar name="Còn lại" dataKey="pending" stackId="n" fill="#2563eb" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div></div>}
+ <details><summary>Chi tiết theo {axis.toLowerCase()}</summary>{bars.map(v=><button key={v.label} onClick={()=>{select(groups[0]);segmentBy(v.label);reveal()}}>{v.label} · {v.done}/{v.pending+v.done}</button>)}</details>
+ </div>
+</div>
+ <div className="hub-panel" ref={listing} style={{scrollMarginTop:90}}><div className="hub-line"><h3><ListChecks size={18}/> {bucket} · {visible.length}</h3>
  <div className="hub-tools">{['Danh sách','Bảng','Kanban','Lịch','Tiến độ'].map(k=><button key={k} aria-pressed={view===k} onClick={()=>tab(k)}>{k}</button>)}</div></div>
  {segment&&<button onClick={()=>segmentBy('')}>{segment} ×</button>}
  {detail&&<p role="status">Mẫu · {detail}</p>}
  {!visible.length?<p>Không có công việc trong nhóm này.</p>:view==='Lịch'?<><Calendar start={due(visible.find(x=>due(x))||visible[0])||day} events={visible.filter(due).map(x=>({id:x.id,title:x.title,date:due(x)}))} open={open}/><p>{visible.filter(x=>!due(x)).length} việc chưa đặt hạn</p></>:view==='Kanban'||view==='Tiến độ'?<div className={view==='Kanban'?'hub-board':'hub-progress'}>{groups.slice(1,4).map(g=>{const items=visible.filter(x=>phase(x)===g);return <div key={g}><strong>{g} · {items.length}</strong><progress value={items.length} max={visible.length}/>{items.map(x=><button key={x.id} onClick={()=>open(x.id)}>{x.title}<small>{fmt(due(x))}</small></button>)}</div>})}</div>:<TaskRows key={bucket+view+segment+period+dept+person+status+from+to} rows={visible} open={open} grid={view==='Bảng'}/>}
- </div>
- <div className="hub-panel"><div className="hub-line"><h3><ChartColumn size={18}/> Kết quả theo hạn giao</h3><div className="hub-tools">{(team?['Ngày','Tổ']:['Ngày']).map(k=><button key={k} aria-pressed={axis===k} onClick={()=>{chart(k);segmentBy('')}}>{k}</button>)}</div></div>
- <p>Đã hoàn thành {sets['Hoàn thành'].length}/{scope.length} · {scope.length?Math.round(100*sets['Hoàn thành'].length/scope.length)+'%':'—'}</p>
- {bars.length>0&&<div style={{overflowX:'auto'}}><div style={{minWidth:Math.max(260,bars.length*70)}}><ResponsiveContainer width="100%" height={185}><BarChart data={bars} onClick={e=>{if(e.activeLabel){select(groups[0]);segmentBy(String(e.activeLabel))}}}><XAxis dataKey="label" tickFormatter={k=>date(k)?fmt(k).slice(0,5):k} fontSize={11}/><YAxis width={30} allowDecimals={false}/><Tooltip/><Bar name="Hoàn thành" dataKey="done" stackId="n" fill="#1970db"/><Bar name="Còn lại" dataKey="pending" stackId="n" fill="#b7d7ff" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div></div>}
- <details><summary>Chi tiết theo {axis.toLowerCase()}</summary>{bars.map(v=><button key={v.label} onClick={()=>{select(groups[0]);segmentBy(v.label)}}>{v.label} · {v.done}/{v.pending+v.done}</button>)}</details>
  </div>
  {!sample&&<div className="hub-panel"><h3><CalendarDays size={18}/> Kế hoạch và kết quả</h3><div className="hub-tools">{['Tuần','Tháng','KPI','Lịch họp'].map(k=><button key={k} aria-pressed={extra===k} onClick={()=>choose(extra===k?'':k)}>{k==='KPI'?'KPI tháng':k==='Lịch họp'?'Lịch họp · 48 giờ':'Kế hoạch '+k.toLowerCase()}</button>)}</div>
  {extra&&(query.isPending?<p>Đang tải…</p>:query.isError?<p role="alert">{query.error.message}</p>:<>
