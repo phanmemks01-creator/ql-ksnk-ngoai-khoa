@@ -1,0 +1,159 @@
+/* Shared surfaces and navigation. Preserve user-defined KPI bands and warning levels. */
+:root{--ks-blue:#155cc0;--ks-ink:#142b46;--ks-text:#50647e;--ks-border:#dce6f1;--ks-white:#fff;--ks-soft:#edf4ff;--ks-shadow:0 3px 12px #20395908;--ks-gap:clamp(12px,1.3vw,20px)}
+@media screen{
+html[data-mode=dark]{--ks-ink:#e5efff;--ks-text:#bbcee6;--ks-white:#132846;--ks-border:#304c6d;--ks-soft:#1b365b;--ks-blue:#91bbfe}
+body :is(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #71a9f4;outline-offset:2px}
+body .rail nav{padding:0 12px 14px}
+body .rail nav p{margin:16px 11px 6px;letter-spacing:1.1px;color:#5c708b}
+body .rail nav :is(a,button){min-height:40px;padding:9px 11px;line-height:1.35;border-radius:10px}
+body .rail nav :is(a,button):hover:not([aria-current]){background:#edf4ff;color:#155cc0}
+body .rail nav button[aria-current]{color:white;background:transparent}
+body .rail nav .rail-active{background:linear-gradient(105deg,#124f9e,#155cc0)}
+body .rail-brand{border-bottom:1px solid #e3ebf4}
+body .nk-account-nav>a[aria-current=page]{background:#edf4ff;color:#155cc0}
+body .app-shell .app-main :is(.panel-card,.module-filters,.home-alerts,.task-card,.plan-card,.home-work-inbox,.scope-board,.hub-panel,.report-filter),
+body :is(.config-body>.settings-stack>.settings-section,.config-body>.settings-section,.department-settings,.config-body>details,.hub article,.hub aside,.hub .calendar,.ui-dialog,.modal-card){
+ border:1px solid var(--ks-border);border-radius:14px;background:var(--ks-white);color:var(--ks-ink);box-shadow:var(--ks-shadow);min-width:0}
+body .app-shell .app-main :is(.panel-card,.module-filters,.home-alerts,.scope-board,.report-filter){padding:var(--ks-gap)}
+body .app-main :is(.page-heading,.module-toolbar,.task-head,.toolbar-line,.hub-line,.studio-head,.work-summary-tools,.checklist-tabs){gap:10px;flex-wrap:wrap;min-width:0}
+body .app-main :is(.module-toolbar,.page-heading) h2,.department-page h1,body main.hub h1{color:var(--ks-ink);font-size:clamp(20px,2vw,26px);font-weight:750;line-height:1.25;letter-spacing:-.55px;margin:0}
+body .app-main :is(.module-stack,.config-body,.home-alerts,.nk-hub) h3,.department-page h3{font-size:16px;font-weight:700;line-height:1.45;letter-spacing:-.15px;overflow-wrap:anywhere}
+body .app-main :is(.module-filters,.reminder-filter-bar,.settings-grid,.form-grid) label,.department-page label,.matrix-explorer label{display:grid;min-width:0;gap:5px;font-size:13px;font-weight:600;color:var(--ks-text)}
+body .app-main .module-filters{grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:12px;align-items:end}
+body :is(.module-filters,.reminder-filter-bar,.config-body,.form-grid,.notice-tools,.dept-tools,.department-settings,.matrix-explorer,.report-filter,.hub-tools,.ui-dialog) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){
+ min-width:0;max-width:100%;min-height:39px;border:1px solid var(--ks-border);border-radius:9px;background-color:var(--ks-white);color:var(--ks-ink);font-size:14px;padding:8px 10px;line-height:1.45}
+body :is(.module-filters,.reminder-filter-bar,.config-body,.matrix-explorer,.report-filter) select{padding-right:29px}
+body :is(.module-filters,.reminder-filter-bar,.dept-tools,.matrix-explorer) :is(input,select){width:100%}
+body :is(.app-main,.department-page,.modal-card,.ui-dialog,.hub) :is(.edit-btn,.add-btn,.filter-submit,.filter-reset,.danger,.back-btn,.primary){min-height:37px;border-radius:9px;padding:8px 13px;font-size:13px;font-weight:650;line-height:1.35}
+body :is(.app-main,.department-page,.modal-card,.ui-dialog,.hub) :is(.add-btn:not(.red),.filter-submit,.back-btn,.primary){background:#155cc0;color:white;border:1px solid #155cc0}
+body :is(.app-main,.department-page,.modal-card) :is(.filter-reset,.edit-btn){color:var(--ks-blue);background:var(--ks-soft);border:1px solid var(--ks-border)}
+body :is(.app-main,.department-page,.modal-card) .danger{background:#fff1f2;color:#af253e;border:1px solid #ffd2db}
+body .app-main :is(.task-view-tabs,.task-layout-switch,.checklist-tabs,.scope-tabs,.studio-picks,.preset-list,.detail-nav,.matrix-explorer .toolbar-line),
+body .permissions-tabs{gap:6px;flex-wrap:wrap;max-width:100%}
+body .app-main :is(.task-view-tabs,.task-layout-switch,.checklist-tabs,.scope-tabs,.studio-picks,.preset-list,.home-alert-level-filter,.deadline-board,.hub-tools) button{border-radius:9px}
+body .app-main :is(.task-view-tabs,.task-layout-switch,.checklist-tabs,.scope-tabs,.studio-picks,.preset-list,.home-alert-level-filter) button:is(.active,[aria-pressed=true]),body .permissions-tabs button[aria-pressed=true]{background:#155cc0;color:white;border-color:#155cc0}
+body .app-main :is(.deadline-column,.plan-card,.task-card,.scope-cards article,.home-alert-item,.kpi-history-detail,.matrix-detail){border-radius:12px;overflow-wrap:anywhere}
+body .app-main .table-wrap,.department-page .table-wrap{max-width:100%;min-width:0;overflow:auto;border:1px solid var(--ks-border);border-radius:11px;scrollbar-width:thin}
+body :is(.app-main,.department-page,.modal-card,.config-body) .table-wrap th{background:var(--ks-soft);color:var(--ks-ink);font-size:12.5px;line-height:1.45;font-weight:700;padding:11px 12px;vertical-align:middle}
+body :is(.app-main,.department-page,.modal-card) .table-wrap td{border-bottom-color:var(--ks-border);line-height:1.48;font-size:13px}
+body :is(.app-main,.department-page) .table-wrap tbody tr:hover td:not([style]){background-color:color-mix(in srgb,var(--ks-soft),transparent 35%)}
+body .app-main :is(.form-grid,.checklist-editor-fields,.settings-grid,.report-matrix-body,.modal-card,.nk-scores,.kpi-ranking-grid,.nk-studio,.report-screen,.config-body,.dyn,.script-editor,.hub-panel){min-width:0;max-width:100%}
+body .app-main :is(.checklist-run-start,.checklist-review-panel,.checklist-definition-editor,.kpi-toolbar,.kpi-history-panel,.kpi-conclusion,.cpu-panel,.dyn,.settings-section) :is(h2,h3,h4){color:var(--ks-ink);line-height:1.4}
+body .app-main .nk-scores button{min-height:42px}
+body .app-main :is(.status-badge,.scope-tag,.task-work-type-badge){border-radius:7px;line-height:1.4;white-space:normal}
+body .app-main :is(.task-description,.task-meta,.task-approval-detail,.report-subsection,.kpi-formula-bar,.ks-action,.ks-register){border-radius:10px;overflow-wrap:anywhere}
+body .app-main :is(.work-preview,.scope-board,.home-work-inbox,.deadline-board-caption) summary{color:var(--ks-blue);cursor:pointer}
+/* A single set of metrics. Status colors are accents, never the only labels. */
+body .app-main :is(.hub-cards,.work-metrics,.metric-list,.alert-kpis,.brief-counts,.report-matrix-metrics){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));gap:10px;min-width:0}
+body .app-main :is(.hub-cards,.work-metrics,.metric-list,.alert-kpis)>button,body .app-main :is(.brief-counts,.report-matrix-metrics)>div{
+ position:relative;text-align:left;border-radius:12px;padding:12px 14px;min-width:0;min-height:87px;box-shadow:none;border:1px solid var(--ks-border);border-top:3px solid var(--accent,#155cc0);color:var(--ks-ink);
+ background:linear-gradient(125deg,var(--ks-white),color-mix(in srgb,var(--accent,#155cc0) 8%,var(--ks-white)))}
+body .app-main :is(.hub-cards,.work-metrics,.metric-list,.alert-kpis)>button:is(:hover,[aria-pressed=true]){box-shadow:inset 0 0 0 1px var(--ks-blue);color:var(--ks-ink)}
+body .app-main :is(.hub-cards,.work-metrics,.metric-list,.alert-kpis,.brief-counts,.report-matrix-metrics) :is(b,strong){display:block;font-weight:750;line-height:1.15;font-size:clamp(19px,1.7vw,26px);font-variant-numeric:tabular-nums;color:var(--ks-ink)}
+body .app-main :is(.hub-cards,.work-metrics,.metric-list,.alert-kpis,.brief-counts,.report-matrix-metrics) :is(span,small){font-size:13px;line-height:1.4;color:inherit;font-weight:600}
+body .app-main :is(.hub-cards,.work-metrics,.metric-list)>button[aria-pressed=true],body .app-main :is(.brief-counts,.report-matrix-metrics)>div:first-child{
+ background:linear-gradient(115deg,#124a98,#155cc0 82%,#226bc4);color:white;border-color:#155cc0;box-shadow:0 3px 10px #155cc023}
+body .app-main :is(.hub-cards,.work-metrics,.metric-list)>button[aria-pressed=true] :is(b,span,svg),body .app-main :is(.brief-counts,.report-matrix-metrics)>div:first-child :is(b,small,span){color:white}
+body .app-main :is(.brief-counts,.report-matrix-metrics)>div{display:flex;flex-direction:column;justify-content:space-between;gap:5px}
+.brief-counts>div:nth-child(2),.report-matrix-metrics>div:nth-child(3){--accent:#168050}
+.brief-counts>div:nth-child(3),.report-matrix-metrics>div:nth-child(4){--accent:#dc3545}
+.brief-counts>div:nth-child(4){--accent:#7047d7}
+.brief-counts{margin-block:14px}
+/* Alerts */
+.notice-tools,.dept-tools,.dept-header,.notice-owner,.notice-actions,.dept-tools>div{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.notice-tools,.dept-header,.dept-tools{justify-content:space-between;gap:14px}
+.notice-tools{padding:10px 0 14px}
+.notice-tools label{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:100%;color:var(--ks-text);font-weight:600;font-size:13px}
+.notice-tools input{width:min(310px,100%)}
+.notice-tools>span,.dept-header small{color:var(--ks-blue);font-size:13px;font-weight:700}
+.notice-item{display:grid;grid-template-columns:minmax(120px,15%) minmax(0,1fr) minmax(150px,17%);gap:16px;align-items:start;padding:16px;margin-bottom:10px;border:1px solid var(--ks-border);border-left:4px solid #b1c3d9;border-radius:12px;background:var(--ks-white);text-align:left}
+.notice-item[data-unread=true]{border-left-color:#155cc0;background:linear-gradient(100deg,var(--ks-soft),var(--ks-white) 46%)}
+.notice-item[data-urgent=true]{border-left-color:#dc3545}
+.notice-time,.notice-copy{display:grid;gap:6px;justify-items:start;min-width:0;overflow-wrap:anywhere}
+.notice-copy h4,.notice-copy p{margin:0;line-height:1.5;font-size:14px;color:var(--ks-ink)}
+.notice-copy h4{font-weight:700;font-size:15px}
+.notice-item :is(small,summary),.notice-owner,.notice-time strong,.dept-header p,.matrix-note{color:var(--ks-text);font-size:13px;line-height:1.5}
+.notice-copy details{max-width:100%}
+.notice-copy summary,.notice-owner button{color:var(--ks-blue);font-weight:600;background:none;border:0;cursor:pointer;padding:3px 0}
+.notice-actions button,.dept-tools button,.dept-add summary{padding:8px 10px;min-height:36px;font-weight:600;font-size:13px;border-radius:9px;border:1px solid var(--ks-border);background:var(--ks-white);color:var(--ks-blue)}
+.notice-actions button{width:100%}
+.notice-actions button:first-child,.dept-tools button[aria-pressed=true],.dept-add summary{background:#155cc0;color:white;border-color:#155cc0;cursor:pointer}
+.notice-actions button:last-child{color:var(--ks-text);border:0;background:transparent}
+.notice-item[data-unread=true] strong{color:var(--ks-blue)}
+.notice-item[data-urgent=true] .notice-time .status-badge{color:#a72637;background:#ffe9ec}
+/* Management and secondary routes */
+.department-page>nav a{display:inline-block;color:var(--ks-blue);font-weight:650;text-decoration:none;padding:8px 0}
+.department-page .content-shell{width:100%;padding:0}
+body .department-page .department-settings,.config-body>details,.config-body>.settings-section,.config-body>.settings-stack>.settings-section{padding:var(--ks-gap)}
+.dept-header{align-items:flex-start}
+.dept-header>div{flex:1 1 380px}
+.dept-header h1{margin:5px 0 7px}
+.dept-tools{border-top:1px solid var(--ks-border);margin:18px 0;padding-top:16px}
+.dept-tools input[type=search]{width:min(300px,100%)}
+.dept-add[open]{flex-basis:100%}
+.dept-add summary{width:fit-content}
+.department-settings-table td{padding:13px 11px;vertical-align:middle}
+.department-settings-table strong{font-variant-numeric:tabular-nums;color:var(--ks-blue)}
+.department-settings .actions-cell button{margin:3px}
+.config-grid .config-nav small{display:block;padding:10px 8px 6px;text-transform:uppercase;letter-spacing:1px;font-size:11px;font-weight:700;color:var(--ks-text)}
+.config-grid .config-nav button{width:100%;text-align:left;justify-content:flex-start}
+.config-grid .config-body>details summary,.dyn summary,.nk-admin summary{font-size:14px;font-weight:650;cursor:pointer;color:var(--ks-ink);line-height:1.45}
+.config-grid .config-body :is(fieldset,details){min-inline-size:0;max-width:100%}
+.config-body .dyn fieldset>details,.config-body>details fieldset>div,.config-body .report-guide{padding:13px;border-radius:12px;border:1px solid var(--ks-border);margin-block:10px}
+.config-body .dyn .script-editor textarea{font:13px/1.6 ui-monospace,monospace;resize:vertical}
+.config-body .dyn .script-editor p{overflow-wrap:anywhere}
+.config-body .dyn .script-editor{border-left-color:#155cc0}
+.config-body .dyn .script-nav{display:flex;gap:5px;flex-wrap:wrap}
+.config-body .dyn button,.matrix-explorer>div:last-of-type:not(.table-wrap) button{background:#155cc0;color:white;border-radius:9px;padding:9px 13px;border:0;font-weight:600}
+body .hub :is(header,nav,.hub-tools,.hub-meta),body .permissions-tabs{gap:10px;flex-wrap:wrap}
+body main.hub :is(nav,header,.calendar,.hub-layout>aside,.hub-tools,article){border-radius:13px}
+body main.hub :is(nav,header,article){border-color:var(--ks-border)}
+body main.hub nav a[aria-current=true],body .hub .hub-tools button[aria-pressed=true],body .hub button.primary{background:#155cc0;color:#fff}
+body .permissions-page{background:var(--page-bg)}
+/* Report and chart presentation */
+.app-main .report-screen .report-matrix-card{border:1px solid var(--ks-border);border-radius:14px;min-width:0}
+body .app-main .report-matrix-card .report-matrix-head{background:linear-gradient(95deg,var(--ks-soft),var(--ks-white));border-left:4px solid #155cc0;color:var(--ks-ink);font-size:16px;padding:14px}
+.app-main .matrix-explorer{min-width:0;padding:10px 0}
+.app-main .matrix-explorer>.toolbar-line{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:12px;align-items:end;margin:6px 0 12px}
+.matrix-note{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0;padding:10px 12px;border-radius:9px;background:var(--ks-soft)}
+.matrix-note strong{color:var(--ks-ink)}
+.matrix-explorer [data-export-chart]{margin-block:16px;min-width:0}
+.matrix-explorer>.table-wrap{margin-bottom:10px}
+.matrix-explorer .table-wrap td:first-child button{background:transparent;border:0;color:var(--ks-blue);text-align:left;white-space:normal;font-weight:600;cursor:pointer;min-width:140px}
+.app-main .report-task-category h4{margin:15px 0 10px;color:var(--ks-ink);font-size:15px;font-weight:700}
+.app-main .report-screen :is(.ks-action,.ks-register,.report-matrix-body,.studio-head,.studio-fields,.detail-nav,.report-filter,.report-kpi-summary,.ks-plan,.report-subsection,.ks-ppt){min-width:0;max-width:100%;border-radius:12px}
+.app-main .report-screen :is(.ks-line,.studio-head,.studio-fields,.r-fields,.report-matrix-select-actions){gap:10px;flex-wrap:wrap}
+.app-main .report-screen .ks-action{border-color:var(--ks-border)}
+.app-main .report-screen .report-autosave-hint{font-size:13px;color:var(--ks-text)}
+.app-main :is(.kpi-summary-grid,.kpi-ranking-grid,.report-kpi-summary)>div{border-radius:11px;min-width:0}
+body .report-export-preview,body .export-dialog,body .section-dialog{border-radius:16px}
+body .app-main .home-alert-table{padding:0;border:0;overflow:visible;background:transparent;max-height:none}
+@media(max-width:900px){
+ .config-grid .config-nav small{display:none}
+ .config-grid .config-nav>div{flex:none}
+ body .app-main :is(.module-toolbar,.page-heading,.work-heading,.home-alerts-heading,.task-layout-switch,.task-view-tabs,.toolbar-line){flex-wrap:wrap;max-width:100%}
+ .notice-item{grid-template-columns:minmax(0,1fr);gap:11px;padding:12px}
+ .notice-time{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+ .notice-actions button{width:auto;flex:1 1 130px}
+ .department-page .department-settings-table table,.department-page .department-settings-table tbody{display:block;min-width:0;width:100%}
+ .department-page .department-settings-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .department-page .department-settings-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:12px;gap:6px;border-bottom:1px solid var(--ks-border)}
+ .department-page .department-settings-table td{display:block;width:auto;min-width:0;border:0;padding:3px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+ .department-settings-table td:nth-child(2),.department-settings-table td:nth-child(4),.department-settings-table td.actions-cell,.department-settings-table td.empty-cell{grid-column:1/-1}
+ .department-settings-table td:nth-child(3){grid-column:2;grid-row:1}
+ .department-settings-table td:nth-child(4):before{content:'Nhân sự liên quan · '}
+}
+@media(max-width:650px){
+ body .app-main :is(.hub-cards,.work-metrics,.metric-list,.alert-kpis,.brief-counts,.report-matrix-metrics){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ body .app-main :is(.hub-cards,.work-metrics,.metric-list,.alert-kpis,.brief-counts,.report-matrix-metrics)>:is(button,div){padding:10px;min-height:75px;overflow-wrap:anywhere}
+ body .app-main .work-metrics>button{flex-direction:column;align-items:flex-start}
+ body .app-main :is(.hub-cards,.work-metrics,.report-matrix-metrics)>:last-child:nth-child(odd){grid-column:1/-1}
+ body .app-main .module-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ body .app-main .module-filters .filter-wide,.app-main .module-filters .smart-picker{grid-column:1/-1}
+ body .app-main :is(.form-grid,.reminder-filter-bar,.settings-grid,.studio-fields,.ks-pair,.checklist-editor-fields){grid-template-columns:minmax(0,1fr)}
+ .notice-tools label,.dept-tools input[type=search]{width:100%}
+ body .app-main :is(.nk-scores,.checklist-tabs,.notice-actions,.config-nav,.task-view-tabs) button{min-height:44px}
+ .dept-tools>div{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:6px}
+ .dept-tools button{min-height:46px;padding:7px}
+}
+}

@@ -4,7 +4,7 @@ import type {briefingMetrics} from './briefing-progress'
 export const themes={
  lagoon:{name:'Xanh ngọc',base:'103B50',accent:'087D7B',pop:'FFB55F',glow:'61D6C0',blue:'3977D8',mist:'EAF7F6',purple:'7653B7'},
  iris:{name:'Tím lam',base:'28224D',accent:'6547B9',pop:'FF9877',glow:'BCACFF',blue:'5B61D8',mist:'F2EFFC',purple:'A74385'},
- ocean:{name:'Xanh biển',base:'122F64',accent:'1A60AC',pop:'FFD066',glow:'64C4FB',blue:'2C69B7',mist:'EDF5FF',purple:'6746AE'}
+ ocean:{name:'Xanh KSNK 115',base:'142B46',accent:'155CC0',pop:'FFD066',glow:'90D4FF',blue:'236CD0',mist:'EFF5FF',purple:'6746AE'}
 } as const
 export type ThemeKey=keyof typeof themes
 type Deck=PptxGenJS
@@ -16,9 +16,9 @@ export function design(deck:Deck,key:ThemeKey){
  deck.layout='LAYOUT_WIDE'
  deck.author='Khoa Kiểm soát nhiễm khuẩn · Bệnh viện Ngoại khoa 115 Nghệ An'
  deck.theme={headFontFace:'Arial',bodyFontFace:'Arial'}
- styles.set(deck,themes[key]||themes.lagoon)
+ styles.set(deck,themes[key]||themes.ocean)
 }
-export function palette(deck:Deck){return styles.get(deck)||themes.lagoon}
+export function palette(deck:Deck){return styles.get(deck)||themes.ocean}
 export function dateLabel(value:string){return value.replace(/(\d{4})-(\d{2})-(\d{2})/g,'$3/$2/$1')}
 function label(slide:Slide,text:string,x:number,y:number,w:number,h:number,size:number,color=ink,bold=false,align:'left'|'right'|'center'='left'){
  slide.addText(text,{x,y,w,h,margin:0,align,valign:'middle',color,fontFace:'Arial',fontSize:size,bold,fit:'shrink',paraSpaceAfter:0})
@@ -70,7 +70,7 @@ export function summarySlide(deck:Deck,scope:string,period:string,page:number,me
  label(s,'Tỷ lệ hoàn thành',.7,2.34,4.65,.4,18,p.base,true,'center')
  if(valid){
   s.addChart(deck.ChartType.doughnut,[{name:'Công việc',labels:['Hoàn thành','Chưa hoàn thành'],values:[done,total-done]}],
-   {x:1.45,y:2.96,w:3.14,h:3.14,holeSize:78,showLegend:false,showTitle:false,showValue:false,showPercent:false,chartColors:['0C9785','DEE8F0']})
+   {x:1.45,y:2.96,w:3.14,h:3.14,holeSize:78,showLegend:false,showTitle:false,showValue:false,showPercent:false,chartColors:['16774E','DEE8F0']})
  }
  // The percentage is the label in the centre of the native doughnut chart.
  label(s,valid?(100*done/total).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':'—',1.9,4.22,2.25,.58,25,p.base,true,'center')

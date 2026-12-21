@@ -198,3 +198,21 @@ body:has(.signin){background:radial-gradient(ellipse at 15% 90%,#c9dfff,transpar
  .signin .card.login :is(h1,label,.login-kicker,p,small,#toggle-code){color:#c9e0ff}
  .signin .card.login #loginError{color:#ffabaf}
 }
+
+/* KSNK 115 · account, sign-in, team chat, personnel and attachment dialogs */
+@media screen {
+ body:not(.embed){font-family:"Segoe UI",Arial,sans-serif}
+ .signin .card.login,.discussion.pane,.original-pane,#modal .card,#app .card{border-radius:15px;box-shadow:0 4px 18px #142b460a}
+ .signin .card.login .primary,#app button.primary,#dialogBody button.primary{background:linear-gradient(110deg,#1252ac,#155cc0);color:white;border-radius:10px}
+ #app :is(input:not([type=radio],[type=checkbox]),select,textarea),#dialogBody :is(input:not([type=radio],[type=checkbox]),select,textarea){border-radius:9px;font-size:14px;max-width:100%;min-width:0}
+ #app :is(button,a):focus-visible,#modal button:focus-visible{outline:3px solid #77adf8;outline-offset:2px}
+ #app :is(.tabs,.bar,.actions),#dialogBody .actions{gap:8px;flex-wrap:wrap}
+ .discussion .msg.mine,.stream .msg.mine{background:#155cc0;color:#fff;border-radius:14px 14px 3px 14px}
+ .stream .msg{overflow-wrap:anywhere}
+ #app .tabs button.active,.phoneTabs button.active{background:#155cc0;color:white}
+ #modal .modalbar{padding:12px 16px}
+}
+@media screen and (max-width:650px){
+ #app .tabs button,#dialogBody :is(.phoneTabs,.actions) button{min-height:42px}
+ #app .bar,#dialogBody .modalbar{flex-wrap:wrap;gap:8px}
+}

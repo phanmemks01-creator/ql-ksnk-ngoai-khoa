@@ -24,7 +24,7 @@ const high=(x:Item)=>/cao|khẩn|gấp|trọng điểm/i.test(x.priority||'')
 const ended=(x:Item)=>isWorkEnded(x.status||'')
 const phase=(x:Item)=>ended(x)?'Hoàn thành':/^(mới|chưa|chờ nhận)/i.test(x.status||'Mới')?'Chưa thực hiện':'Đang thực hiện'
 const groups=['Tổng công việc','Hoàn thành','Đang thực hiện','Chưa thực hiện','Hôm nay','Sắp đến hạn','Quá hạn','Ưu tiên','Chờ phê duyệt']
-const colors=['#2864d9','#078571','#1266be','#667690','#6454ca','#bb6507','#c43849','#a94809','#7453b3']
+const colors=['#155cc0','#168050','#bd650e','#64748b','#0d7984','#bb6507','#c43849','#a94809','#7453b3']
 type Nav=(key:'plans'|'kpi'|'tasks'|'reminders')=>void
 type Props={manager:boolean;onOpen:Nav;sample?:Item[]}
 export default function Overview(props:Props){
@@ -92,7 +92,7 @@ function Panel({manager,onOpen,sample}:Props){
  <select aria-label="Trạng thái" value={status} onChange={e=>{filter(e.target.value);select(groups[0])}}><option value="">Mọi trạng thái</option>{groups.slice(1,4).map(k=><option key={k}>{k}</option>)}</select>
  </div>
  <p>{invalid?'Vui lòng chọn lại khoảng ngày.':from?'Theo hạn hoàn thành từ '+fmt(from)+' đến '+fmt(to):'Toàn bộ thời gian'} · Sắp đến hạn luôn tính 3 ngày tới, kể cả ngoài kỳ</p>
- <div className="hub-cards">{groups.filter(g=>sets[g]).map((g,i)=><button key={g} style={{'--accent':colors[i]} as React.CSSProperties} aria-pressed={bucket===g} onClick={()=>select(g)}><span>{g}</span><b>{sets[g].length}</b><ArrowUpRight size={15}/></button>)}</div>
+ <div className="hub-cards">{groups.filter(g=>sets[g]).map(g=><button key={g} style={{'--accent':colors[groups.indexOf(g)]} as React.CSSProperties} aria-pressed={bucket===g} onClick={()=>select(g)}><span>{g}</span><b>{sets[g].length}</b><ArrowUpRight size={15}/></button>)}</div>
  <div className="hub-tools">{['Quá hạn kỳ trước','Chưa đặt hạn','Nhắc việc','Mới giao'].map(g=><button key={g} aria-pressed={bucket===g} onClick={()=>select(g)}>{g==='Mới giao'?'Mới giao · 7 ngày':g==='Nhắc việc'?'Nhắc việc cá nhân':g} <b>{sets[g].length}</b></button>)}</div>
  <div className="hub-panel"><div className="hub-line"><h3><ListChecks size={18}/> {bucket} · {visible.length}</h3>
  <div className="hub-tools">{['Danh sách','Bảng','Kanban','Lịch','Tiến độ'].map(k=><button key={k} aria-pressed={view===k} onClick={()=>tab(k)}>{k}</button>)}</div></div>

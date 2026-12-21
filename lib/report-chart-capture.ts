@@ -3,7 +3,10 @@
  * All pixels come from the authorised on-screen report; there is no extra data
  * fetch, and the exported graph preserves the chart kind/top-N filters.
  */
+type NativePlot={kind:string;chart:NonNullable<import('./export-matrix').ExportTable['chart']>}
+export const renderedSeries=new WeakMap<HTMLElement,NativePlot>()
 export type ChartSnapshot={
+ native?:NativePlot
  title:string
  caption:string
  png:string
@@ -32,7 +35,7 @@ export function captureVisibleReportCharts(card:HTMLElement,fallbackTitle:string
   }
   if(!png.startsWith('data:image/png;base64,')||png.length<100)
    throw new Error('Biểu đồ "'+title+'" chưa được vẽ xong. Vui lòng thử xuất lại.')
-  snapshots.push({title,caption:source.dataset.chartCaption||'Biểu đồ theo lựa chọn đang hiển thị',
+  snapshots.push({native:renderedSeries.get(source),title,caption:source.dataset.chartCaption||'Biểu đồ theo lựa chọn đang hiển thị',
    png,ratio:canvas.width/canvas.height,metrics})
  }
  return snapshots

@@ -1,3 +1,4 @@
+import {chartPageSize,matrixPlot} from './matrix-slides'
 import {briefSlides,type ChecklistBrief} from './checklist-brief'
 import {design,coverSlide,sectionSlide,tablePages} from './slide-design'
 import {colors,levels} from './matrix'
@@ -51,30 +52,19 @@ export async function excel(data:ExportTable){
 }
 export async function powerpoint(data:ExportTable){
  const {default:Pptx}=await import('pptxgenjs')
- const deck=new Pptx();design(deck,'lagoon');deck.title=data.title
+ const deck=new Pptx();design(deck,'ocean');deck.title=data.title
  let page=1
  const next=()=>++page
  coverSlide(deck,data.department,data.period,data.title,data.slogan,data.accent?.replace('#',''),data.unit)
  const c=data.chart
  if(c&&data.kind!=='table'&&data.kind!=='heat'){
-  const size=12
+  const size=chartPageSize(c,data.kind)
   for(let i=0;i<c.labels.length;i+=size){
    const slide=sectionSlide(deck,data.title,data.department,data.period,next())
    const labels=c.labels.slice(i,i+size),kind=data.kind
-   const opts={x:.65,y:2.23,w:12,h:4.62,showLegend:true,showTitle:false,chartColors:['0C9785','D44A4B'],catAxisLabelFontSize:10,valAxisLabelFontSize:11}
-   if(kind==='donut'){
-    slide.addChart(deck.ChartType.doughnut,[{name:'Lượt chấm',labels:['Đạt','Không đạt và Kém'],values:[c.passed.reduce((a,b)=>a+b,0),c.errors.reduce((a,b)=>a+b,0)]}],opts)
-    break
-   }
-   if(kind==='pareto'){
-    const total=c.errors.reduce((a,b)=>a+b,0);let sum=c.errors.slice(0,i).reduce((a,b)=>a+b,0)
-    const values=c.errors.slice(i,i+size)
-    // @ts-expect-error PptxGenJS 4 accepts a two-argument combination chart at runtime.
-    slide.addChart([{type:deck.ChartType.bar,options:{},data:[{name:'Số lỗi',labels,values}]},{type:deck.ChartType.line,data:[{name:'Tích lũy (%)',labels,values:values.map(v=>total?100*(sum+=v)/total:0)}],options:{secondaryValAxis:true,secondaryCatAxis:true}}],opts)
-   }else{
-    const type=kind==='line'?deck.ChartType.line:kind==='area'?deck.ChartType.area:deck.ChartType.bar
-    slide.addChart(type,[{name:'Đạt (%)',labels,values:c.pass.slice(i,i+size)},{name:'Không đạt (%)',labels,values:c.fail.slice(i,i+size)}],{...opts,barDir:kind==='horizontal'||kind==='stack'?'bar':'col',barGrouping:kind==='stack'?'stacked':'clustered',valAxisMinVal:0,valAxisMaxVal:100})
-   }
+   const caption=[data.chartCaption||'Kết quả giám sát',kind!=='donut'&&c.labels.length>size?(i+1)+'–'+(i+labels.length)+' / '+c.labels.length:''].filter(Boolean).join(' · ')
+   slide.addText(caption,{x:.7,y:2.1,w:11.95,h:.33,fontSize:12,color:'435D78',fit:'shrink',margin:0})
+   matrixPlot(deck,slide,c,kind,i,size,{x:.65,y:2.55,w:12,h:4.2})
   }
  }
  const emphasis=Object.fromEntries((data.labels||levels).map((name,i)=>[name,(data.palette||colors)[i]?.slice(1)]))
