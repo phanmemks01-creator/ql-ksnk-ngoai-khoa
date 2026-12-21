@@ -1,12 +1,12 @@
 @media screen {
 html:not([data-mode=dark]) .app-shell{background:#f1f6fc}
-body .app-shell .rail{background:linear-gradient(165deg,#1769e0 0%,#1558cb 85%);border:0;color:white}
+body .app-shell .rail{background:linear-gradient(175deg,#1769e0 0%,#1558cb 42%,#142f54 100%);border:0;color:white}
 body #rail .rail-brand,body #rail .rail-status{border-color:#ffffff26;background:transparent;color:white}
 body #rail .rail-brand strong{color:#fff}
-body #rail .rail-brand small,body #rail nav p{color:#e7f2ff}
+body #rail .rail-brand small,body #rail nav p{color:#fff}
 body #rail nav :is(button,a),body #rail .rail-close{color:#fff;font-size:14px}
-body #rail nav :is(button,a):hover:not([aria-current]){background:#ffffff18;color:white}
-body #rail nav .rail-active{background:linear-gradient(98deg,#124bb5,#103e9e)}
+body #rail nav :is(button,a):hover:not([aria-current]){background:#10396b55;color:white}
+
 body #rail .rail-status{color:#fff}
 body #rail .rail-status.offline{color:#fff}
 body #rail svg{color:inherit}
@@ -148,7 +148,35 @@ body .app-main :is([data-screen=violations],.checklist-space,[data-report-region
 }
 @media screen {
 :root{--brand-blue:#1769e0;--active-blue:#124bb5;--action-blue:#2563eb}
-body #rail nav a[aria-current=page]{background:var(--active-blue);color:white}
+body #rail nav :is(a,button)[aria-current=page]{background:#fff;color:#142f54;font-weight:700;box-shadow:0 3px 10px #08295d24}
+body #rail nav [aria-current=page] svg{color:#1769e0;stroke-width:2.2}
+body #rail nav{min-height:0;overscroll-behavior:contain;scroll-padding-block:8px;scrollbar-color:#ffffff85 transparent}
+body #rail nav :is(button,a) span{min-width:0;overflow-wrap:anywhere}
+body #rail nav :is(button,a):focus-visible,body #rail .rail-close:focus-visible{outline:2px solid white;outline-offset:2px}
+body #rail .rail-close:hover{color:#142f54;background:#fff}
+body #rail .rail-brand,body #rail .rail-status{flex:none}
+body #rail .rail-brand img{background:white;border-radius:11px}
+body #rail{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body .app-shell .workspace-head button[aria-controls=rail],body #rail .rail-close{width:44px;height:44px;flex:0 0 44px}
+@media (pointer:coarse),(max-width:1024px){
+ body #rail nav :is(a,button){min-height:46px;font-size:15px;-webkit-tap-highlight-color:transparent}
+ body #rail nav p{font-size:11px;letter-spacing:.8px}
+ body #rail .rail-status{padding:13px 18px}
+}
+@media (max-width:900px), (max-height:500px) and (max-width:1024px){
+ body:has(.app-shell.menu-is-open){overflow:hidden}
+ body .app-shell #rail{width:min(88vw,310px);height:100dvh;padding-left:env(safe-area-inset-left,0px)}
+ body .app-shell #rail .rail-close{display:inline-flex}
+ body .app-shell.menu-is-open :is(.app-header.workspace-head,.app-main){margin-left:0}
+ body .app-shell .rail-scrim{display:block;position:fixed;inset:0;background:#102a4366;z-index:75}
+ body .app-shell #rail .rail-brand{padding:0 10px 0 16px;min-height:64px}
+ body .app-shell #rail nav{padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+}
+@media (max-height:500px){
+ body .app-shell #rail .rail-brand{min-height:52px}
+ body .app-shell #rail .rail-status{padding:7px 16px}
+}
+@media (prefers-reduced-motion:reduce){body .app-shell #rail{transition:none}}
 body #rail nav :is(a,button){font-weight:550;gap:10px}
 body #rail nav p{margin:13px 10px 4px;font-size:10.5px}
 body #rail .rail-brand i{background:#ffffff20}

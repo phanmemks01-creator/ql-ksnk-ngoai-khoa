@@ -22,3 +22,6 @@ export function destination(value:string|undefined,manager:boolean){
  const key=defaultMenu.find(item=>item.key===value)?.key
  return !key||key==='home'||(key==='settings'&&!manager)?null:key
 }
+
+// Keep the drawer on short landscape phone screens, including widths over 900px.
+export const menuOverlay='(max-width:900px), (max-height:500px) and (max-width:1024px)'

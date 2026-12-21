@@ -1,4 +1,5 @@
 'use client'
+import {menuOverlay} from '../../lib/navigation'
 import {useEffect,useState,type ReactNode} from 'react'
 import {Navigation,type Utility} from './Navigation'
 import {defaultMenu,normalizeMenu,type MenuItem} from '../../lib/menu'
@@ -8,7 +9,7 @@ export default function UtilityShell({section,admin,manager,name,children}:{sect
  const [menu,setMenu]=useState<MenuItem[]>(defaultMenu)
  const [settings,brand]=useState({unitName:'Bệnh viện Ngoại khoa 115 Nghệ An',softwareName:'Khoa Kiểm soát nhiễm khuẩn',logoUrl:''})
  useEffect(()=>{
-  const media=matchMedia('(max-width:900px)')
+  const media=matchMedia(menuOverlay)
   const sync=()=>toggle(!media.matches)
   sync()
   media.addEventListener('change',sync)
