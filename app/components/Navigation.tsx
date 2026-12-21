@@ -1,6 +1,6 @@
 'use client'
 import { Fragment, useEffect, useRef } from 'react'
-import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion'
+import {menuOverlay} from '../../lib/navigation'
 import { LayoutDashboard, ListChecks, NotebookPen, TriangleAlert, CalendarDays, ClipboardCheck,
   ChartNoAxesCombined, Users, Gauge, Settings2, Bell, PanelLeft, ShieldPlus, X,
   MessageCircleMore, UserRoundCog, ShieldCheck, Wifi, WifiOff, ArrowUpRight } from 'lucide-react'
@@ -26,16 +26,17 @@ type Props = {
 export function Navigation({utility,unread,menu,active,open,toggle,onSelect,settings,connected,admin,name}:Props){
  const trigger=useRef<HTMLButtonElement>(null)
  const panel=useRef<HTMLElement>(null)
- const reduce=useReducedMotion()
+
  const ordered=grouped(menu)
  useEffect(()=>{
   if(open)panel.current?.querySelector('nav [aria-current="page"]')?.scrollIntoView({block:'nearest'})
  },[active,utility,open])
  useEffect(()=>{
-   if(!open||!matchMedia('(max-width:900px)').matches)return
+   if(!open||!matchMedia(menuOverlay).matches)return
    const node=panel.current
    node?.querySelector<HTMLButtonElement>('.rail-close')?.focus()
    const key=(e:KeyboardEvent)=>{
+     if(!matchMedia(menuOverlay).matches)return
      if(e.key==='Escape'){toggle(false);trigger.current?.focus()}
      if(e.key==='Tab'){
        const targets=Array.from(node?.querySelectorAll<HTMLElement>('button,a')||[])
@@ -45,9 +46,9 @@ export function Navigation({utility,unread,menu,active,open,toggle,onSelect,sett
      }
    }
    document.addEventListener('keydown',key)
-   return ()=>document.removeEventListener('keydown',key)
+   return ()=>{document.removeEventListener('keydown',key)}
  },[open,toggle])
- return <LazyMotion features={domAnimation}>
+ return <>
   <header className="app-header workspace-head">
     <Button ref={trigger} variant="ghost" size="icon" aria-controls="rail" aria-expanded={open} aria-label={open?'Thu gọn thanh menu':'Mở thanh menu'} onClick={()=>toggle(!open)}><PanelLeft size={20}/></Button>
     <div className="head-brand"><strong>{settings.unitName==='BỆNH VIỆN NGOẠI KHOA 115 NGHỆ AN'?'Bệnh viện Ngoại khoa 115 Nghệ An':settings.unitName}</strong><span>{settings.softwareName==='HỆ THỐNG QUẢN LÝ KSNK'?'Khoa Kiểm soát nhiễm khuẩn':settings.softwareName}</span></div>
@@ -55,12 +56,12 @@ export function Navigation({utility,unread,menu,active,open,toggle,onSelect,sett
      <b>{name.trim().split(/\s+/).slice(-2).map(word=>word[0]).join('').toUpperCase()}</b><span>{name}</span>
     </a>
   </header>
-  {open&&<div className="rail-scrim" onClick={()=>toggle(false)}/>}
+  {open&&<div className="rail-scrim" onClick={()=>{toggle(false);trigger.current?.focus()}}/>}
   <aside className="rail" id="rail" ref={panel} aria-label="Thanh menu chính" inert={!open}>
    <div className="rail-brand">
     {settings.logoUrl?<img src={settings.logoUrl} alt="Logo bệnh viện"/>:<i><ShieldPlus strokeWidth={2.2} size={25}/></i>}
     <div>KSNK <strong>115</strong><small>NGOẠI KHOA NGHỆ AN</small></div>
-    <Button className="rail-close" variant="ghost" size="icon" aria-label="Đóng menu" onClick={()=>toggle(false)}><X size={19}/></Button>
+    <Button className="rail-close" variant="ghost" size="icon" aria-label="Đóng menu" onClick={()=>{toggle(false);trigger.current?.focus()}}><X size={19}/></Button>
    </div>
    <nav aria-label="Nghiệp vụ">
     {sections.map((section,index)=>{
@@ -75,11 +76,10 @@ export function Navigation({utility,unread,menu,active,open,toggle,onSelect,sett
         const label=menuLabels[item.key]===item.label?titles[item.key]:item.label
         return <Fragment key={item.key}>
          <button type="button" data-module={item.key} aria-current={selected?'page':undefined} onClick={()=>onSelect(item.key)}>
-          {selected&&<m.i className="rail-active" layoutId="menu-highlight" transition={{duration:reduce?0:.18}}/>}
           <Icon size={19}/><span>{label}</span>
          </button>
          {item.key==='home'&&<button type="button" data-module="alerts" aria-current={active==='alerts'?'page':undefined} onClick={()=>onSelect('alerts')}>
-          {active==='alerts'&&<m.i className="rail-active" layoutId="menu-highlight"/>}<Bell size={19}/><span>Cảnh báo</span>
+          <Bell size={19}/><span>Cảnh báo</span>
           {!!unread&&<b className="unread-count" aria-label={unread+' chưa đọc'}>{unread}</b>}
          </button>}
         </Fragment>
@@ -90,7 +90,7 @@ export function Navigation({utility,unread,menu,active,open,toggle,onSelect,sett
    </nav>
    {!utility&&   <div className={'rail-status '+(connected===false?'offline':'')} role="status">{connected===false?<WifiOff size={16}/>:<Wifi size={16}/>}{connected===null?'Đang kiểm tra…':connected?'Đã kết nối dữ liệu':'Chưa kết nối dữ liệu'}</div>}
   </aside>
- </LazyMotion>
+ </>
 }
 export function AlertsSummary({items,open}:{items:{target:Key;count:number;label:string}[];open:(key:Exclude<Key,'home'>)=>void}){
  return <div className="alert-kpis">{items.map(({target,count,label})=>{

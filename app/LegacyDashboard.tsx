@@ -1,4 +1,5 @@
 'use client';
+import {menuOverlay} from '../lib/navigation'
 import {CpuSettings} from './CpuNotice'
 import {finding,type Topic} from '../lib/report-actions'
 import {Conclusion,Decisions} from './ReportActions'
@@ -202,7 +203,7 @@ export default function Home({initialModule=null,admin=false,matrixAccess=false,
  const staffNames=useMemo(()=>((payload.staff||[]) as AnyRecord[]).map(x=>x.name).filter(Boolean),[payload.staff]);
  useEffect(()=>{const department=text(payload.fixedDepartment),person=text(payload.fixedPerson);if(!department)return;setFilters(previous=>previous.department===department&&previous.person===(person||previous.person)?previous:{...previous,department,person:person||previous.person});},[payload.fixedDepartment,payload.fixedPerson]);
  function setFilter(name:string,value:any){setFilters((prev:AnyRecord)=>({...prev,[name]:value}));}
- useEffect(()=>{const small=matchMedia('(max-width:900px)');const change=()=>setMenuOpen(!small.matches);change();small.addEventListener('change',change);return()=>small.removeEventListener('change',change)},[])
+ useEffect(()=>{const small=matchMedia(menuOverlay);const change=()=>setMenuOpen(!small.matches);change();small.addEventListener('change',change);return()=>small.removeEventListener('change',change)},[])
  function openModule(key:MainModule){
   if(active===key){window.scrollTo(0,0);setRefresh(v=>v+1);return}
   moduleRequestSequence.value++;
@@ -414,7 +415,7 @@ export default function Home({initialModule=null,admin=false,matrixAccess=false,
     if(active==='alerts'&&key!=='alerts')setFilters(previous=>({...previous,from:bounds.from,to:bounds.to,manager:'',person:'',department:'',approvalStatus:'',alertLevel:'',readStatus:'all'}))
     if(key==='home'){moduleRequestSequence.value++;setActive(null);setPendingAlert(null);setError('');setLoading(false)}
     else openModule(key)
-    if(matchMedia('(max-width:900px)').matches)setMenuOpen(false)
+    if(matchMedia(menuOverlay).matches)setMenuOpen(false)
     window.scrollTo(0,0)
    }}/>
   <div className="app-main" data-module-view={active||'home'}>
