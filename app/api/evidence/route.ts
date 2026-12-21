@@ -139,6 +139,34 @@ async function signedEvidence(req:Request,user:Person,db:NonNullable<ReturnType<
 }
 async function processEvidence(body:Record<string,any>,user:Person,db:NonNullable<ReturnType<typeof supabaseAdmin>>,part?:File){
  const fail=(error:string,status=400)=>NextResponse.json({ok:false,error},{status});
+ if(body.action==='listBatch'){
+  const module=body.module, refs:unknown=body.refs
+  if(typeof module!=='string'||!module||module.length>80||!Array.isArray(refs)||!refs.length||refs.length>20||
+    refs.some(id=>typeof id!=='string'||!/^[a-zA-Z0-9_:.\-]{1,120}$/.test(id)))return fail('Danh sách mã không hợp lệ')
+  const allowed=new Map<string,Record<string,unknown>[]>()
+  const ids=Array.from(new Set<string>(refs))
+  for(let i=0;i<ids.length;i+=4){
+   await Promise.all(ids.slice(i,i+4).map(async id=>{
+    if(await evidenceAllowed(user,module,id))allowed.set(id,[])
+   }))
+  }
+  if(allowed.size){
+   for(let offset=0;;){
+    const {data,error,count}=await db.from('ksnk_evidence')
+     .select('id,legacy_id,file_name,mime_type,created_at',{count:'exact'})
+     .eq('module',module).in('legacy_id',[...allowed.keys()])
+     .order('created_at',{ascending:false}).order('id').range(offset,offset+199)
+    if(error)throw error
+    for(const {legacy_id,...file} of data||[]){
+     allowed.get(legacy_id)?.push({...file,url:'/api/evidence?open=1&id='+encodeURIComponent(file.id)})
+    }
+    offset+=data?.length||0
+    if(!data?.length||offset>=(count??Infinity))break
+   }
+  }
+  const items=refs.map(id=>allowed.has(id)?{files:allowed.get(id)}:null)
+  return NextResponse.json({ok:true,items},{headers:{'Cache-Control':'private, no-store'}})
+ }
  if(body.action==='prepare'){
   const module=String(body.module||''),ref=String(body.legacy_id||''),name=String(body.name||''),mime=String(body.mime||''),size=Number(body.size);
   if(!uploadModules.has(module)||!ref||ref.length>160||/[\\/\x00-\x1f]/.test(ref)||ref==='.'||ref==='..'||!name||name.length>255||!ALLOWED.has(mime)||!Number.isSafeInteger(size)||size<1||size>MAX_FILE_SIZE)return fail('Chỉ nhận ảnh JPG, PNG, WEBP, PDF, Word, Excel tối đa 8 MB.');

@@ -6,7 +6,7 @@ const assert=require('node:assert/strict')
 process.env.SUPABASE_SERVICE_ROLE_KEY='fake-offline-key'
 process.env.NODE_ENV='production'
 process.env.NEXT_TELEMETRY_DISABLED='1'
-const identities=new Map(),n=24
+const identities=new Map(),n=Number(process.env.TEST_USERS||24)
 const tokens=Array.from({length:n},(_,i)=>{
  const token=String(i+1).padStart(64,'0')
  identities.set(createHash('sha256').update(token).digest('hex'),'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
@@ -19,7 +19,14 @@ global.fetch=async (input,options)=>{
  assert.ok(url.hostname.endsWith('.supabase.co'))
  const lookup=k=>url.searchParams.get(k)?.slice(3)
  const id=lookup('id'),table=url.pathname.split('/').pop()
- const result=table==='cx_sessions'?[{person:identities.get(lookup('token')),version:'1'}]:
+ if(table==='ksnk_evidence'){
+  assert.equal(url.searchParams.get('legacy_id'),'in.(A,B)')
+  assert.ok(!url.searchParams.get('select').includes('storage_path'))
+  const start=Number(url.searchParams.get('offset')||0)
+  return Response.json(Array.from({length:start?1:200},(_,i)=>({legacy_id:'A',id:String(start+i)})),{headers:{'content-range':start?'200-200/201':'0-199/201'}})
+ }
+ const person=identities.get(lookup('token'))
+ const result=table==='cx_sessions'?(person?[{person,version:'1',account:{id:person,active:true,unit:'general',name:'Test',username:'test',admin:true,work_view:true,work_edit:true,legacy_operator:true,version:'1'}}]:[]):
  table==='cx_people'?[{id:id||[...identities.values()][0],active:true,unit:'general',name:'Test',username:'test',admin:true,work_view:true,work_edit:true,legacy_operator:true,version:'1'}]:
  table==='cx_notification'?null:[]
  return Response.json(result)
@@ -38,6 +45,13 @@ app.prepare().then(()=>{
     if(action==='me')assert.equal(data.me.id,identities.get(createHash('sha256').update(t).digest('hex')))
    }))
    await round('me')
+   const list=(token,refs)=>send('http://127.0.0.1:3187/api/evidence',{method:'POST',headers:{cookie:'ksnk_session='+token,'content-type':'application/json'},body:JSON.stringify({action:'listBatch',module:'tasks',refs})})
+   assert.equal((await list('x',['A'])).status,401)
+   assert.equal((await list(tokens[0],['(bad)'])).status,400)
+   const evidence=await (await list(tokens[0],['A','B'])).json()
+   assert.equal(evidence.items[0].files.length,201)
+   assert.equal(evidence.items[1].files.length,0)
+   console.log('PASS authenticated batch, pagination, invalid references and anonymous rejection')
    for(const mode of ['legacy','event','combined']){
     const start=process.cpuUsage(),ts=performance.now()
     let calls=0

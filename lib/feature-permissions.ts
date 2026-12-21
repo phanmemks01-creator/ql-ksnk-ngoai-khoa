@@ -137,13 +137,13 @@ export function validateMatrix(input:unknown):GrantMatrix{
 }
 export async function featureMatrix(person:Person){
  let overrides:GrantMatrix={}
- const result=await db().from('nk_feature_permissions').select('grants').eq('person',person.id).maybeSingle()
- if(result.error&&!['42P01','PGRST205'].includes(result.error.code))throw result.error
- if(result.data?.grants&&typeof result.data.grants==='object')overrides=result.data.grants as GrantMatrix
- const [old,rolePolicy]=await Promise.all([
+ const [result,old,rolePolicy]=await Promise.all([
+  db().from('nk_feature_permissions').select('grants').eq('person',person.id).maybeSingle(),
   db().from('nk_report_permissions').select('scope,can_export').eq('person',person.id).maybeSingle(),
   db().from('nk_role_permission_defaults').select('grants').eq('role',roleOf(person)).maybeSingle()
  ])
+ if(result.error&&!['42P01','PGRST205'].includes(result.error.code))throw result.error
+ if(result.data?.grants&&typeof result.data.grants==='object')overrides=result.data.grants as GrantMatrix
  if(old.error&&!['42P01','PGRST205'].includes(old.error.code))throw old.error
  if(rolePolicy.error&&!['42P01','PGRST205'].includes(rolePolicy.error.code))throw rolePolicy.error
  return effectiveMatrix(person,overrides,old.data as {scope:Scope;can_export:boolean}|null,(rolePolicy.data?.grants||{}) as GrantMatrix)

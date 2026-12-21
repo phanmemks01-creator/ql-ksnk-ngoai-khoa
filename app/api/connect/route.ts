@@ -36,8 +36,9 @@ async function dispatch(req:Request){
  }return result;
  }
  if(b.action==='me'){
- const directory=await people(a.admin);
- const reviewers=await client.from('cx_people').select('id').eq('unit',unit).eq('can_approve_work',true).eq('active',true);
+ const [directory,reviewers]=await Promise.all([
+  people(a.admin),client.from('cx_people').select('id').eq('unit',unit).eq('can_approve_work',true).eq('active',true)
+ ]);
  const granted=new Set((reviewers.data||[]).map(p=>p.id));
  return {me:a,reviewSettingsReady:!reviewers.error,people:directory.map(p=>({...p,can_approve_work:granted.has(p.id)}))};
  }

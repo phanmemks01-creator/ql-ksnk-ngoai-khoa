@@ -10,11 +10,15 @@ const digest=(token:string)=>createHash('sha256').update(token).digest('hex');
 export async function actor():Promise<Person|null>{
  const value=(await cookies()).get(sessionCookie.name)?.value;
  if(!value||!/^[0-9a-f]{64}$/.test(value))return null;
- const session=await db().from('cx_sessions').select('person,version').eq('token',digest(value)).gt('expires',new Date().toISOString()).maybeSingle();
- if(session.error)throw session.error;
- if(!session.data)return null;
- const user=await db().from('cx_people').select(personFields).eq('id',session.data.person).eq('unit','general').eq('version',session.data.version).eq('active',true).maybeSingle();
- if(user.error)throw user.error;return user.data;
+ const client=db()
+ const result=await client.from('cx_sessions')
+  .select('version,account:cx_people!inner('+personFields+')')
+  .eq('token',digest(value)).gt('expires',new Date().toISOString())
+  .eq('account.unit','general').eq('account.active',true).maybeSingle()
+ if(result.error)throw result.error
+ const row=result.data as unknown as {version:string;account:Person}|null
+ const user=row?.account
+ return user?.active&&user.unit==='general'&&user.version&&user.version===row?.version?user:null
 }
 export async function hasSession(){return Boolean((await actor())?.admin);}
 export async function signIn(user:Person){

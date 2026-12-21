@@ -76,7 +76,7 @@ export default function Dock({who}:{who:string}){
    if(document.hidden||busy)return
    busy=true
    try{const [counts,list]=await Promise.all([load({action:'inbox'}),open?load({action:'workAlerts',kind:'all',offset}):null]);if(!active)return
-    setBadges(Object.fromEntries(counts.badges.map((r:{kind:string;unread:number})=>[r.kind,Number(r.unread)])));if(list)setAlerts(list);setEvents(counts.events);setError('')
+    setBadges(Object.fromEntries(counts.badges.map((r:{kind:string;unread:number})=>[r.kind,Number(r.unread)])));if(list)setAlerts(list);setEvents(counts.events);setError('');lastSuccess=Date.now()
     const key=counts.latest?String(counts.latest.id)+'/'+String(counts.latest.seq):''
     const first= !firstFetch.current
     firstFetch.current=true
@@ -96,8 +96,9 @@ export default function Dock({who}:{who:string}){
     }
    }catch(e){if(active)setError(String(e))}finally{busy=false}
   }
-  let timer=0
-  const requestSync=()=>{
+  let timer=0,lastSuccess=0
+  const requestSync=(event?:Event)=>{
+   if((event?.type==='focus'||event?.type==='visibilitychange')&&Date.now()-lastSuccess<15000)return
    if(document.hidden||timer)return
    timer=window.setTimeout(()=>{timer=0;void refresh()},backgroundDelay(150))
   }

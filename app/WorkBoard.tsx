@@ -48,12 +48,15 @@ export function WorkProvider({auxiliary,who,children,team=false,legacy=false}:{a
       result.push(...page);if(page.length<80)break;
      }
     }
-    if(active){setRows(result);setError('');setReady(true)}
+    if(active){lastSuccess=Date.now();setRows(result);setError('');setReady(true)}
    }catch(e){if(active)setError(e instanceof Error?e.message:'Lỗi kết nối')}finally{busy=false}
   }
+  let lastSuccess=0
   void refresh();
   let waking=0
-  const trigger=()=>{if(document.hidden||waking)return;waking=window.setTimeout(()=>{waking=0;void refresh()},backgroundDelay(200))};
+  const trigger=(event:Event)=>{
+   if((event.type==='focus'||event.type==='visibilitychange')&&Date.now()-lastSuccess<15000)return
+   if(document.hidden||waking)return;waking=window.setTimeout(()=>{waking=0;void refresh()},backgroundDelay(200))};
   const onRead=(event:MessageEvent)=>{if(event.origin===location.origin&&['ksnk-work-read','ksnk-work-updated'].includes(event.data?.type))reload(x=>x+1)};
   document.addEventListener('visibilitychange',trigger);window.addEventListener('focus',trigger);window.addEventListener('ksnk-live',trigger);window.addEventListener('ksnk-work-closed',trigger);window.addEventListener('message',onRead);
   return ()=>{active=false;clearTimeout(waking);document.removeEventListener('visibilitychange',trigger);window.removeEventListener('focus',trigger);window.removeEventListener('ksnk-live',trigger);window.removeEventListener('ksnk-work-closed',trigger);window.removeEventListener('message',onRead)};

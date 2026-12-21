@@ -40,7 +40,7 @@ async function readSettings() {
   } | null
 }
 
-export async function GET() {
+export async function GET(req:Request) {
   if (!(await hasSession()))
     return NextResponse.json(
       { ok: false, error: 'Chưa đăng nhập' },
@@ -49,9 +49,18 @@ export async function GET() {
   try {
     const row = await readSettings()
     const data = row?.data || {}
+    const path=String(data['Logo path']||data['Logo tệp']||'').trim()
+    let logoUrl=''
+    if(path && new URL(req.url).searchParams.get('logo')==='1'){
+      try{
+        const signed=await db().storage.from(process.env.SUPABASE_STORAGE_BUCKET||'documents').createSignedUrl(path,600)
+        logoUrl=signed.data?.signedUrl||''
+      }catch{ /* Optional brand image */ }
+    }
     return NextResponse.json(
       {
         ok: true,
+        logoUrl,
         unitName: clean(
           data['Tên đơn vị'],
           'Tên đơn vị',
