@@ -14,7 +14,7 @@ export async function excel(data:ExportTable){
   const visual=book.addWorksheet('Biểu đồ')
   visual.mergeCells('A1:M2')
   visual.getCell('A1').value=data.title
-  visual.getCell('A1').font={name:'Arial',size:19,bold:true,color:{argb:'FF'+(data.accent||'#17416F').replace('#','')}}
+  visual.getCell('A1').font={name:'Arial',size:19,bold:true,color:{argb:'FF'+(data.accent||'#1769E0').replace('#','')}}
   visual.getCell('A3').value=data.department
   visual.getCell('A4').value=data.period
   visual.getCell('A5').value=data.chartCaption||'Kết quả giám sát theo biểu đồ đang hiển thị'
@@ -33,7 +33,7 @@ export async function excel(data:ExportTable){
  sheet.addRows([[data.title],[data.department,data.period],data.columns,...data.rows])
  sheet.views=[{state:'frozen',ySplit:3}]
  sheet.getRow(3).font={bold:true,color:{argb:'FFFFFFFF'}}
- sheet.getRow(3).eachCell(cell=>{cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+(data.accent||'#17416F').slice(1)}}})
+ sheet.getRow(3).eachCell(cell=>{cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+(data.accent||'#1769E0').slice(1)}}})
  sheet.columns.forEach((c,i)=>{c.width=i===0?46:20;c.alignment={wrapText:true,vertical:'middle'}})
  for(let i=0;i<data.rows.length;i++){
   const row=sheet.getRow(i+4)

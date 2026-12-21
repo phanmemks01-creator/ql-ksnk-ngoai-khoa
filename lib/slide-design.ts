@@ -4,7 +4,7 @@ import type {briefingMetrics} from './briefing-progress'
 export const themes={
  lagoon:{name:'Xanh ngọc',base:'103B50',accent:'087D7B',pop:'FFB55F',glow:'61D6C0',blue:'3977D8',mist:'EAF7F6',purple:'7653B7'},
  iris:{name:'Tím lam',base:'28224D',accent:'6547B9',pop:'FF9877',glow:'BCACFF',blue:'5B61D8',mist:'F2EFFC',purple:'A74385'},
- ocean:{name:'Xanh KSNK 115',base:'142B46',accent:'155CC0',pop:'FFD066',glow:'90D4FF',blue:'236CD0',mist:'EFF5FF',purple:'6746AE'}
+ ocean:{name:'Xanh dương KSNK 115',base:'1558CB',accent:'1769E0',pop:'FFD066',glow:'90D4FF',blue:'2563EB',mist:'EFF5FF',purple:'6746AE'}
 } as const
 export type ThemeKey=keyof typeof themes
 type Deck=PptxGenJS

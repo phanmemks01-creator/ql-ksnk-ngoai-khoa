@@ -43,7 +43,7 @@ export function DepartmentSettings(){
  const visible=(archive?historical:active).filter(r=>fold([r.legacy_id,r.name,r.previousName].join(' ')).includes(fold(query)))
  const switchList=(old:boolean)=>{setArchive(old);setQuery('');setEditing(null)}
 
- return <section className="settings-section department-settings"><div className="dept-header"><div><small>QUẢN TRỊ · DANH MỤC</small><h1>Cài đặt tên bộ phận</h1>
+ return <section className="settings-section department-settings"><div className="dept-header"><div><small>QUẢN TRỊ · DANH MỤC</small><h1>Danh mục bộ phận</h1>
  <p>Danh sách sử dụng gồm các bộ phận KSNK đang hoạt động. Tra cứu tên trước đây trong danh mục cũ.</p></div>
  {editable&&<details className="dept-add"><summary>+ Thêm bộ phận</summary>
  <form className="department-add-form" onSubmit={add}><label>Tên bộ phận mới<input value={name} onChange={event=>setName(event.target.value)} placeholder="Ví dụ KSNK - Tổ Dụng cụ" maxLength={120} required/></label>

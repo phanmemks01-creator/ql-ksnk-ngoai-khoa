@@ -109,6 +109,13 @@ export function ReportOverview({summary,progress,metric,choose,children,showProg
   {showProgress&&<Charts progress={progress} total={summary.taskTotal||0} done={summary.taskDone||0}/>}
  </section>
 }
+const chapters=[
+ ['A · Tổng quan',['overview','tasks']],
+ ['B · Sự cố và tồn tại',['incidents','issues']],
+ ['C · Kế hoạch',['weekly','monthly']],
+ ['D · Chất lượng chuyên môn',['checklists','routine','sudden','matrix']],
+ ['E · Đánh giá và định hướng',['kpi','next-week']]
+] as const
 export function ReportIndex({sections}:{sections:Section[]}){
  return <div className="detail-nav" id="briefing-details">
   <h3>Chi tiết báo cáo</h3>
@@ -117,7 +124,10 @@ export function ReportIndex({sections}:{sections:Section[]}){
     if(el){el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'start'})}
   }}>
    <option value="" disabled>Đi tới nội dung ({sections.length})</option>
-   {sections.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}
+    {chapters.map(([name,ids])=>{
+     const visible=sections.filter(s=>(ids as readonly string[]).includes(s.id))
+     return visible.length?<optgroup key={name} label={name}>{visible.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</optgroup>:null
+   })}
   </select>
   <Button size="icon" variant="ghost" aria-label="Về đầu báo cáo" title="Về đầu báo cáo" onClick={()=>window.scrollTo(0,0)}><ArrowUp size={18}/></Button>
  </div>

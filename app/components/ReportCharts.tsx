@@ -4,7 +4,7 @@ import {Bar,BarChart,CartesianGrid,Cell,Pie,PieChart,ResponsiveContainer,Tooltip
 import {ChartNoAxesCombined} from 'lucide-react'
 import type { ProgressRow } from '../../lib/briefing-progress'
 
-const series=[{key:'total',name:'Tổng giao',color:'#155cc0'},{key:'done',name:'Hoàn thành',color:'#16774e'},{key:'overdue',name:'Quá hạn',color:'#e66053'}] as const
+const series=[{key:'total',name:'Tổng giao',color:'#1769e0'},{key:'done',name:'Hoàn thành',color:'#16774e'},{key:'overdue',name:'Quá hạn',color:'#e66053'}] as const
 export default function ReportCharts({progress,total,done}:{progress:ProgressRow[];total:number;done:number}){
  const [hidden,setHidden]=useState<string[]>([])
  const remaining=Math.max(0,total-done)
