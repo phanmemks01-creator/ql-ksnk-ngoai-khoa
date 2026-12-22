@@ -1,137 +1,178 @@
 'use client'
 import { useState } from 'react'
-import { sample } from '../lib/team-script'
-import type { Template, Source } from '../lib/dynamic'
+import { source, template, validate, type Config } from '../lib/dynamic'
 
-// Edits are part of the parent's single draft and history.
 export function ScriptEditor({
-  template: t,
-  source,
-  dept,
-  update,
+  config,
+  save,
+  busy,
+  mark,
 }: {
-  template: Template
-  source?: Source
-  dept: string
-  update: (patch: Partial<Template>) => void
+  config: Config
+  save: (next: Config) => Promise<void>
+  busy: boolean
+  mark: () => void
 }) {
-  const [msg, say] = useState('')
-  const team = t.legacy || dept
-  const sheet = t.scriptSheet || source?.sheet || ''
-  const remote = !!(t.url || (!t.scriptSheet && source?.url))
-  const sheetId = sheet.match(/\/d\/([\w-]+)/)?.[1]
-  const embedded = t.code.match(/const\s+ID_BANG\s*=\s*['"]([\w-]+)['"]/)?.[1]
-  async function copy(text: string, name: string) {
+  const isProgram = (t: typeof template) =>
+    t.script ||
+    config.sources.some((s) => s.id === t.source && s.kind === 'web')
+  const current =
+    config.templates.find((t) => t.enabled && isProgram(t)) ||
+    config.templates.find(isProgram)
+  const base = config.sources.find((s) => s.id === current?.source)
+  const initialURL =
+    current?.url || (current?.scriptSheet ? '' : base?.url) || ''
+  const [remote, select] = useState(!!initialURL)
+  const [url, setURL] = useState(initialURL)
+  const [sheet, setSheet] = useState(current?.scriptSheet || base?.sheet || '')
+  const [code, setCode] = useState(current?.code || '')
+  const [html, setHtml] = useState(current?.html || '')
+  const [ppt, setPpt] = useState(current?.includePpt === true)
+  const [error, fail] = useState('')
+  function changed() {
+    mark()
+    fail('')
+  }
+  async function submit() {
+    fail('')
     try {
-      await navigator.clipboard.writeText(text)
-      say('Đã sao chép ' + name)
-    } catch {
-      say('Chọn nội dung tệp rồi nhấn Ctrl+C để sao chép.')
+      if (
+        remote &&
+        !/^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+\/s|macros\/s)\/[\w-]{12,}\/exec$/.test(
+          url.trim(),
+        )
+      )
+        throw Error('Dán đường dẫn Google Apps Script kết thúc bằng /exec.')
+      if (!remote) {
+        if (
+          !/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{20,}/.test(
+            sheet.trim(),
+          )
+        )
+          throw Error('Dán đường dẫn Google Sheets của tab báo cáo.')
+        if (!code.trim() || !html.trim())
+          throw Error('Nhập đủ Code.gs và Index.html.')
+        const embedded = code.match(
+          /const\s+ID_BANG\s*=\s*['"]([\w-]+)['"]/,
+        )?.[1]
+        if (embedded && embedded !== sheet.trim().split('/')[5])
+          throw Error('ID_BANG trong Code.gs khác đường dẫn Google Sheets.')
+      }
+      const src = base || {
+        ...source,
+        id: crypto.randomUUID(),
+        name: 'Báo cáo',
+        kind: 'web' as const,
+      }
+      const next = {
+        ...(current || template),
+        id: current?.id || crypto.randomUUID(),
+        name: current?.name || 'Báo cáo bộ phận',
+        script: true,
+        source: src.id,
+        enabled: true,
+        includePpt: ppt,
+        url: remote ? url.trim() : '',
+        scriptSheet: remote ? current?.scriptSheet : sheet.trim(),
+        code: remote ? current?.code || '' : code,
+        html: remote ? current?.html || '' : html,
+      }
+      const result = {
+        sources: base ? config.sources : [...config.sources, src],
+        templates: [
+          next,
+          ...config.templates
+            .filter((t) => t !== current)
+            .map((t) => ({ ...t, enabled: false })),
+        ],
+      }
+      validate(result)
+      await save(result)
+    } catch (e) {
+      fail(e instanceof Error ? e.message : String(e))
     }
   }
   return (
-    <div className="script-editor">
-      <p>
-        <strong>Tập lệnh · {team}</strong> ·{' '}
-        {source?.name || 'Chọn nguồn cho mẫu này'}
-      </p>
-      <label>
-        Đường dẫn Web App /exec
-        <input
-          type="url"
-          value={t.url}
-          placeholder={source?.url || 'Để trống nếu dùng Code.gs và Index.html'}
-          onChange={(e) => update({ url: e.target.value.trim() })}
-        />
-      </label>
-      {remote && (
-        <p>
-          Đang dùng Web App của Google. Chỉ cần đường dẫn /exec. Mẫu sẽ nhận
-          from, to và team. Không cần nhập hai tệp bên dưới.
-        </p>
-      )}
-      <details open={!remote}>
-        <summary>Google Sheets + Code.gs + Index.html</summary>
-        <p>
-          Để trống URL /exec để chạy mẫu trực tiếp. Dùng liên kết của tab có gid
-          và tài khoản đã được cấp quyền đọc. Không dán mật khẩu hoặc khóa.
-        </p>
-        <label>
-          Đường dẫn Google Sheets của mẫu
-          <input
-            type="url"
-            value={t.scriptSheet || ''}
-            placeholder={
-              source?.sheet ||
-              'https://docs.google.com/spreadsheets/d/…/edit#gid=…'
-            }
-            onChange={(e) => update({ scriptSheet: e.target.value.trim() })}
-          />
-        </label>
-        {!t.scriptSheet && source?.sheet && (
-          <small>Đang dùng bảng tính của nguồn đã chọn.</small>
-        )}
-        {sheetId && embedded && embedded !== sheetId && (
-          <p role="alert">
-            ID_BANG khác bảng tính đang chọn. Hãy sửa trước khi chạy.
-          </p>
-        )}
-        <p>
-          Code.gs cần hàm phanTich(from,to) trả về các bảng. Hỗ trợ đọc một tab
-          theo tên, lấy vùng số dòng/cột và giá trị đã định dạng. Index.html
-          nhận dữ liệu qua <code>{'<?= json ?>'}</code> hoặc window.REPORT_DATA.
-          Nếu chỉ hiển thị HTML, trả về <code>{'{data: ...}'}</code> và đọc
-          window.REPORT_DATA.data. Chỉ dùng CSS và JavaScript trong tệp. Các
-          dịch vụ Google khác cần Web App.
-        </p>
+    <fieldset disabled={busy} className="simple-program" onChange={changed}>
+      <div className="program-choice">
         <button
           type="button"
-          disabled={!!(t.code || t.html)}
+          aria-pressed={!remote}
           onClick={() => {
-            try {
-              const { code, html } = sample(team, sheet)
-              update({ code, html })
-              say(
-                'Đã tạo mẫu trống. Hoàn thiện hàm phanTich trước khi triển khai.',
-              )
-            } catch (e) {
-              say(String(e))
-            }
+            select(false)
+            changed()
           }}
         >
-          Tạo hai tệp mẫu
+          Google Sheets + Code + HTML
         </button>
-        {(['code', 'html'] as const).map((k) => {
-          const name = k === 'code' ? 'Code.gs' : 'Index.html'
-          return (
-            <div key={k}>
-              <label>
-                {name} · {t[k].length} ký tự
-                <textarea
-                  aria-label={name}
-                  rows={8}
-                  spellCheck={false}
-                  value={t[k]}
-                  onChange={(e) => update({ [k]: e.target.value })}
-                />
-              </label>
-              <button
-                type="button"
-                disabled={!t[k]}
-                onClick={() => copy(t[k], name)}
-              >
-                Sao chép {name}
-              </button>
-            </div>
-          )
-        })}
-      </details>
-      <p role="status">{msg}</p>
-      <p>
-        {t.enabled
-          ? 'Mẫu sẽ xuất hiện trong báo cáo tổ sau khi lưu.'
-          : 'Mẫu đang tắt. Chọn “Bật trong báo cáo tổ” rồi lưu để sử dụng.'}
-      </p>
-    </div>
+        <button
+          type="button"
+          aria-pressed={remote}
+          onClick={() => {
+            select(true)
+            changed()
+          }}
+        >
+          Apps Script
+        </button>
+      </div>
+      {remote ? (
+        <label>
+          Đường dẫn Apps Script
+          <input
+            type="url"
+            value={url}
+            onChange={(e) => setURL(e.target.value)}
+            placeholder="https://script.google.com/macros/s/…/exec"
+          />
+        </label>
+      ) : (
+        <>
+          <label>
+            Đường dẫn Google Sheets
+            <input
+              type="url"
+              value={sheet}
+              onChange={(e) => setSheet(e.target.value)}
+              placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…"
+            />
+          </label>
+          <label>
+            Code.gs
+            <textarea
+              rows={9}
+              spellCheck={false}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="function phanTich(from, to) { … }"
+            />
+          </label>
+          <label>
+            Index.html
+            <textarea
+              rows={9}
+              spellCheck={false}
+              value={html}
+              onChange={(e) => setHtml(e.target.value)}
+              placeholder="<!doctype html>"
+            />
+          </label>
+        </>
+      )}
+      <div className="program-footer">
+        <label>
+          <input
+            type="checkbox"
+            checked={ppt}
+            onChange={(e) => setPpt(e.target.checked)}
+          />
+          Ghép vào báo cáo PowerPoint
+        </label>
+        <button type="button" disabled={busy} onClick={submit}>
+          Lưu và áp dụng
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </fieldset>
   )
 }

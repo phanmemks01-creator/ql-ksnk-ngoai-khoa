@@ -73,7 +73,10 @@ export async function runSheetProgram(
       shouldInterrupt: shouldInterruptAfterDeadline(Date.now() + 1500),
     })
   } catch (e) {
-    const msg = String((e as {message?:string})?.message || 'Kiểm tra cú pháp và phạm vi dữ liệu.').slice(0, 220)
+    const msg = String(
+      (e as { message?: string })?.message ||
+        'Kiểm tra cú pháp và phạm vi dữ liệu.',
+    ).slice(0, 220)
     throw Error(
       'Code.gs · ' +
         (msg.includes('interrupted') ? 'Quá thời gian xử lý.' : msg),
@@ -83,7 +86,16 @@ export async function runSheetProgram(
     throw Error('Kiểm tra kết quả phanTich hoặc rút ngắn kỳ.')
   const blocks = JSON.parse(output)
   if (blocks && !Array.isArray(blocks) && Object.hasOwn(blocks, 'data')) {
-    return { team, from, to, blocks: [], data: blocks.data as unknown }
+    const tables =
+      blocks.blocks === undefined
+        ? []
+        : validatePacket(
+            { team, from, to, blocks: blocks.blocks },
+            team,
+            from,
+            to,
+          ).blocks
+    return { team, from, to, blocks: tables, data: blocks.data as unknown }
   }
   if (Array.isArray(blocks) && !blocks.length)
     throw Error('phanTich không trả về bảng nào trong kỳ này.')

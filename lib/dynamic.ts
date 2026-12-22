@@ -14,6 +14,7 @@ export type Template = {
   name: string
   source: string
   enabled: boolean
+  includePpt?: boolean
   scriptSheet?: string
   script: boolean
   legacy: string
@@ -207,6 +208,7 @@ export function validate(c: Config) {
     )
       throw Error('Kiểm tra chỉ tiêu và trọng số.')
     if (
+      (t.includePpt !== undefined && typeof t.includePpt !== 'boolean') ||
       typeof t.enabled !== 'boolean' ||
       typeof t.script !== 'boolean' ||
       !validPackage({
