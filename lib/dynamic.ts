@@ -14,6 +14,7 @@ export type Template = {
   name: string
   source: string
   enabled: boolean
+  scriptSheet?: string
   script: boolean
   legacy: string
   url: string
@@ -153,6 +154,18 @@ export function calculate(expr: string, x: number, y: number) {
     throw Error('Công thức sai hoặc mẫu số bằng 0.')
   return value
 }
+export function programSource(t: Template, s: Source): Source {
+  return t.scriptSheet ? { ...s, sheet: t.scriptSheet, tab: '', url: '' } : s
+}
+export function directScript(t: Template, s?: Source) {
+  return !!(
+    s &&
+    (t.script || s.kind === 'web') &&
+    !(t.url || (t.scriptSheet ? '' : s.url)) &&
+    (t.scriptSheet || s.sheet) &&
+    t.code.trim()
+  )
+}
 export function validate(c: Config) {
   for (const rows of [c.sources, c.templates]) {
     const ids = new Set<string>()
@@ -197,7 +210,7 @@ export function validate(c: Config) {
       typeof t.enabled !== 'boolean' ||
       typeof t.script !== 'boolean' ||
       !validPackage({
-        sheet: '',
+        sheet: t.scriptSheet || '',
         url: t.url,
         code: t.code,
         html: t.html,
@@ -209,8 +222,19 @@ export function validate(c: Config) {
     )
       throw Error('Kiểm tra URL /exec và loại bỏ thông tin xác thực.')
     if (!t.enabled) continue
-    if (!s || ((t.script || s.kind === 'web') && !(t.url || s.url)))
-      throw Error('Mẫu đang bật cần nguồn và URL phù hợp.')
+    if (!s) throw Error(t.name + ' · Chọn nguồn cho mẫu.')
+    const program = programSource(t, s)
+    if ((t.script || s.kind === 'web') && !(t.url || program.url)) {
+      if (!directScript(t, s))
+        throw Error(
+          t.name +
+            ' · Dán đường dẫn Google Sheets và Code.gs hoặc nhập Web App /exec.',
+        )
+      if (!/function\s+phanTich\s*\(/.test(t.code))
+        throw Error(t.name + ' · Cần hàm phanTich(from,to).')
+      if (!program.tab && !/[#?&]gid=\d+/.test(program.sheet))
+        throw Error(t.name + ' · Sao chép liên kết của tab có gid.')
+    }
     if (
       !t.script &&
       s.kind === 'sheet' &&

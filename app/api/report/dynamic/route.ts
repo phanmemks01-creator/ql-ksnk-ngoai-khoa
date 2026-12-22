@@ -5,7 +5,13 @@ import {
   featureScope,
   managesDepartment,
 } from '../../../../lib/feature-permissions'
-import { hydrate, validate, directory } from '../../../../lib/dynamic'
+import {
+  programSource,
+  directScript,
+  hydrate,
+  validate,
+  directory,
+} from '../../../../lib/dynamic'
 import { privateSheet } from '../../../../lib/google-sheet'
 import { sourceMetrics } from '../../../../lib/source-metrics'
 import { dailyCounts, countPeriods } from '../../../../lib/daily-counts'
@@ -33,7 +39,9 @@ async function handle(req: Request) {
     if (error) throw Error()
     depts.push(
       ...directory(data).filter(
-        (d) => ksnkDepartment(d.name) && (scope === 'hospital' || managesDepartment(u, d.name)),
+        (d) =>
+          ksnkDepartment(d.name) &&
+          (scope === 'hospital' || managesDepartment(u, d.name)),
       ),
     )
     if (data.length < 500) break
@@ -53,6 +61,73 @@ async function handle(req: Request) {
   if (error) throw Error()
   const rev = data?.rev || 0,
     config = hydrate(data?.config || { templates: [], sources: [] })
+  if (q.has('program')) {
+    const t = config.templates.find(
+      (x) =>
+        x.id === q.get('program') &&
+        (x.enabled || (u.admin && q.get('trial') === '1')),
+    )
+    const base = config.sources.find((x) => x.id === t?.source)
+    const s = t && base ? programSource(t, base) : undefined
+    if (!s || !t || !directScript(t, s) || reqRev !== rev) return deny()
+    const from = q.get('from') || '',
+      to = q.get('to') || ''
+    if (
+      from > to ||
+      ![from, to].every(
+        (x) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(x) &&
+          Number.isFinite(Date.parse(x)) &&
+          new Date(x).toISOString().slice(0, 10) === x,
+      )
+    )
+      return reply({ error: 'Kiểm tra ngày bắt đầu và kết thúc.' }, 400)
+    try {
+      let tab
+      if (req.method === 'POST') {
+        if (req.headers.get('origin') !== new URL(req.url).origin) return deny()
+        const { text } = await req.json()
+        if (typeof text !== 'string' || !text.trim() || text.length > 2000000)
+          return reply(
+            { error: 'Kiểm tra dữ liệu dán, tối đa 2 triệu ký tự.' },
+            400,
+          )
+        tab = {
+          id: s.sheet.split('/')[5],
+          gid: s.sheet.match(/[#?&]gid=(\d+)/)?.[1] || '',
+          name: s.tab || t.code.match(/TEN_TAB\s*=\s*['"]([^'"]+)/)?.[1] || '',
+          rows: text
+            .trimEnd()
+            .split(/\r?\n/)
+            .map((line) => line.split('\t')),
+        }
+      } else {
+        tab = await privateSheet(s.sheet, s.tab)
+        if (!tab)
+          throw Error(
+            'Chưa kết nối Google Sheets riêng tư. Dán dữ liệu bên dưới hoặc cấu hình tài khoản đọc Sheets.',
+          )
+        if (s.tab && tab.name !== s.tab)
+          throw Error('Tên tab không khớp đường dẫn.')
+      }
+      const { runSheetProgram } = await import('../../../../lib/sheet-program')
+      const packet = await runSheetProgram(
+        t.code,
+        tab,
+        t.legacy || d.id,
+        from,
+        to,
+      )
+      if ('data' in packet && !t.html.trim())
+        throw Error('Cần Index.html để hiển thị dữ liệu tùy chọn.')
+      return reply({ packet, html: t.html })
+    } catch (e) {
+      return reply(
+        { error: e instanceof Error ? e.message : 'Không chạy được mẫu.' },
+        422,
+      )
+    }
+  }
   if (req.method === 'POST') {
     if (
       !u.admin ||
@@ -231,6 +306,8 @@ async function handle(req: Request) {
         ...t,
         origin,
         date: s.date,
+        direct: directScript(t, s),
+        scriptSheet: undefined,
         code: undefined,
         html: undefined,
         kind: t.script ? 'web' : s.kind,
