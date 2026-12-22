@@ -90,3 +90,16 @@ export function teamFor(dept:string):Unit|undefined{
  if(['ve sinh moi truong','vsmt'].includes(name))return 'vsmt'
  if(['giam sat','giam sat ksnk'].includes(name))return 'monitor'
 }
+export function validReportDates(from: unknown, to: unknown) {
+  return (
+    typeof from === 'string' &&
+    typeof to === 'string' &&
+    from <= to &&
+    [from, to].every(
+      (day) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+        Number.isFinite(Date.parse(day)) &&
+        new Date(day).toISOString().slice(0, 10) === day,
+    )
+  )
+}

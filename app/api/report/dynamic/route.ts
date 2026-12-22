@@ -15,7 +15,7 @@ import {
 import { privateSheet } from '../../../../lib/google-sheet'
 import { sourceMetrics } from '../../../../lib/source-metrics'
 import { dailyCounts, countPeriods } from '../../../../lib/daily-counts'
-import { previousPeriod } from '../../../../lib/team-script'
+import { validReportDates, previousPeriod } from '../../../../lib/team-script'
 const reply = (v: unknown, status = 200) =>
   Response.json(v, { status, headers: { 'Cache-Control': 'private,no-store' } })
 const deny = () =>
@@ -72,15 +72,7 @@ async function handle(req: Request) {
     if (!s || !t || !directScript(t, s) || reqRev !== rev) return deny()
     const from = q.get('from') || '',
       to = q.get('to') || ''
-    if (
-      from > to ||
-      ![from, to].every(
-        (x) =>
-          /^\d{4}-\d{2}-\d{2}$/.test(x) &&
-          Number.isFinite(Date.parse(x)) &&
-          new Date(x).toISOString().slice(0, 10) === x,
-      )
-    )
+    if ((from || to) && !validReportDates(from, to))
       return reply({ error: 'Kiểm tra ngày bắt đầu và kết thúc.' }, 400)
     try {
       let tab
@@ -105,7 +97,7 @@ async function handle(req: Request) {
         tab = await privateSheet(s.sheet, s.tab)
         if (!tab)
           throw Error(
-            'Chưa kết nối Google Sheets riêng tư. Dán dữ liệu bên dưới hoặc cấu hình tài khoản đọc Sheets.',
+            'Chưa kết nối Google Sheets riêng tư. Kiểm tra tài khoản đọc Sheets hoặc dùng đường dẫn Apps Script trong Cài đặt.',
           )
         if (s.tab && tab.name !== s.tab)
           throw Error('Tên tab không khớp đường dẫn.')

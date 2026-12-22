@@ -63,8 +63,6 @@
   width: 100%;
 }
 .dyn .program-frame{display:block;background:#fff;border:1px solid #afc7df;border-radius:10px;width:100%;height:clamp(420px,72vh,880px);margin:12px 0}
-.dyn .program-dates{display:flex;gap:14px;flex-wrap:wrap;align-items:center;background:#edf6ff;color:#143860;padding:6px 12px;border-radius:10px;margin:12px 0}
-.dyn .program-dates label{font-weight:600}
 .simple-settings>select,.dyn .simple-program :is(input[type=url],textarea){width:100%;background:white;color:#14365c}
 .dyn .simple-program>label{display:grid;grid-template-columns:minmax(0,1fr);font-weight:600;margin:16px 0}
 .dyn .simple-program textarea{font:13px/1.55 ui-monospace,Consolas,monospace;white-space:pre;resize:vertical;color:#eff7ff;background:#102945;padding:12px}

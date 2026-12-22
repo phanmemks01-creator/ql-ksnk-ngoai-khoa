@@ -8,6 +8,7 @@ import {
   type Template,
 } from '../lib/dynamic'
 import {
+  validReportDates,
   chartFields,
   previousPeriod,
   validatePacket,
@@ -114,6 +115,15 @@ export function DynamicSettings({
       const r = await request({ dept: id, edit: '1' }, { rev, config: next })
       set(next)
       version(r.rev)
+      try {
+        localStorage.setItem(
+          'ksnk:report-revision',
+          JSON.stringify({ dept: id, rev: r.rev }),
+        )
+      } catch {
+        /* Storage may be disabled. */
+      }
+      window.dispatchEvent(new CustomEvent('ksnk:report-saved', { detail: id }))
       mark(false)
       say('Đã lưu và áp dụng. Mở lại báo cáo để tải mẫu mới.')
     } finally {
@@ -168,8 +178,6 @@ type Item = Template & {
 }
 type Loaded = {
   period?: [string, string]
-  html?: string
-  customData?: unknown
   blocks: Block[]
   selected: boolean
   signature: string
@@ -188,6 +196,52 @@ export function DynamicPanel({
   const [opened, set] = useState<string[]>([])
   const [records, keep] = useState<Record<string, Loaded>>({})
   const latest = useRef(records)
+  const [revisions, refresh] = useState<Record<string, number>>({})
+  const publish = useRef(change)
+  publish.current = change
+  useEffect(() => {
+    function invalidate(dept: string) {
+      if (!dept) return
+      const next = Object.fromEntries(
+        Object.entries(latest.current).filter(
+          ([id]) => !id.startsWith(dept + '/'),
+        ),
+      )
+      latest.current = next
+      keep(next)
+      const blocks = Object.values(next)
+        .filter((v) => v.selected)
+        .flatMap((v) => v.blocks)
+      publish.current(
+        blocks.length
+          ? {
+              team: teams.find((d) => d.name === department)?.id || 'all',
+              from,
+              to,
+              label: department || 'Toàn khoa',
+              blocks,
+            }
+          : undefined,
+      )
+      refresh((r) => ({ ...r, [dept]: (r[dept] || 0) + 1 }))
+    }
+    function storage(e: StorageEvent) {
+      if (e.key === 'ksnk:report-revision' && e.newValue) {
+        try {
+          invalidate(JSON.parse(e.newValue).dept)
+        } catch {}
+      }
+    }
+    function local(e: Event) {
+      invalidate((e as CustomEvent).detail)
+    }
+    window.addEventListener('storage', storage)
+    window.addEventListener('ksnk:report-saved', local)
+    return () => {
+      window.removeEventListener('storage', storage)
+      window.removeEventListener('ksnk:report-saved', local)
+    }
+  }, [department, from, to, teams])
   function update(id: string, item: Loaded) {
     const next = { ...latest.current, [id]: item },
       used = new Set<string>(),
@@ -239,7 +293,10 @@ export function DynamicPanel({
             </button>
           )}
           {(department || opened.includes(d.id)) && (
-            <Group {...{ d, from, to, data, query, records, update }} />
+            <Group
+              key={revisions[d.id] || 0}
+              {...{ d, from, to, data, query, records, update }}
+            />
           )}
         </div>
       ))}
@@ -286,6 +343,19 @@ function Group({
       )}
       {cfg.list.map((t) => {
         const id = d.id + '/' + cfg.rev + '/' + t.id
+        if (t.kind === 'web')
+          return (
+            <ProgramView
+              key={id}
+              t={t}
+              d={d}
+              rev={cfg.rev}
+              record={records[id]}
+              update={(r) => update(id, r)}
+              reportFrom={from}
+              reportTo={to}
+            />
+          )
         return (
           <ItemView
             key={id}
@@ -299,6 +369,222 @@ function Group({
     </>
   )
 }
+type ProgramResult = Packet & { data?: unknown }
+function ProgramView({
+  t,
+  d,
+  rev,
+  record,
+  update,
+  reportFrom,
+  reportTo,
+}: {
+  t: Item
+  d: Dept
+  rev: number
+  record?: Loaded
+  update: (item: Loaded) => void
+  reportFrom: string
+  reportTo: string
+}) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const team = t.legacy || d.id
+  const [requestId, retry] = useState(0)
+  const [period, setPeriod] = useState<{ from: string; to: string }>()
+  const [error, fail] = useState('')
+  const [busy, loading] = useState(false)
+  const [view, show] = useState<{ html: string; packet: ProgramResult }>()
+  const [raw, input] = useState('')
+  const [manual, setManual] = useState('')
+  const latest = useRef({ record, update })
+  latest.current = { record, update }
+  const signature = JSON.stringify([d.id, t.id, rev])
+  const empty = () =>
+    latest.current.update({ blocks: [], selected: false, signature })
+  useEffect(() => {
+    if (!t.direct && !t.includePpt) return
+    let live = true
+    async function run() {
+      loading(true)
+      fail('')
+      empty()
+      try {
+        let packet: ProgramResult,
+          html = ''
+        if (t.direct) {
+          const res = await request(
+            { dept: d.id, program: t.id, rev: String(rev), ...period },
+            manual ? { text: manual } : undefined,
+          )
+          packet = res.packet
+          html = res.html
+        } else {
+          const res = await fetch(t.url + '?format=json', {
+            credentials: 'omit',
+            cache: 'no-store',
+            signal: AbortSignal.timeout(12000),
+          })
+          if (!res.ok || !res.headers.get('content-type')?.includes('json'))
+            throw Error('Web App chưa trả JSON cho PowerPoint.')
+          packet = await res.json()
+        }
+        if (!live) return
+        if (!validReportDates(packet.from, packet.to) || packet.team !== team)
+          throw Error('Kiểm tra bộ phận và kỳ do tập lệnh trả về.')
+        const blocks =
+          Object.hasOwn(packet, 'data') && !packet.blocks?.length
+            ? []
+            : validatePacket(packet, team, packet.from, packet.to).blocks
+        const prefix =
+          d.name +
+          ' · ' +
+          (packet.from !== reportFrom || packet.to !== reportTo
+            ? packet.from + ' – ' + packet.to + ' · '
+            : '')
+        latest.current.update({
+          signature,
+          period: [packet.from, packet.to],
+          selected: !!t.includePpt && !!blocks.length,
+          blocks: blocks.map((b) => ({ ...b, title: prefix + b.title })),
+        })
+        if (t.direct) show({ html, packet })
+        if (t.includePpt && !blocks.length)
+          fail('Cần dữ liệu bảng để ghép vào PowerPoint.')
+      } catch (e) {
+        if (live) {
+          show(undefined)
+          fail(
+            (t.direct ? '' : 'Chưa ghép PowerPoint. ') +
+              (e instanceof Error ? e.message : String(e)),
+          )
+        }
+      } finally {
+        if (live) loading(false)
+      }
+    }
+    const timer = setTimeout(() => void run(), 30)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [
+    d.id,
+    t,
+    rev,
+    team,
+    requestId,
+    period,
+    manual,
+    reportFrom,
+    reportTo,
+    signature,
+  ])
+  useEffect(() => {
+    if (!t.direct) return
+    function receive(e: MessageEvent) {
+      if (
+        !frame.current ||
+        e.source !== frame.current.contentWindow ||
+        e.origin !== 'null' ||
+        e.data?.type !== 'ksnk:report-period' ||
+        busy
+      )
+        return
+      const { from, to } = e.data
+      if (
+        validReportDates(from, to) &&
+        (from !== view?.packet.from || to !== view?.packet.to)
+      ) {
+        show(undefined)
+        setPeriod({ from, to })
+      }
+    }
+    window.addEventListener('message', receive)
+    return () => window.removeEventListener('message', receive)
+  }, [t.direct, busy, view])
+  return (
+    <article className="program-view">
+      {busy && <p role="status">Đang tải báo cáo…</p>}
+      {!t.direct && (
+        <>
+          <iframe
+            className="program-frame"
+            title={d.name}
+            sandbox="allow-scripts allow-same-origin allow-forms"
+            referrerPolicy="no-referrer"
+            src={t.url}
+          />
+          <a href={t.url} target="_blank" rel="noreferrer">
+            Mở báo cáo ở thẻ mới ↗
+          </a>
+        </>
+      )}
+      {view?.html && (
+        <iframe
+          className="program-frame"
+          title={d.name}
+          sandbox="allow-scripts"
+          ref={frame}
+          referrerPolicy="no-referrer"
+          srcDoc={reportDocument(view.html, view.packet)}
+        />
+      )}
+      {view &&
+        !view.html &&
+        view.packet.blocks.map((b, i) => <ReportLayout key={i} b={b} t={t} />)}
+      {error && (
+        <div role="alert">
+          <p>{error}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setManual('')
+              retry((n) => n + 1)
+            }}
+          >
+            Thử lại
+          </button>
+          {t.direct && !view && (
+            <details>
+              <summary>Dùng dữ liệu bổ sung khi nguồn lỗi</summary>
+              <p>
+                Chỉ dán các cột cần thiết từ A1, giữ đúng vị trí và bỏ thông tin
+                nhận dạng. Dữ liệu được gửi đến máy chủ để tính.
+              </p>
+              <textarea
+                aria-label="Dữ liệu bổ sung"
+                value={raw}
+                onChange={(e) => input(e.target.value)}
+              />
+              <button
+                type="button"
+                disabled={!raw.trim()}
+                onClick={() => {
+                  setManual(raw)
+                  retry((n) => n + 1)
+                }}
+              >
+                Chạy bằng dữ liệu dán
+              </button>
+            </details>
+          )}
+        </div>
+      )}
+      {manual && view && <small>Đang hiển thị dữ liệu dán.</small>}
+      {record && record.blocks.length > 0 && !busy && (
+        <label>
+          Ghép vào báo cáo PowerPoint
+          <input
+            type="checkbox"
+            checked={record.selected}
+            onChange={(e) => update({ ...record, selected: e.target.checked })}
+          />
+        </label>
+      )}
+    </article>
+  )
+}
+
 function ItemView({
   t,
   d,
@@ -328,14 +614,8 @@ function ItemView({
     [py, setPy] = useState(''),
     [msg, say] = useState(''),
     [busy, lock] = useState(false)
-  const [dates, setDates] = useState<[string, string]>(
-    record?.period || [reportFrom, reportTo],
-  )
-  const [embedded, embed] = useState('')
-  const custom = t.kind === 'web'
-  const [from, to] = custom ? dates : [reportFrom, reportTo]
-  const team = t.legacy || d.id
-  const url = t.url + '?' + new URLSearchParams({ team, from, to })
+  const from = reportFrom,
+    to = reportTo
   const period =
     from && to && from <= to ? previousPeriod(from, to) : { from: '', to: '' }
   function toggle(selected: boolean) {
@@ -360,42 +640,7 @@ function ItemView({
       if (!period.from) throw Error('Chọn ngày bắt đầu và kết thúc.')
       let note = ''
       let blocks: Block[]
-      let html = ''
-      let customData: unknown
-      if (t.direct) {
-        const result = await request(
-          {
-            dept: d.id,
-            program: t.id,
-            rev: String(rev),
-            from,
-            to,
-          },
-          raw.trim() ? { text: raw } : undefined,
-        )
-        if (Object.hasOwn(result.packet, 'data')) {
-          customData = result.packet.data
-          blocks = result.packet.blocks.length
-            ? validatePacket(result.packet, team, from, to).blocks
-            : []
-        } else blocks = validatePacket(result.packet, team, from, to).blocks
-        html = result.html || ''
-      } else if (t.kind === 'web') {
-        let text = raw.trim()
-        if (!text) {
-          if (!t.url) throw Error('Thiếu URL /exec.')
-          const res = await fetch(url + '&format=json', {
-            credentials: 'omit',
-            cache: 'no-store',
-            signal: AbortSignal.timeout(12000),
-          })
-          if (!res.ok || !res.headers.get('content-type')?.includes('json'))
-            throw Error('Mở Web App, sao chép JSON rồi dán vào ô nhập.')
-          text = await res.text()
-        }
-        if (text.length > 500000) throw Error('Kết quả quá lớn.')
-        blocks = validatePacket(JSON.parse(text), team, from, to).blocks
-      } else {
+      {
         let a: number | null = x.trim() ? Number(x) : null,
           b: number | null = prev.trim() ? Number(prev) : null
         if (t.kind === 'sheet' && raw.trim()) {
@@ -475,13 +720,7 @@ function ItemView({
       const signature = JSON.stringify([
         d.id,
         t.kind,
-        t.direct
-          ? t.id
-          : t.kind === 'web'
-            ? t.url
-            : t.kind === 'db'
-              ? 'db'
-              : t.origin,
+        t.kind === 'db' ? 'db' : t.origin,
         t.metric,
         t.column,
         t.denominator,
@@ -489,25 +728,15 @@ function ItemView({
       ])
       update({
         signature,
-        customData,
-        html,
+
         period: [from, to],
         selected: t.includePpt === true && blocks.length > 0,
         blocks: blocks.map((b) => ({
           ...b,
-          title:
-            (data.filters.department ? '' : d.name + ' · ') +
-            (custom && (from !== reportFrom || to !== reportTo)
-              ? from + ' – ' + to + ' · '
-              : '') +
-            b.title,
+          title: (data.filters.department ? '' : d.name + ' · ') + b.title,
         })),
       })
       invalidate(false)
-      if (customData !== undefined && !blocks.length) {
-        say('Đã chạy mẫu HTML riêng. Cần bảng chuẩn để ghép giao ban.')
-        return
-      }
       say(
         (raw.trim() ? 'Đã dùng dữ liệu dán. ' : '') +
           (t.includePpt
@@ -515,59 +744,15 @@ function ItemView({
             : 'Đã tải báo cáo.'),
       )
     } catch (e) {
-      say(
-        String(e) +
-          (t.kind === 'web' && !t.direct
-            ? ' Nếu Google yêu cầu đăng nhập, hãy giữ quyền riêng tư và dùng JSON.'
-            : ''),
-      )
+      say(String(e))
     } finally {
       lock(false)
     }
   }
   return (
     <details open>
-      <summary>{custom ? d.name : t.name}</summary>
+      <summary>{t.name}</summary>
       <fieldset disabled={busy} onChange={clearResult}>
-        {custom && (
-          <div className="program-dates">
-            <label>
-              Từ ngày
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => {
-                  setDates([e.target.value, to])
-                  embed('')
-                  say('')
-                }}
-              />
-            </label>
-            <label>
-              Đến ngày
-              <input
-                type="date"
-                value={to}
-                onChange={(e) => {
-                  setDates([from, e.target.value])
-                  embed('')
-                  say('')
-                }}
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                setDates([reportFrom, reportTo])
-                embed('')
-                clearResult()
-                say('')
-              }}
-            >
-              Dùng kỳ giao ban
-            </button>
-          </div>
-        )}
         {t.kind === 'sheet' && (
           <details>
             <summary>Đọc tại máy nếu Google chưa kết nối</summary>
@@ -582,110 +767,56 @@ function ItemView({
             />
           </details>
         )}
-        {t.direct ? (
-          <details>
-            <summary>Dán dữ liệu nếu Sheets chưa kết nối</summary>
-            <p>
-              Sao chép từ ô A1 gồm tiêu đề và đúng vị trí cột. Chỉ dùng dữ liệu
-              cần thiết, bỏ thông tin nhận dạng. Dữ liệu dán được gửi đến máy
-              chủ để tính, không lưu vào mẫu.
-            </p>
-            <textarea
-              aria-label="Dữ liệu cho tập lệnh"
-              value={raw}
-              maxLength={2000000}
-              onChange={(e) => input(e.target.value)}
-            />
-          </details>
-        ) : t.kind === 'web' ? (
-          <>
-            <button
-              type="button"
-              disabled={!period.from}
-              onClick={() => {
-                embed(url)
-                clearResult()
-                say('Nếu Google chặn hiển thị, hãy mở báo cáo tổ ở thẻ mới.')
-              }}
-            >
-              Xem trong phần mềm
-            </button>
-            <a href={url} target="_blank" rel="noreferrer">
-              Mở báo cáo tổ ↗
-            </a>
-            <textarea
-              aria-label="JSON"
-              maxLength={500000}
-              placeholder="Dán JSON nếu Google yêu cầu đăng nhập"
-              value={raw}
-              onChange={(e) => input(e.target.value)}
-            />
-          </>
-        ) : (
-          <>
-            {t.kind === 'manual' && (
-              <>
-                <label>
-                  Kỳ này
-                  <input
-                    type="number"
-                    value={x}
-                    onChange={(e) => setX(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Kỳ trước
-                  <input
-                    type="number"
-                    value={prev}
-                    onChange={(e) => setPrev(e.target.value)}
-                  />
-                </label>
-              </>
-            )}
-            {t.formula.includes('y') && (
-              <>
-                <label>
-                  y kỳ này
-                  <input
-                    type="number"
-                    value={y}
-                    onChange={(e) => setY(e.target.value)}
-                  />
-                </label>
-                <label>
-                  y kỳ trước
-                  <input
-                    type="number"
-                    value={py}
-                    onChange={(e) => setPy(e.target.value)}
-                  />
-                </label>
-              </>
-            )}
-            <small>
-              Đối chiếu {period.from} – {period.to}
-            </small>
-          </>
-        )}
+        <>
+          {t.kind === 'manual' && (
+            <>
+              <label>
+                Kỳ này
+                <input
+                  type="number"
+                  value={x}
+                  onChange={(e) => setX(e.target.value)}
+                />
+              </label>
+              <label>
+                Kỳ trước
+                <input
+                  type="number"
+                  value={prev}
+                  onChange={(e) => setPrev(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+          {t.formula.includes('y') && (
+            <>
+              <label>
+                y kỳ này
+                <input
+                  type="number"
+                  value={y}
+                  onChange={(e) => setY(e.target.value)}
+                />
+              </label>
+              <label>
+                y kỳ trước
+                <input
+                  type="number"
+                  value={py}
+                  onChange={(e) => setPy(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+          <small>
+            Đối chiếu {period.from} – {period.to}
+          </small>
+        </>
         <button type="button" onClick={read}>
-          {custom && !t.direct
-            ? 'Tải JSON để ghép giao ban'
-            : custom
-              ? 'Lọc và xem báo cáo'
-              : 'Kiểm tra và tải số liệu'}
+          Kiểm tra và tải số liệu
         </button>
       </fieldset>
       <p role="status">{msg}</p>
-      {embedded === url && dirty && (
-        <iframe
-          className="program-frame"
-          sandbox="allow-scripts allow-same-origin allow-forms"
-          referrerPolicy="no-referrer"
-          src={embedded}
-          title={t.name}
-        />
-      )}
       {record && !dirty && (
         <>
           {record.blocks.length > 0 && (
@@ -699,23 +830,8 @@ function ItemView({
               />
             </label>
           )}
-          {record.html?.trim() && (
-            <iframe
-              className="program-frame"
-              title={t.name}
-              sandbox="allow-scripts"
-              referrerPolicy="no-referrer"
-              srcDoc={reportDocument(record.html, {
-                team,
-                from,
-                to,
-                data: record.customData,
-                blocks: record.blocks,
-              })}
-            />
-          )}
-          {!record.html?.trim() && record.blocks.length > 0 && (
-            <details open={!record.html?.trim()}>
+          {record.blocks.length > 0 && (
+            <details open>
               <summary>Dữ liệu giao ban và PowerPoint</summary>
               {record.blocks.map((b, i) => (
                 <article key={i}>
@@ -746,7 +862,7 @@ export function reportDocument(
   return (
     '<!doctype html>' +
     head +
-    '<script>window.REPORT_DATA=' +
+    '<script>window.KSNK={load:(from,to)=>parent.postMessage({type:"ksnk:report-period",from,to},"*")};window.REPORT_DATA=' +
     json +
     '</script>' +
     html.replace(/<\?!=?\s*json\s*\?>|<\?=\s*json\s*\?>/g, () => json)
