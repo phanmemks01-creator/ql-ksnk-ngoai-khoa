@@ -1,4 +1,4 @@
-import { validPackage, type Block } from './team-script'
+import { previousPeriod, validPackage, type Block } from './team-script'
 import { activeDepartment } from './department-catalog'
 export type Source = {
   id: string
@@ -242,9 +242,16 @@ export function performance(
     goal = target(t, from, to),
     round = (n: number) => Number(n.toFixed(3))
   const ratio = goal ? val / goal : null
-  const rows: (string | number)[][] =
-    prior === undefined ? [] : [['Kỳ trước', round(prior)]]
-  rows.push(['Kỳ này', round(val)])
+  const date = (iso: string) => iso.split('-').reverse().join('/')
+  const row = (start: string, end: string, label: string, value: number, plan: number) => [
+    date(start), date(end), label, round(value),
+    plan ? round(plan) : '—', plan ? round((value / plan) * 100) : '—',
+  ]
+  const rows = [row(from, to, 'Kỳ này', val, goal)]
+  if (prior !== undefined) {
+    const prev = previousPeriod(from, to)
+    rows.unshift(row(prev.from, prev.to, 'Kỳ trước', prior, target(t, prev.from, prev.to)))
+  }
   const note =
     ratio === null
       ? 'Chưa đặt mục tiêu.'
@@ -260,7 +267,7 @@ export function performance(
   return {
     title: t.name + ' · ' + (t.quality ? 'Chất lượng' : 'Khối lượng'),
     chart: t.chart,
-    columns: ['Kỳ', t.unit],
+    columns: ['Từ ngày', 'Đến ngày', 'Kỳ', t.unit, 'Mục tiêu', 'Đạt (%)'],
     rows,
     analysis: note + ' ' + t.analysis,
     action:

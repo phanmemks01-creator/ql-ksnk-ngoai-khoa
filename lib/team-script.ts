@@ -19,6 +19,12 @@ export function validPackage(v:Package){
  v.sheet.length<=1500&&v.url.length<=1500&&v.code.length<=250000&&v.html.length<=250000&&
  (!v.enabled||!!(v.url&&v.code.trim()&&v.html.trim()))
 }
+// Dated performance tables keep dates first. Existing scripts use the first two columns.
+export function chartFields(columns: string[]) {
+ return columns[0] === 'Từ ngày' && columns[1] === 'Đến ngày' && columns[2] === 'Kỳ' && columns.length >= 4
+   ? { label: 2, value: 3 }
+   : { label: 0, value: 1 }
+}
 export type Block={title:string;columns:string[];rows:(string|number)[][];chart?:'bar'|'line';analysis:string;action:string}
 export type Packet={label?:string;team:Unit|string;from:string;to:string;blocks:Block[]}
 export function validatePacket(data:Packet,team:string,from:string,to:string){
@@ -28,7 +34,7 @@ export function validatePacket(data:Packet,team:string,from:string,to:string){
  for(const b of data.blocks){
   if(!b||!str(b.title)||!str(b.analysis,640)||!str(b.action,640)||!Array.isArray(b.columns)||b.columns.length<2||b.columns.length>7||!b.columns.every(c=>str(c,60))||
     !Array.isArray(b.rows)||!b.rows.length||b.rows.length>100||!b.rows.every(r=>Array.isArray(r)&&r.length===b.columns.length&&r.every(v=>typeof v==='string'?v.length<=160:Number.isFinite(v)))||
-    (b.chart&&(!['bar','line'].includes(b.chart)||!b.rows.every(r=>typeof r[1]==='number'))))throw Error('Kiểm tra tiêu đề, bảng (2–7 cột, 1–100 dòng), kết luận và hướng khắc phục. Biểu đồ dùng cột hai dạng số.')
+    (b.chart&&(!['bar','line'].includes(b.chart)||!b.rows.every(r=>typeof r[chartFields(b.columns).value]==='number'))))throw Error('Kiểm tra tiêu đề, bảng (2–7 cột, 1–100 dòng), kết luận và hướng khắc phục. Cột giá trị của biểu đồ phải là số.')
  }
  return data
 }
@@ -44,7 +50,8 @@ function phanTich(from,to) {
   // Đọc tab cần thiết, lọc theo from, to rồi tạo một hoặc nhiều bảng tổng hợp.
   // Mỗi bảng gồm title, columns, rows, analysis, action. Tùy chọn chart là bar hoặc line.
   // Ví dụ định dạng, thay bằng kết quả thật:
-  // return [{title:'Tên bảng', columns:['Nhóm','Giá trị'], rows:[['A',1]], chart:'bar', analysis:'Nhận xét', action:'Biện pháp'}]
+  // const ngay = iso => iso.split('-').reverse().join('/')
+  // return [{title:'Khối lượng', columns:['Từ ngày','Đến ngày','Kỳ','Số lượng'], rows:[[ngay(from),ngay(to),'Kỳ này',soLuong]], chart:'bar', analysis:'Nhận xét', action:'Biện pháp'}]
   return []
 }
 function doGet(e) {

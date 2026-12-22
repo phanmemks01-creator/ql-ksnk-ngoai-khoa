@@ -12,6 +12,7 @@ import {
   type Template,
 } from '../lib/dynamic'
 import {
+  chartFields,
   previousPeriod,
   validatePacket,
   type Packet,
@@ -1092,7 +1093,7 @@ function ItemView({
             <article key={i}>
               <b>{b.title}</b>
               <div style={{ overflowX: 'auto' }}>
-                <table>
+                <table style={{ minWidth: b.columns.length >= 6 ? 550 : undefined }}>
                   <thead>
                     <tr>
                       {b.columns.map((v, j) => (
@@ -1123,7 +1124,8 @@ function ItemView({
 }
 
 function Trend({ b }: { b: Block }) {
-  const values = b.rows.map((r) => Number(r[1])),
+  const { label, value } = chartFields(b.columns)
+  const values = b.rows.map((r) => Number(r[value])),
     lo = Math.min(0, ...values),
     hi = Math.max(0, ...values),
     w = 300 / values.length
@@ -1148,7 +1150,7 @@ function Trend({ b }: { b: Block }) {
       {values.map((v, i) => (
         <g key={i}>
           <title>
-            {b.rows[i][0]} · {v}
+            {b.rows[i][label]} · {v}
           </title>
           {b.chart === 'bar' ? (
             <rect

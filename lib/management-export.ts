@@ -1,3 +1,4 @@
+import {chartFields} from './team-script'
 import type {Report} from './management-report'
 import {design,sectionSlide,coverSlide,tablePages,type ThemeKey} from './slide-design'
 import {addProgressChart} from './briefing-progress'
@@ -17,7 +18,8 @@ export async function generate(r:Report,ext:string,theme:ThemeKey){
    if(!c.rows.length&&!c.note&&!c.action)continue
    if(head==='06'&&c.chart)for(let i=0;i<c.rows.length;i+=10){
     const slide=sectionSlide(deck,c.title,r.scope,r.period,next()),rows=c.rows.slice(i,i+10)
-    slide.addChart(c.chart==='line'?deck.ChartType.line:deck.ChartType.bar,[{name:c.headers[1],labels:rows.map(a=>a[0]),values:rows.map(a=>Number(a[1]))}],{x:.8,y:2.22,w:11.7,h:4.28,barDir:'col',chartColors:['1769E0'],showValue:true,showLegend:true,legendPos:'b'})
+    const {label,value}=chartFields(c.headers)
+    slide.addChart(c.chart==='line'?deck.ChartType.line:deck.ChartType.bar,[{name:c.headers[value],labels:rows.map(a=>a[label]),values:rows.map(a=>Number(a[value]))}],{x:.8,y:2.22,w:11.7,h:4.28,barDir:'col',chartColors:['1769E0'],showValue:true,showLegend:true,legendPos:'b'})
    }
    if(head==='03')for(let i=0;i<c.rows.length;i+=6){
     const slide=sectionSlide(deck,c.title,r.scope,r.period,next())
