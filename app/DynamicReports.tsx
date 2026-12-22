@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState, useRef } from 'react'
 import {
+  directScript,
   source,
   template,
   validate,
@@ -238,10 +239,9 @@ export function DynamicSettings({
             Ngày.
           </li>
           <li>
-            Với Apps Script, mở tập lệnh hoặc thêm mẫu. Lưu Code.gs và
-            Index.html, triển khai Web App trong Google Apps Script với quyền
-            phù hợp và dán URL kết thúc bằng /exec. Không đưa mật khẩu vào mã.
-            Lưu ở đây chỉ lưu phiên bản.
+            Dùng “Thêm báo cáo bằng tập lệnh”. Dán URL /exec đã triển khai hoặc
+            dùng liên kết Google Sheets có gid với Code.gs và Index.html. Chọn
+            ngày riêng cho từng mẫu. Không dán mật khẩu hoặc khóa truy cập.
           </li>
           <li>
             Với Supabase, chọn chỉ số công việc hoặc giám sát. Với nhập thủ
@@ -322,7 +322,7 @@ export function DynamicSettings({
                     }
                   }}
                 >
-                  Mở tập lệnh · {t.name || 'Mẫu mới'}
+                  {t.name || 'Mẫu mới'} · {t.enabled ? 'Đang bật' : 'Đang tắt'}
                 </button>
               ))}
           </div>
@@ -446,7 +446,7 @@ export function DynamicSettings({
                   '': 'Chọn nguồn',
                   ...Object.fromEntries(sources.map((s) => [s.id, s.name])),
                 })}
-                {field(t, 'script', 'Dùng tập lệnh riêng')}
+                {kind !== 'web' && field(t, 'script', 'Dùng tập lệnh riêng')}
                 {t.script || kind === 'web' ? (
                   <ScriptEditor
                     key={t.id}
@@ -531,8 +531,8 @@ export function DynamicSettings({
                     </>
                   ) : (
                     <p>
-                      Code.gs cung cấp các cột và số liệu qua JSON. Index.html
-                      dùng khi mở Web App tại Google.
+                      Mẫu riêng dùng bố cục trong Index.html hoặc trang /exec.
+                      Cài đặt dưới đây dành cho bảng dữ liệu chuẩn.
                     </p>
                   )}
                   {field(t, 'accent', 'Màu tiêu đề và biểu đồ trên web')}
@@ -597,6 +597,16 @@ export function DynamicSettings({
             onClick={() => {
               const key = crypto.randomUUID()
               const n = templates.length + 1
+              const templateId = crypto.randomUUID()
+              requestAnimationFrame(() => {
+                const box = document.getElementById(
+                  'template-' + templateId,
+                ) as HTMLDetailsElement | null
+                if (box) {
+                  box.open = true
+                  box.scrollIntoView({ block: 'start' })
+                }
+              })
               change({
                 sources: [
                   ...sources,
@@ -606,7 +616,8 @@ export function DynamicSettings({
                   ...templates,
                   {
                     ...template,
-                    id: crypto.randomUUID(),
+                    id: templateId,
+                    enabled: true,
                     name: 'Báo cáo tập lệnh ' + n,
                     script: true,
                     source: key,
@@ -615,7 +626,7 @@ export function DynamicSettings({
               })
             }}
           >
-            Thêm mẫu Apps Script
+            + Thêm báo cáo bằng tập lệnh
           </button>
           <button disabled={!dirty} onClick={save}>
             Lưu phiên bản mới
@@ -627,12 +638,20 @@ export function DynamicSettings({
   )
 }
 type Item = Template & {
+  direct?: boolean
   kind: Source['kind']
   sourceName: string
   date: string
   origin: string
 }
-type Loaded = { blocks: Block[]; selected: boolean; signature: string }
+type Loaded = {
+  period?: [string, string]
+  html?: string
+  customData?: unknown
+  blocks: Block[]
+  selected: boolean
+  signature: string
+}
 export function DynamicPanel({
   data,
   query,
@@ -750,9 +769,7 @@ function Group({
         </p>
       )}
       {!!cfg.draft && (
-        <p>
-          {cfg.draft} mẫu đang tắt. Mẫu Apps Script cần đường dẫn Web App /exec.
-        </p>
+        <p>{cfg.draft} mẫu đang tắt. Mở Cài đặt để bật mẫu cần dùng.</p>
       )}
       {cfg.list.map((t) => {
         const id = d.id + '/' + cfg.rev + '/' + t.id
@@ -788,6 +805,7 @@ function Trial({
   const [result, set] = useState<{ key: string; value: Loaded }>()
   const record = result?.key === from + to ? result.value : undefined
   const kind = t.script ? 'web' : source?.kind
+  const direct = directScript(t, source)
   const url = t.url || source?.url || ''
   return (
     <details className="report-guide">
@@ -819,8 +837,8 @@ function Trial({
       <p>Chỉ xem thử. Không ghi vào KPI, giao ban hoặc PowerPoint.</p>
       {!source || !kind ? (
         <p>Chọn nguồn và lưu lại.</p>
-      ) : kind === 'web' && !url ? (
-        <p>Chưa có URL /exec. Triển khai Web App rồi lưu đường dẫn để thử.</p>
+      ) : kind === 'web' && !url && !direct ? (
+        <p>Cần đường dẫn Sheets và Code.gs hoặc URL /exec.</p>
       ) : !from || !to || from > to ? (
         <p>Kiểm tra lại kỳ thử.</p>
       ) : (
@@ -834,6 +852,7 @@ function Trial({
           t={{
             ...t,
             kind,
+            direct,
             url,
             sourceName: source.name,
             date: source.date,
@@ -857,8 +876,8 @@ function ItemView({
   trial = false,
   t,
   d,
-  from,
-  to,
+  from: reportFrom,
+  to: reportTo,
   data,
   query,
   rev,
@@ -884,6 +903,12 @@ function ItemView({
     [py, setPy] = useState(''),
     [msg, say] = useState(''),
     [busy, lock] = useState(false)
+  const [dates, setDates] = useState<[string, string]>(
+    record?.period || [reportFrom, reportTo],
+  )
+  const [embedded, embed] = useState('')
+  const custom = t.kind === 'web'
+  const [from, to] = custom && !trial ? dates : [reportFrom, reportTo]
   const team = t.legacy || d.id
   const url = t.url + '?' + new URLSearchParams({ team, from, to })
   const period =
@@ -904,7 +929,26 @@ function ItemView({
       if (!period.from) throw Error('Chọn ngày bắt đầu và kết thúc.')
       let note = ''
       let blocks: Block[]
-      if (t.kind === 'web') {
+      let html = ''
+      let customData: unknown
+      if (t.direct) {
+        const result = await request(
+          {
+            dept: d.id,
+            program: t.id,
+            rev: String(rev),
+            from,
+            to,
+            ...(trial ? { trial: '1' } : {}),
+          },
+          raw.trim() ? { text: raw } : undefined,
+        )
+        if (Object.hasOwn(result.packet, 'data')) {
+          customData = result.packet.data
+          blocks = []
+        } else blocks = validatePacket(result.packet, team, from, to).blocks
+        html = result.html || ''
+      } else if (t.kind === 'web') {
         let text = raw.trim()
         if (!text) {
           if (!t.url) throw Error('Thiếu URL /exec.')
@@ -1020,7 +1064,13 @@ function ItemView({
       const signature = JSON.stringify([
         d.id,
         t.kind,
-        t.kind === 'web' ? t.url : t.kind === 'db' ? 'db' : t.origin,
+        t.direct
+          ? t.id
+          : t.kind === 'web'
+            ? t.url
+            : t.kind === 'db'
+              ? 'db'
+              : t.origin,
         t.metric,
         t.column,
         t.denominator,
@@ -1028,24 +1078,38 @@ function ItemView({
       ])
       update({
         signature,
+        customData,
+        html,
+        period: [from, to],
         selected: false,
         blocks: blocks.map((b) => ({
           ...b,
-          title: (data.filters.department ? '' : d.name + ' · ') + b.title,
+          title:
+            (data.filters.department ? '' : d.name + ' · ') +
+            (custom && (from !== reportFrom || to !== reportTo)
+              ? from + ' – ' + to + ' · '
+              : '') +
+            b.title,
         })),
       })
       invalidate(false)
+      if (customData !== undefined) {
+        say('Đã chạy mẫu HTML riêng. Cần bảng chuẩn để ghép giao ban.')
+        return
+      }
       say(
         trial
           ? raw.trim()
-            ? 'Đã tính từ dữ liệu dán tại máy. Chưa xác minh kết nối.'
+            ? 'Đã tính từ dữ liệu dán. Chưa xác minh kết nối.'
             : 'Đã chạy thử bản đã lưu.'
-          : 'Đã kiểm tra. Chọn ghép để đưa kết quả vào báo cáo.',
+          : raw.trim()
+            ? 'Đã dùng dữ liệu dán. Kiểm tra kết quả trước khi ghép.'
+            : 'Đã kiểm tra. Chọn ghép để đưa kết quả vào báo cáo.',
       )
     } catch (e) {
       say(
         String(e) +
-          (t.kind === 'web'
+          (t.kind === 'web' && !t.direct
             ? ' Nếu Google yêu cầu đăng nhập, hãy giữ quyền riêng tư và dùng JSON.'
             : ''),
       )
@@ -1062,6 +1126,45 @@ function ItemView({
         disabled={busy || record?.selected}
         onChange={() => invalidate(true)}
       >
+        {custom && !trial && (
+          <div className="program-dates">
+            <label>
+              Từ ngày
+              <input
+                type="date"
+                value={from}
+                onChange={(e) => {
+                  setDates([e.target.value, to])
+                  embed('')
+                  say('')
+                }}
+              />
+            </label>
+            <label>
+              Đến ngày
+              <input
+                type="date"
+                value={to}
+                onChange={(e) => {
+                  setDates([from, e.target.value])
+                  embed('')
+                  say('')
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setDates([reportFrom, reportTo])
+                embed('')
+                invalidate(true)
+                say('')
+              }}
+            >
+              Dùng kỳ giao ban
+            </button>
+          </div>
+        )}
         {t.kind === 'sheet' && (
           <details>
             <summary>Đọc tại máy nếu Google chưa kết nối</summary>
@@ -1076,8 +1179,34 @@ function ItemView({
             />
           </details>
         )}
-        {t.kind === 'web' ? (
+        {t.direct ? (
+          <details>
+            <summary>Dán dữ liệu nếu Sheets chưa kết nối</summary>
+            <p>
+              Sao chép từ ô A1 gồm tiêu đề và đúng vị trí cột. Chỉ dùng dữ liệu
+              cần thiết, bỏ thông tin nhận dạng. Dữ liệu dán được gửi đến máy
+              chủ để tính, không lưu vào mẫu.
+            </p>
+            <textarea
+              aria-label="Dữ liệu cho tập lệnh"
+              value={raw}
+              maxLength={2000000}
+              onChange={(e) => input(e.target.value)}
+            />
+          </details>
+        ) : t.kind === 'web' ? (
           <>
+            <button
+              type="button"
+              disabled={!period.from}
+              onClick={() => {
+                embed(url)
+                invalidate(true)
+                say('Nếu Google chặn hiển thị, hãy mở báo cáo tổ ở thẻ mới.')
+              }}
+            >
+              Xem trong phần mềm
+            </button>
             <a href={url} target="_blank" rel="noreferrer">
               Mở báo cáo tổ ↗
             </a>
@@ -1137,13 +1266,28 @@ function ItemView({
           </>
         )}
         <button type="button" onClick={read}>
-          {trial ? 'Chạy thử' : 'Kiểm tra và tải số liệu'}
+          {custom && !t.direct
+            ? 'Tải JSON để ghép giao ban'
+            : trial
+              ? 'Chạy thử'
+              : custom
+                ? 'Lọc và xem báo cáo'
+                : 'Kiểm tra và tải số liệu'}
         </button>
       </fieldset>
       <p role="status">{msg}</p>
+      {embedded === url && dirty && (
+        <iframe
+          className="program-frame"
+          sandbox="allow-scripts allow-same-origin allow-forms"
+          referrerPolicy="no-referrer"
+          src={embedded}
+          title={t.name}
+        />
+      )}
       {record && !dirty && (
         <>
-          {!trial && (
+          {!trial && record.blocks.length > 0 && (
             <label>
               Ghép vào giao ban và PowerPoint
               <input
@@ -1154,17 +1298,57 @@ function ItemView({
               />
             </label>
           )}
-          {record.blocks.map((b, i) => (
-            <article key={i}>
-              <b>{b.title}</b>
-              <ReportLayout b={b} t={t} />
-              <p>{b.analysis}</p>
-              <p>{b.action}</p>
-            </article>
-          ))}
+          {record.html?.trim() && (
+            <iframe
+              className="program-frame"
+              title={t.name}
+              sandbox="allow-scripts"
+              referrerPolicy="no-referrer"
+              srcDoc={reportDocument(record.html, {
+                team,
+                from,
+                to,
+                data: record.customData,
+                blocks: record.blocks,
+              })}
+            />
+          )}
+          {record.blocks.length > 0 && (
+            <details open={!record.html?.trim()}>
+              <summary>Dữ liệu giao ban và PowerPoint</summary>
+              {record.blocks.map((b, i) => (
+                <article key={i}>
+                  <b>{b.title}</b>
+                  <ReportLayout b={b} t={t} />
+                  <p>{b.analysis}</p>
+                  <p>{b.action}</p>
+                </article>
+              ))}
+            </details>
+          )}
         </>
       )}
     </details>
+  )
+}
+
+export function reportDocument(
+  html: string,
+  packet: Packet & { data?: unknown },
+) {
+  const json = JSON.stringify(packet)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+  const head =
+    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\">"
+  return (
+    '<!doctype html>' +
+    head +
+    '<script>window.REPORT_DATA=' +
+    json +
+    '</script>' +
+    html.replace(/<\?!=?\s*json\s*\?>|<\?=\s*json\s*\?>/g, () => json)
   )
 }
 

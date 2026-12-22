@@ -29,10 +29,10 @@ export async function privateSheet(source:string,name:string){
   if(!r.ok)throw Error('Không đọc được bảng tính Google (HTTP '+r.status+'). Kiểm tra quyền Viewer và tab đã chọn.')
   return r.json()
  }
- const metadata=await read('?fields=sheets.properties(sheetId,title)')
+ const metadata=await read('?fields=properties(timeZone),sheets.properties(sheetId,title)')
  const tabs=metadata.sheets.map((s:{properties:{sheetId:number;title:string}})=>s.properties)
  const tab=tabs.find((p:{sheetId:number;title:string})=>gid!=null?String(p.sheetId)===gid:p.title===name)
  if(!tab)throw Error('Không tìm thấy tab theo tên hoặc GID đã cấu hình.')
  const values=await read('/values/'+encodeURIComponent("'"+tab.title.replace(/'/g,"''")+"'")+'?valueRenderOption=FORMATTED_VALUE')
- return {name:tab.title as string,rows:(values.values||[]) as string[][]}
+ return {id,gid:String(tab.sheetId),timezone:metadata.properties?.timeZone as string|undefined,name:tab.title as string,rows:(values.values||[]) as string[][]}
 }
