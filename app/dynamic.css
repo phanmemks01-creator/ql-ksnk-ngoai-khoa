@@ -62,9 +62,14 @@
 .dyn progress {
   width: 100%;
 }
-.dyn .script-editor{border-left:3px solid #2473b6;padding:6px 14px;margin-block:12px}.dyn .script-editor textarea{font:13px/1.5 monospace;white-space:pre;overflow:auto;background:#112640;color:#f3f8ff}.dyn details[id^=template-]{scroll-margin-top:90px}.dyn .script-nav button{background:#056c68}
-.dyn .report-guide{padding:12px;background:rgba(42,127,200,.06);border-radius:12px;margin:10px 0}.dyn .report-guide li{margin-bottom:7px;line-height:1.5}.dyn .report-guide summary{font-weight:700;cursor:pointer}
 .dyn .program-frame{display:block;background:#fff;border:1px solid #afc7df;border-radius:10px;width:100%;height:clamp(420px,72vh,880px);margin:12px 0}
 .dyn .program-dates{display:flex;gap:14px;flex-wrap:wrap;align-items:center;background:#edf6ff;color:#143860;padding:6px 12px;border-radius:10px;margin:12px 0}
 .dyn .program-dates label{font-weight:600}
-.dyn .script-editor input[type=url]{width:min(100%,620px)}
+.simple-settings>select,.dyn .simple-program :is(input[type=url],textarea){width:100%;background:white;color:#14365c}
+.dyn .simple-program>label{display:grid;grid-template-columns:minmax(0,1fr);font-weight:600;margin:16px 0}
+.dyn .simple-program textarea{font:13px/1.55 ui-monospace,Consolas,monospace;white-space:pre;resize:vertical;color:#eff7ff;background:#102945;padding:12px}
+.dyn .program-choice,.dyn .program-footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0}
+.dyn .program-choice button[aria-pressed=false]{background:#ebf3fd;color:#154775}
+.dyn .program-footer{justify-content:space-between;border-top:1px solid #c5d5e4;padding-top:12px}
+.dyn .program-footer input{width:18px;height:18px;accent-color:#135ca0}
+.dyn .simple-program [role=alert]{color:#af2331}

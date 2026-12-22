@@ -15,6 +15,11 @@ async function check(){
  const t={...template,id:'t',source:'s',name:'Script',script:true,enabled:true,code,scriptSheet:'https://docs.google.com/spreadsheets/d/'+tab.id+'/edit#gid=1'}
  const test=x=>validate({sources:[s],templates:[x]})
  test(t)
+ test({...t,includePpt:true})
+ assert.throws(()=>test({...t,includePpt:'yes'}))
+ const both=await run(code.replace('return [','return {data:{total:1},blocks:[').replace("action:'OK'}]","action:'OK'}]}"))
+ assert.equal(both.data.total,1)
+ assert.equal(both.blocks.length,1)
  assert(directScript(t,s))
  assert.throws(()=>test({...t,code:''}))
  test({...t,code:'',scriptSheet:'',url:'https://script.google.com/macros/s/1234567890123456/exec'})
