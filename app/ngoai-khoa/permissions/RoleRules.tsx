@@ -85,7 +85,7 @@ export default function RoleRules(){
    <summary>{g.name}</summary><div className="scroll"><table><thead><tr><th>Phân hệ</th>{actions.map(a=><th key={a}>{labels[a]}</th>)}</tr></thead>
     <tbody>{g.items.map(f=><tr key={f}><th>{featureNames[f]||f}</th>{actions.map(a=>{
       if(!features[f]?.includes(a))return <td key={a} className="na">Không áp dụng</td>
-      if(a==='approve')return <td key={a} className="na">Cấp theo cá nhân</td>
+      if(a==='approve')return <td key={a} className="na">{role==='chief'?'Toàn khoa':role==='deputy'?'Các bộ phận phụ trách':role==='staff'?'Không được duyệt':'Theo quyền cá nhân'}{role!=='staff'&&<small style={{display:'block'}}>Cần bật quyền tài khoản và được chỉ định.</small>}</td>
       const override=grants[f]?.[a]
       return <td key={a}><label className="state">{effective(f,a)==='none'?'Không cho phép':'Cho phép'}</label>
        <select aria-label={(featureNames[f]||f)+' '+labels[a]} value={override??'inherit'} onChange={e=>change(f,a,e.target.value)}>

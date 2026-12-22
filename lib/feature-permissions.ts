@@ -104,6 +104,7 @@ export function effectiveMatrix(person:Person,overrides:GrantMatrix={},legacy?:{
   // Role ceilings apply to inherited defaults, not to grants written by the audited RPC.
   // Approval is never a generic delegation: reviewer eligibility remains mandatory.
   if(feature==='tasks'&&!person.admin&&!(person.can_approve_work&&person.work_edit&&(person.legacy_operator||person.team_lead&&person.work_role_reviewed)))row.approve='none'
+  if(feature==='tasks'&&!person.admin&&row.approve==='hospital'&&roleOf(person)==='deputy')row.approve='team'
   const read=row.view||'none'
   for(const action of actions){
    if(action!=='view'&&scopeRank(row[action]||'none')>scopeRank(read))row[action]=read

@@ -51,13 +51,15 @@ export async function POST(req:Request){
  if(!body.person||!/^[-0-9a-f]{36}$/i.test(body.person))return Response.json({error:'Mã tài khoản không hợp lệ.'},{status:400})
  let validated:GrantMatrix
  try{validated=validateMatrix(body.overrides)}catch(error){return Response.json({error:error instanceof Error?error.message:'Quyền không hợp lệ'},{status:400})}
- const person=(await db().from('cx_people').select('id,unit,active,admin,legacy_operator,team_lead,work_role_reviewed,work_view,work_edit,can_approve_work').eq('id',body.person).maybeSingle())
+ const person=(await db().from('cx_people').select('id,unit,active,admin,position_policy,legacy_operator,team_lead,work_role_reviewed,work_view,work_edit,can_approve_work').eq('id',body.person).maybeSingle())
  if(person.error||!person.data||person.data.unit!=='general'||!person.data.active||person.data.admin)
   return Response.json({error:'Tài khoản không được phép cấp quyền.'},{status:403})
  // A named administrator may explicitly delegate a specific capability to a staff member.
  // Approval remains tied to an eligible, assigned reviewer; it cannot be delegated by scope alone.
  for(const [feature,row] of Object.entries(validated)){
   for(const [action,scope] of Object.entries(row||{})){
+   if(feature==='tasks'&&action==='approve'&&(scope==='self'||(person.data.position_policy==='deputy'&&scope==='hospital')))
+    return Response.json({error:'Phó khoa chỉ duyệt trong các bộ phận phụ trách. Không cấp quyền tự duyệt.'},{status:400})
    if(feature==='tasks'&&action==='approve'&&scope!=='none'&&!(person.data.can_approve_work&&person.data.work_edit&&
      (person.data.legacy_operator||person.data.team_lead&&person.data.work_role_reviewed)))
     return Response.json({error:'Phê duyệt chỉ dành cho người được chỉ định và đủ điều kiện quản lý.'},{status:400})

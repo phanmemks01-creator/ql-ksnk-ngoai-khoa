@@ -220,10 +220,14 @@ async function account(x,staff){
  const checks=choices.map(d=>{const label=document.createElement('label'),cb=document.createElement('input');label.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 4px;';cb.style.cssText='width:auto;flex:0 0 auto;margin:0;';cb.type='checkbox';cb.name='managedDepartment';cb.value=d;cb.checked=initial.includes(d);label.append(cb,document.createTextNode(d));multi.append(label);return cb;});
  function refreshCount(){count.textContent='Đã chọn '+checks.filter(c=>c.checked).length+' / '+checks.length+' bộ phận';}
  checks.forEach(c=>c.addEventListener('change',refreshCount));multi.append(count);refreshCount();$('#teamDept').after(multi);
- if(state.reviewSettingsReady){const label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.name='canApproveWork';cb.checked=!!x?.can_approve_work;label.append(cb,' Được phê duyệt tác vụ khi được chỉ định');roles.role.closest('label').after(label);}
+ if(state.reviewSettingsReady){const label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.name='canApproveWork';cb.checked=x?!!x.can_approve_work:['chief','deputy'].includes(roles.role.value);
+ roles.role.addEventListener('change',()=>{
+  cb.checked=roles.role.value==='chief'||roles.role.value==='deputy'||(roles.role.value==='team'&&x?.team_lead&&x?.position_policy!=='deputy'&&!!x?.can_approve_work);
+ });
+ label.append(cb,' Được duyệt khi được chỉ định · Trưởng khoa toàn khoa, Phó khoa trong các bộ phận phụ trách');roles.role.closest('label').after(label);}
  const tip=$('#hrRoleNote'),syncButton=$('#applyHrRole');
  if(tip)tip.textContent=employment==='Đã nghỉ việc'?'Đã nghỉ việc: tài khoản cần khóa; hồ sơ và lịch sử được giữ.':suggested?'Chức vụ gợi ý vai trò '+roleNames[suggested]+'. Chỉ cấp khi quản trị viên xác nhận.':'Hãy chuẩn hóa Chức vụ trong Nhân sự.';
- if(syncButton){syncButton.disabled=!suggested||employment==='Đã nghỉ việc';syncButton.onclick=()=>{roles.role.value=suggested;roles.view.checked=true;roles.editWork.checked=true;if(suggested==='team')roles.department.value=staff?.department||'';syncRole();};}
+ if(syncButton){syncButton.disabled=!suggested||employment==='Đã nghỉ việc';syncButton.onclick=()=>{roles.role.value=suggested;roles.view.checked=true;roles.editWork.checked=true;if(suggested==='team')roles.department.value=staff?.department||'';roles.role.dispatchEvent(new Event('change'));};}
  if(employment==='Đã nghỉ việc'){roles.active.value='off';roles.active.disabled=true;}
  function syncRole(){roles.editWork.disabled=!roles.view.checked;if(!roles.view.checked)roles.editWork.checked=false;$('#teamDept').hidden=roles.role.value!=='team';roles.department.disabled=roles.role.value!=='team';multi.hidden=roles.role.value!=='deputy';multi.disabled=multi.hidden;}
  roles.role.onchange=roles.view.onchange=roles.department.onchange=syncRole;syncRole();
@@ -348,33 +352,12 @@ async function openThread(id){
  const evidenceForm=$('#workEvidence');
  if(evidenceForm)evidenceForm.onsubmit=e=>{e.preventDefault();run(async()=>{const files=await upload(new FormData(evidenceForm));if(!files.length)throw Error('Chọn ảnh hoặc tài liệu minh chứng trước khi lưu.');await api('send',{id,body:'Bổ sung ảnh / tài liệu minh chứng',files,requestId:crypto.randomUUID()});await openThread(id);},evidenceForm.querySelector('button.primary'))};
  if(!isChat&&!chatOnly&&t.source_row){
-  const panel=document.createElement('details');panel.className='inline-info';panel.open=true;$('.details.pane')?.append(panel);
-  try{
-   const c=(await api('approvalContext',{id})).context;
-   const summary=document.createElement('summary');summary.textContent='Phê duyệt · '+c.status;panel.append(summary);
-   const select=document.createElement('select'),role=document.createElement('select'),recipient=document.createElement('select'),note=document.createElement('textarea'),button=document.createElement('button');
-   note.maxLength=2000;note.placeholder='Nội dung / lý do';role.setAttribute('aria-label','Chức vụ phê duyệt');recipient.setAttribute('aria-label','Người nhận');select.setAttribute('aria-label','Kết quả xử lý');
-   const choices=c.candidates||[],owner=choices.find(p=>p.isOwner);
-   if(owner)role.add(new Option('Người giao việc — '+owner.position,'owner'));for(const p of new Set(choices.map(x=>x.position)))role.add(new Option(p,p));
-   function refresh(){recipient.replaceChildren(new Option('Chọn người nhận',''));const rows=choices.filter(p=>role.value==='owner'?p.isOwner:p.position===role.value);for(const p of rows)recipient.add(new Option(p.name+' — '+p.department,p.id));if(rows.length===1)recipient.value=rows[0].id;}
-   role.onchange=refresh;refresh();
-   if(c.canSubmit)select.add(new Option(c.status==='ĐÃ PHÊ DUYỆT'?'Tiếp tục xin phê duyệt':'Xin phê duyệt','request'));
-   if(c.canReview){select.add(new Option('Phê duyệt','approve'));if(choices.length){select.add(new Option('Đồng ý và trình cấp trên','forward'));select.add(new Option('Đã xem xét và xin ý kiến','consult'));}select.add(new Option('Yêu cầu bổ sung','supplement'));select.add(new Option('Từ chối phê duyệt','reject'));}
-   if(c.canReopen)select.add(new Option('Mở lại có lý do','reopen'));
-   if(select.options.length){const label=document.createElement('label');label.textContent='Chức vụ phê duyệt';label.append(role,recipient);button.textContent='Lưu xử lý phê duyệt';let rid='',last='';
-    const evaluation=document.createElement('select');
-    const assessment=document.createElement('label');
-    if(t.kind==='task'&&c.canReview){
-     assessment.textContent='Đánh giá quản lý';
-     evaluation.add(new Option('Giữ đánh giá hiện tại',''));
-     for(const value of ['CHƯA BẮT ĐẦU','XUẤT SẮC','TỐT','KHÁ','CHƯA ĐẠT_LÀM LẠI','KÉM','QUÁ HẠN'])evaluation.add(new Option(value,value));
-     assessment.append(evaluation);panel.append(assessment);
-    }
-    const update=()=>{label.hidden=!['request','forward','consult'].includes(select.value);assessment.hidden=['request','reopen'].includes(select.value)};select.onchange=update;panel.append(select,label,note,button);update();
-    button.onclick=()=>run(async()=>{const next=['request','forward','consult'].includes(select.value);if(next&&!recipient.value)throw Error('Chọn người nhận');if(select.value!=='approve'&&!note.value.trim())throw Error('Nhập nội dung hoặc lý do');const payload={id,operation:select.value,reviewer:next?recipient.value:null,expected:c.status,expectedRevision:c.revision,evaluation:assessment.hidden?null:evaluation.value||null,note:note.value.trim()};const key=JSON.stringify(payload);if(key!==last){rid=crypto.randomUUID();last=key;}await api('decision',{...payload,requestId:rid});notifyParent('ksnk-work-updated',id);await openThread(id)},button);
-   }
-   if(c.history?.length){const list=document.createElement('ol');for(const event of c.history){const li=document.createElement('li');li.textContent=[event.at,event.managerName,event.actorPosition,event.status,event.reviewerName,event.opinion||event.request].filter(Boolean).join(' · ');list.append(li)}panel.append(list);}
-  }catch(e){panel.textContent='Không tải được phê duyệt: '+e.message;}
+  const link=document.createElement('a');
+  link.className='inline-info';
+  link.href='/ngoai-khoa?work='+t.kind+'&thread='+encodeURIComponent(id);
+  link.target='_top';
+  link.textContent='Mở phiếu để xin duyệt, phê duyệt và xem lịch sử';
+  $('.details.pane')?.append(link);
  }
 
  if(!isChat){const received=r.received||[],bar=document.createElement('div');bar.className='receipt';bar.textContent='Đã nhận · '+(received.map(person).join(', ')||'Chưa có người xác nhận');
