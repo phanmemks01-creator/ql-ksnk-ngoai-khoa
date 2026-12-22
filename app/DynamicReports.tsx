@@ -56,7 +56,10 @@ function useDirectory() {
   }, [])
   return { teams, error }
 }
-export function DynamicSettings() {
+export function DynamicSettings({
+  initialDept = '',
+}: { initialDept?: string } = {}) {
+  const started = useRef(false)
   const { teams, error } = useDirectory()
   const savedSources = useRef(new Set<string>()),
     savedTemplates = useRef(new Set<string>())
@@ -90,6 +93,12 @@ export function DynamicSettings() {
       lock(false)
     }
   }
+  useEffect(() => {
+    if (!initialDept || started.current || !teams.length) return
+    started.current = true
+    if (teams.some((d) => d.id === initialDept)) void load(initialDept)
+    else say('Bộ phận không còn trong danh mục hoạt động.')
+  }, [initialDept, teams])
   async function save() {
     lock(true)
     try {
@@ -170,7 +179,13 @@ export function DynamicSettings() {
           />
         ) : (
           <input
-            type={typeof value === 'number' ? 'number' : 'text'}
+            type={
+              key === 'accent'
+                ? 'color'
+                : typeof value === 'number'
+                  ? 'number'
+                  : 'text'
+            }
             value={value}
             onChange={(e) =>
               update(
@@ -193,8 +208,17 @@ export function DynamicSettings() {
     <section className="dyn panel-card">
       <h2>Đường link báo cáo theo bộ phận</h2>
       <p>
-        Chọn bộ phận để quản lý nguồn, mẫu và tập lệnh trong cùng một phiên bản.
-        Các tệp đã chuyển nằm ngay trong mẫu của tổ.
+        <a
+          href="/ngoai-khoa/bo-phan"
+          onClick={(e) => {
+            if (dirty && !confirm('Rời trang và bỏ thay đổi chưa lưu?'))
+              e.preventDefault()
+          }}
+        >
+          Danh mục bộ phận
+        </a>{' '}
+        · Mỗi mã bộ phận có nguồn, mẫu và lịch sử riêng. Đổi tên trong danh mục
+        vẫn giữ các phiên bản đã lưu.
       </p>
       <details className="report-guide">
         <summary>Hướng dẫn cài đặt và chạy thử</summary>
@@ -250,6 +274,13 @@ export function DynamicSettings() {
           </option>
         ))}
       </select>
+      {id && (
+        <h3>
+          {teams.find((d) => d.id === id)?.name} · {sources.length} nguồn ·{' '}
+          {templates.filter((t) => t.enabled).length}/{templates.length} mẫu
+          đang bật
+        </h3>
+      )}
       <p role="status">{error || msg}</p>
       {id && (
         <fieldset key={id} disabled={busy}>
@@ -479,6 +510,39 @@ export function DynamicSettings() {
                     </small>
                   </>
                 )}
+                <details className="report-guide">
+                  <summary>
+                    Bố cục và cột hiển thị · {t.name || 'Mẫu mới'}
+                  </summary>
+                  {!(t.script || kind === 'web') ? (
+                    <>
+                      <p>
+                        Luôn hiển thị kỳ và kết quả. Chọn thêm các cột cần đưa
+                        vào bảng và PowerPoint.
+                      </p>
+                      {field(t, 'dates', 'Từ ngày và Đến ngày')}
+                      {field(t, 'showGoal', 'Mục tiêu')}
+                      {field(t, 'showRate', 'Tỷ lệ đạt (%)')}
+                      {field(
+                        t,
+                        'showDelta',
+                        'Chênh lệch kỳ này so với kỳ trước',
+                      )}
+                    </>
+                  ) : (
+                    <p>
+                      Code.gs cung cấp các cột và số liệu qua JSON. Index.html
+                      dùng khi mở Web App tại Google.
+                    </p>
+                  )}
+                  {field(t, 'accent', 'Màu tiêu đề và biểu đồ trên web')}
+                  {field(t, 'placement', 'Biểu đồ trên web', {
+                    before: 'Trên bảng',
+                    after: 'Dưới bảng',
+                    hidden: 'Ẩn biểu đồ cả khi xuất',
+                  })}
+                  {!(t.script || kind === 'web') && <LayoutPreview t={t} />}
+                </details>
                 {field(t, 'analysis', 'Nhận xét')}
                 {field(t, 'action', 'Hướng khắc phục')}
                 <button disabled={!i} onClick={() => move(i, i - 1)}>
@@ -857,6 +921,7 @@ function ItemView({
         blocks = validatePacket(JSON.parse(text), team, from, to).blocks.map(
           (b) => ({
             ...b,
+            chart: t.placement === 'hidden' ? undefined : b.chart,
             analysis: t.analysis || b.analysis,
             action: t.action || b.action,
           }),
@@ -1092,27 +1157,7 @@ function ItemView({
           {record.blocks.map((b, i) => (
             <article key={i}>
               <b>{b.title}</b>
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ minWidth: b.columns.length >= 6 ? 550 : undefined }}>
-                  <thead>
-                    <tr>
-                      {b.columns.map((v, j) => (
-                        <th key={j}>{v}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {b.rows.map((r, j) => (
-                      <tr key={j}>
-                        {r.map((v, k) => (
-                          <td key={k}>{v}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {b.chart && <Trend b={b} />}
+              <ReportLayout b={b} t={t} />
               <p>{b.analysis}</p>
               <p>{b.action}</p>
             </article>
@@ -1123,7 +1168,65 @@ function ItemView({
   )
 }
 
-function Trend({ b }: { b: Block }) {
+function LayoutPreview({ t }: { t: Template }) {
+  const example = performance(
+    { ...t, formula: 'x', target: 100, cycle: 'week', quality: false },
+    '2026-12-07',
+    '2026-12-13',
+    95,
+    0,
+    80,
+  )
+  return (
+    <div>
+      <p>Xem trước bố cục · Số liệu minh họa, chỉ tiêu 100 mỗi tuần</p>
+      <ReportLayout b={example} t={t} />
+    </div>
+  )
+}
+
+function ReportLayout({ b, t }: { b: Block; t: Template }) {
+  const rgb = [1, 3, 5].map(
+    (i) => Number.parseInt(t.accent.slice(i, i + 2), 16) / 255,
+  )
+  const [r, g, blue] = rgb.map((v) =>
+    v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+  )
+  const ink = 0.2126 * r + 0.7152 * g + 0.0722 * blue > 0.179 ? '#000' : '#fff'
+  const chart = b.chart && t.placement !== 'hidden' && (
+    <Trend b={b} color={t.accent} />
+  )
+  return (
+    <>
+      {t.placement === 'before' && chart}
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ minWidth: b.columns.length * 98 }}>
+          <thead>
+            <tr>
+              {b.columns.map((v, j) => (
+                <th key={j} style={{ background: t.accent, color: ink }}>
+                  {v}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {b.rows.map((r, j) => (
+              <tr key={j}>
+                {r.map((v, k) => (
+                  <td key={k}>{v}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {t.placement !== 'before' && chart}
+    </>
+  )
+}
+
+function Trend({ b, color }: { b: Block; color: string }) {
   const { label, value } = chartFields(b.columns)
   const values = b.rows.map((r) => Number(r[value])),
     lo = Math.min(0, ...values),
@@ -1143,7 +1246,7 @@ function Trend({ b }: { b: Block }) {
             .map((v, i) => [10 + w * (i + 0.5), y(v)].join(','))
             .join(' ')}
           fill="none"
-          stroke="#1463aa"
+          stroke={color}
           strokeWidth={2}
         />
       )}
@@ -1158,10 +1261,10 @@ function Trend({ b }: { b: Block }) {
               y={Math.min(y(0), y(v))}
               height={Math.abs(y(v) - y(0))}
               width={w * 0.6}
-              fill="#1678ac"
+              fill={color}
             />
           ) : (
-            <circle cx={10 + w * (i + 0.5)} cy={y(v)} r="3" fill="#056eaa" />
+            <circle cx={10 + w * (i + 0.5)} cy={y(v)} r="3" fill={color} />
           )}
         </g>
       ))}
