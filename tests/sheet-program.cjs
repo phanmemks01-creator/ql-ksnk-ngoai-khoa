@@ -15,6 +15,19 @@ async function check(){
  const t={...template,id:'t',source:'s',name:'Script',script:true,enabled:true,code,scriptSheet:'https://docs.google.com/spreadsheets/d/'+tab.id+'/edit#gid=1'}
  const test=x=>validate({sources:[s],templates:[x]})
  test(t)
+ const automatic=code=>runSheetProgram(code,tab,'BP1')
+ const customPeriod=await automatic(code+"\nfunction kyBaoCao(){return {from:'2026-12-02',to:'2026-12-02'}}")
+ assert.deepEqual(customPeriod.blocks[0].rows,[['2026-12-02',1]])
+ const deployed=code+`
+function doGet(e){
+   const {format,from='2026-12-01',to='2026-12-02'}=e.parameter
+   if(format!=='json')throw Error('format')
+   return ContentService.createTextOutput(JSON.stringify({team:'BP1',from,to,blocks:phanTich(from,to)})).setMimeType(ContentService.MimeType.JSON)
+ }`
+ assert.equal((await automatic(deployed)).blocks[0].rows.length,2)
+ assert.equal((await run(deployed)).blocks[0].rows.length,1)
+ await assert.rejects(automatic(deployed.replace("team:'BP1'","team:'BP2'")))
+ await assert.rejects(automatic(deployed.replace('2026-12-02','2026-02-30')))
  test({...t,includePpt:true})
  assert.throws(()=>test({...t,includePpt:'yes'}))
  const both=await run(code.replace('return [','return {data:{total:1},blocks:[').replace("action:'OK'}]","action:'OK'}]}"))

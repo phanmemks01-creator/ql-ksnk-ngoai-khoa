@@ -3,7 +3,7 @@ import {
   shouldInterruptAfterDeadline,
 } from 'quickjs-emscripten-core'
 import variant from '@jitl/quickjs-singlefile-cjs-release-sync'
-import { validatePacket } from './team-script'
+import { validReportDates, validatePacket } from './team-script'
 
 type Tab = {
   id: string
@@ -44,8 +44,8 @@ export async function runSheetProgram(
   code: string,
   tab: Tab,
   team: string,
-  from: string,
-  to: string,
+  from = '',
+  to = '',
 ) {
   if (!tab.rows.length || !tab.rows[0]?.length)
     throw Error('Tab trống. Kiểm tra lại dữ liệu nguồn.')
@@ -53,18 +53,36 @@ export async function runSheetProgram(
   if (input.length > 6000000 || code.length > 250000)
     throw Error('Nguồn quá lớn. Hãy chọn tab gọn hơn.')
   const vm = await (engine ??= newQuickJSWASMModuleFromVariant(variant))
+  const content =
+    /\bContentService\b/.test(code) &&
+    !/\b(const|var|let)\s+ContentService\b/.test(code)
+      ? "const ContentService={MimeType:{JSON:'application/json'},createTextOutput:text=>({setMimeType:()=>text})};"
+      : ''
   const src =
     '(()=>{ "use strict"; const __tab=' +
     input +
     ';\n' +
     adapter +
     '\n' +
+    content +
+    '\n' +
     code +
-    '\n;return JSON.stringify(phanTich(' +
-    JSON.stringify(from) +
-    ',' +
-    JSON.stringify(to) +
-    '));})()'
+    `
+;
+    const __requested = ${JSON.stringify({ from, to })}
+    const __today = Utilities.formatDate(new Date(),'Asia/Ho_Chi_Minh','yyyy-MM-dd')
+    if (!__requested.from && typeof kyBaoCao!=='function' && typeof doGet==='function') {
+      const __serve = () => {
+        const result = doGet({parameter:{format:'json'}})
+        return typeof result==='string'?result:JSON.stringify(result)
+      }
+      return __serve()
+    }
+    const __dates = __requested.from ? __requested : typeof kyBaoCao==='function'
+      ? kyBaoCao(__today) : {from:__today.slice(0,8)+'01',to:__today}
+    const __value = phanTich(__dates.from,__dates.to)
+    return JSON.stringify({from:__dates.from,to:__dates.to,value:__value})
+  })()`
   let output: unknown
   try {
     output = vm.evalCode(src, {
@@ -84,7 +102,20 @@ export async function runSheetProgram(
   }
   if (typeof output !== 'string' || output.length > 500000)
     throw Error('Kiểm tra kết quả phanTich hoặc rút ngắn kỳ.')
-  const blocks = JSON.parse(output)
+  const result = JSON.parse(output)
+  if (!result || typeof result !== 'object')
+    throw Error('Kiểm tra JSON của tập lệnh.')
+  from = result.from
+  to = result.to
+  if (!validReportDates(from, to))
+    throw Error('Kỳ báo cáo do tập lệnh trả về không hợp lệ.')
+  if (result.team && result.team !== team)
+    throw Error('Mã bộ phận trong tập lệnh không khớp.')
+  const blocks = Object.hasOwn(result, 'value')
+    ? result.value
+    : Object.hasOwn(result, 'data')
+      ? result
+      : result.blocks
   if (blocks && !Array.isArray(blocks) && Object.hasOwn(blocks, 'data')) {
     const tables =
       blocks.blocks === undefined
