@@ -31,6 +31,12 @@ export type Template = {
   quality: boolean
   analysis: string
   action: string
+  dates: boolean
+  showGoal: boolean
+  showRate: boolean
+  showDelta: boolean
+  placement: 'before' | 'after' | 'hidden'
+  accent: string
   chart: 'bar' | 'line'
 }
 export type Config = { sources: Source[]; templates: Template[] }
@@ -65,6 +71,12 @@ export const template: Template = {
   quality: false,
   analysis: '',
   action: '',
+  dates: true,
+  showGoal: true,
+  showRate: true,
+  showDelta: false,
+  placement: 'after',
+  accent: '#135CA0',
   chart: 'line',
 }
 export const cycles: Record<string, string> = {
@@ -75,18 +87,18 @@ export const cycles: Record<string, string> = {
   year: 'Năm',
 }
 export function hydrate(c: Config): Config {
-  const sources=c.sources.map(s=>({...source,...s}))
-  const templates=c.templates.map(t=>({...template,...t}))
+  const sources = c.sources.map((s) => ({ ...source, ...s }))
+  const templates = c.templates.map((t) => ({ ...template, ...t }))
   // Older blank drafts had no linked source. Give each its own editable Web App.
-  for(const t of templates){
-    if(t.id==='initial'&&t.legacy&&t.script&&!t.source){
-      let id='script-initial'
-      while(sources.some(s=>s.id===id))id+='-1'
-      sources.push({...source,id,kind:'web',name:'Apps Script của tổ'})
-      t.source=id
+  for (const t of templates) {
+    if (t.id === 'initial' && t.legacy && t.script && !t.source) {
+      let id = 'script-initial'
+      while (sources.some((s) => s.id === id)) id += '-1'
+      sources.push({ ...source, id, kind: 'web', name: 'Apps Script của tổ' })
+      t.source = id
     }
   }
-  return {sources,templates}
+  return { sources, templates }
 }
 export function directory(
   rows: { legacy_id: string; data: Record<string, string> }[],
@@ -164,6 +176,14 @@ export function validate(c: Config) {
       throw Error('Kiểm tra nguồn, tab và cột ngày.')
   }
   for (const t of c.templates) {
+    if (
+      ![t.dates, t.showGoal, t.showRate, t.showDelta].every(
+        (v) => v === undefined || typeof v === 'boolean',
+      ) ||
+      !['before', 'after', 'hidden'].includes(t.placement ?? 'after') ||
+      !/^#[0-9a-f]{6}$/i.test(t.accent ?? '#135CA0')
+    )
+      throw Error('Kiểm tra màu và bố cục mẫu báo cáo.')
     const s = c.sources.find((s) => s.id === t.source)
     if (
       ![t.target, t.weight, t.bonus].every(
@@ -243,14 +263,28 @@ export function performance(
     round = (n: number) => Number(n.toFixed(3))
   const ratio = goal ? val / goal : null
   const date = (iso: string) => iso.split('-').reverse().join('/')
-  const row = (start: string, end: string, label: string, value: number, plan: number) => [
-    date(start), date(end), label, round(value),
-    plan ? round(plan) : '—', plan ? round((value / plan) * 100) : '—',
+  const row = (
+    start: string,
+    end: string,
+    label: string,
+    value: number,
+    plan: number,
+  ) => [
+    ...(t.dates ? [date(start), date(end)] : []),
+    label,
+    round(value),
+    ...(t.showGoal ? [plan ? round(plan) : '—'] : []),
+    ...(t.showRate ? [plan ? round((value / plan) * 100) : '—'] : []),
+    ...(t.showDelta
+      ? [label === 'Kỳ này' && prior !== undefined ? round(value - prior) : '—']
+      : []),
   ]
   const rows = [row(from, to, 'Kỳ này', val, goal)]
   if (prior !== undefined) {
     const prev = previousPeriod(from, to)
-    rows.unshift(row(prev.from, prev.to, 'Kỳ trước', prior, target(t, prev.from, prev.to)))
+    rows.unshift(
+      row(prev.from, prev.to, 'Kỳ trước', prior, target(t, prev.from, prev.to)),
+    )
   }
   const note =
     ratio === null
@@ -266,8 +300,15 @@ export function performance(
         ' (tách khỏi KPI).'
   return {
     title: t.name + ' · ' + (t.quality ? 'Chất lượng' : 'Khối lượng'),
-    chart: t.chart,
-    columns: ['Từ ngày', 'Đến ngày', 'Kỳ', t.unit, 'Mục tiêu', 'Đạt (%)'],
+    chart: t.placement === 'hidden' ? undefined : t.chart,
+    columns: [
+      ...(t.dates ? ['Từ ngày', 'Đến ngày'] : []),
+      'Kỳ',
+      t.unit || 'Giá trị',
+      ...(t.showGoal ? ['Mục tiêu'] : []),
+      ...(t.showRate ? ['Đạt (%)'] : []),
+      ...(t.showDelta ? ['Chênh lệch'] : []),
+    ],
     rows,
     analysis: note + ' ' + t.analysis,
     action:

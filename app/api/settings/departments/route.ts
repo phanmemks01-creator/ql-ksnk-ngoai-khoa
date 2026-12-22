@@ -40,7 +40,7 @@ async function readRows(sheet?:string){
 
 function catalogRow(row:LegacyRow){
  const name=text(row.data['Tên bộ phận']||row.data['Tên']||row.data['Bộ phận']);
- return {row_no:row.row_no,legacy_id:row.legacy_id||'',name,status:text(row.data['Trạng thái'])||'Hoạt động',updatedAt:text(row.data['Cập nhật lúc']),previousName:text(row.data['Tên bộ phận trước'])};
+ return {row_no:row.row_no,legacy_id:text(row.data['Mã bộ phận'])||row.legacy_id||'',name,status:text(row.data['Trạng thái'])||'Hoạt động',updatedAt:text(row.data['Cập nhật lúc']),previousName:text(row.data['Tên bộ phận trước'])};
 }
 function catalogNames(rows:LegacyRow[]){return rows.map(catalogRow).filter(x=>x.name&&activeStatus(x.status)).map(x=>x.name);}
 function fallbackNames(allRows:LegacyRow[]){
@@ -98,6 +98,21 @@ export async function POST(req:Request){
   const body=(await req.json()) as AnyRecord;const action=text(body.action);const [catalogRows,allRows]=await Promise.all([readRows(SHEET),readRows()]);
   const seeded=action==='add'||action==='edit'||action==='delete'?await ensureCatalog(allRows,catalogRows):catalogRows;
   const existing=seeded.map(catalogRow);const now=new Date().toISOString();
+  if(action==='registerReport'){
+   const name=validName(body.name);
+   if(!ksnkDepartment(name)||!allRows.some(r=>r.sheet_name==='DM_NHANVIEN'&&same(departmentName(r.data),name)))throw Error('Kiểm tra tên bộ phận trong danh sách nhân viên.');
+   const found=existing.find(r=>same(r.name,name));
+   if(found && (!activeDepartment(found.status)||found.legacy_id))throw Error('Danh mục đã thay đổi. Hãy tải lại.');
+   const rowNo=found?.row_no||Math.max(0,...existing.map(x=>x.row_no))+1;
+   const code='BP'+crypto.randomUUID().replaceAll('-','');
+   const entry={...catalogRows.find(r=>r.row_no===rowNo)?.data,'Mã bộ phận':code,'Tên bộ phận':name,'Trạng thái':'Hoạt động','Cập nhật lúc':now};
+   if(found) await saveCatalog(rowNo,entry);
+   else {
+    const {error}=await db().from('nk_legacy_rows').insert({sheet_name:SHEET,row_no:rowNo,legacy_id:code,data:entry});
+    if(error)throw Error('Chưa cấp được mã. Hãy tải lại danh mục.');
+   }
+   return NextResponse.json({ok:true,message:'Đã cấp mã bộ phận. Chọn Báo cáo để thiết lập mẫu.'});
+  }
   if(action==='add'){
    const name=validName(body.name);if(!ksnkDepartment(name))throw Error('Tên bộ phận đang sử dụng phải có chữ KSNK.');const active=existing.find(x=>activeStatus(x.status)&&same(x.name,name));if(active)throw new Error(`Bộ phận "${name}" đã tồn tại.`);
    const reusable=existing.find(x=>!activeStatus(x.status)&&same(x.name,name));
