@@ -157,6 +157,7 @@ export function DynamicSettings({
         <ScriptEditor
           key={id + '-' + rev}
           config={config}
+          dept={id}
           save={save}
           busy={busy}
           mark={() => {
