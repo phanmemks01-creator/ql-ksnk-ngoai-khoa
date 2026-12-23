@@ -11,7 +11,7 @@ import {
   validate,
   directory,
 } from '../../../../lib/dynamic'
-import { privateSheet } from '../../../../lib/google-sheet'
+import { privateSheet, programSheet } from '../../../../lib/google-sheet'
 import { sourceMetrics } from '../../../../lib/source-metrics'
 import { dailyCounts, countPeriods } from '../../../../lib/daily-counts'
 import { validReportDates, previousPeriod } from '../../../../lib/team-script'
@@ -65,7 +65,7 @@ async function handle(req: Request) {
       const { sheet, code, html, ppt } = await req.json()
       if (typeof sheet !== 'string' || !/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{20,}/.test(sheet) || typeof code !== 'string' || !code.trim() || code.length > 250000 || typeof html !== 'string' || !html.trim() || html.length > 250000) throw Error('Kiểm tra đường dẫn và hai tập lệnh.')
       const name = code.match(/\bTEN_TAB\s*=\s*(['"])(.*?)\1/)?.[2] || ''
-      const tab = await privateSheet(sheet, name)
+      const tab = await programSheet(sheet, code, name)
       if (!tab) throw Error('Không đọc được Google Sheets. Kiểm tra quyền đọc và GID.')
       const { runSheetProgram } = await import('../../../../lib/sheet-program')
       const packet = await runSheetProgram(code, tab, d.id)
@@ -107,7 +107,7 @@ async function handle(req: Request) {
         }
       } else {
         const scriptTab = t.code.match(/\bTEN_TAB\s*=\s*(['"])(.*?)\1/)?.[2] || s.tab
-        tab = await privateSheet(s.sheet, scriptTab)
+        tab = await programSheet(s.sheet, t.code, scriptTab)
         if (!tab)
           throw Error(
             'Chưa kết nối Google Sheets riêng tư. Kiểm tra tài khoản đọc Sheets hoặc dùng đường dẫn Apps Script trong Cài đặt.',
