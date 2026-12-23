@@ -1,14 +1,16 @@
 'use client'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { source, template, validate, type Config } from '../lib/dynamic'
 
 export function ScriptEditor({
   config,
+  dept,
   save,
   busy,
   mark,
 }: {
   config: Config
+  dept?: string
   save: (next: Config) => Promise<void>
   busy: boolean
   mark: () => void
@@ -29,7 +31,22 @@ export function ScriptEditor({
   const [html, setHtml] = useState(current?.html || '')
   const [ppt, setPpt] = useState(current?.includePpt === true)
   const [error, fail] = useState('')
+  const [trial, setTrial] = useState<{packet: any; html: string; tab: string; rows: number}>()
+  const [testing, setTesting] = useState(false)
+  const [visible, setVisible] = useState(false)
+  const frame = useRef<HTMLIFrameElement>(null)
+  async function runTrial() {
+    setTesting(true); fail(''); setTrial(undefined); setVisible(false)
+    try {
+      const res = await fetch('/api/report/dynamic?' + new URLSearchParams({dept: dept || '', edit:'1', preview:'1'}), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet,code,html,ppt})})
+      const data = await res.json()
+      if (!res.ok) throw Error(data.error || 'Chạy thử thất bại.')
+      setTrial(data); setVisible(true)
+    } catch(e) { fail(e instanceof Error ? e.message : String(e)) }
+    finally { setTesting(false) }
+  }
   function changed() {
+    setTrial(undefined); setVisible(false)
     mark()
     fail('')
   }
@@ -44,6 +61,7 @@ export function ScriptEditor({
       )
         throw Error('Dán đường dẫn Google Apps Script kết thúc bằng /exec.')
       if (!remote) {
+        if (dept && !trial) throw Error('Chạy thử thành công trước khi lưu và áp dụng.')
         if (
           !/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{20,}/.test(
             sheet.trim(),
@@ -93,7 +111,7 @@ export function ScriptEditor({
     }
   }
   return (
-    <fieldset disabled={busy} className="simple-program" onChange={changed}>
+    <fieldset disabled={busy || testing} className="simple-program" onChange={changed}>
       <div className="program-choice">
         <button
           type="button"
@@ -159,6 +177,12 @@ export function ScriptEditor({
           </label>
         </>
       )}
+      {!remote && dept && <section>
+        <button type="button" onClick={runTrial}>{testing ? 'Đang chạy thử…' : 'Chạy thử'}</button>
+        <button type="button" disabled={!trial} onClick={() => setVisible(v => !v)}>{visible ? 'Ẩn xem trước' : 'Xem trước'}</button>
+        {trial && <p role="status">Code.gs chạy thành công · Tab: {trial.tab} · {trial.rows} dòng. Kiểm tra giao diện HTML bên dưới.</p>}
+        {trial && visible && <iframe ref={frame} title="Xem trước báo cáo" sandbox="allow-scripts" referrerPolicy="no-referrer" style={{width:'100%',minHeight:500,border:'1px solid #ddd'}} srcDoc={'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; form-action \'none\'; base-uri \'none\'"><script>window.REPORT_DATA='+JSON.stringify(trial.packet).replace(/</g,'\\u003c')+';window.KSNK={load:function(){}};</script>'+trial.html}/>}
+      </section>}
       <div className="program-footer">
         <label>
           <input
@@ -168,7 +192,7 @@ export function ScriptEditor({
           />
           Ghép vào báo cáo PowerPoint
         </label>
-        <button type="button" disabled={busy} onClick={submit}>
+        <button type="button" disabled={busy || testing || (!!dept && !remote && !trial)} onClick={submit}>
           Lưu và áp dụng
         </button>
       </div>
