@@ -92,13 +92,14 @@ async function handle(req: Request) {
             .map((line) => line.split('\t')),
         }
       } else {
-        tab = await privateSheet(s.sheet, s.tab)
+        const scriptTab = t.code.match(/\bTEN_TAB\s*=\s*(['"])(.*?)\1/)?.[2] || s.tab
+        tab = await privateSheet(s.sheet, scriptTab)
         if (!tab)
           throw Error(
             'Chưa kết nối Google Sheets riêng tư. Kiểm tra tài khoản đọc Sheets hoặc dùng đường dẫn Apps Script trong Cài đặt.',
           )
-        if (s.tab && tab.name !== s.tab)
-          throw Error('Tên tab không khớp đường dẫn.')
+        if (scriptTab && tab.name !== scriptTab)
+          throw Error('Tên tab trong Code.gs không khớp đường dẫn Google Sheets.')
       }
       const { runSheetProgram } = await import('../../../../lib/sheet-program')
       const packet = await runSheetProgram(
