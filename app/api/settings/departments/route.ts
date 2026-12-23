@@ -57,7 +57,7 @@ function publicCatalog(rows:LegacyRow[],staffRows:LegacyRow[]){
  const catalog=rows.map(catalogRow).filter(x=>x.name).map(x=>({...x,referenceCount:refs.get(norm(x.name))||0}));
  const known=new Set(catalog.map(x=>norm(x.name)));
  for(const r of staffRows){const name=departmentName(r.data),key=norm(name);if(name&&!known.has(key)){known.add(key);catalog.push({row_no:-r.row_no,legacy_id:'',name,status:'Hoạt động',updatedAt:'',previousName:'',referenceCount:refs.get(key)||0});}}
- return {catalog,departments:catalog.filter(x=>activeDepartment(x.status)&&ksnkDepartment(x.name)).map(x=>x.name)};
+ return {catalog,departments:catalog.filter(x=>activeDepartment(x.status)&&(Boolean(x.legacy_id)||ksnkDepartment(x.name))).map(x=>x.name)};
 }
 async function saveCatalog(rowNo:number,data:AnyRecord){
  const {error}=await db().from('nk_legacy_rows').upsert({sheet_name:SHEET,row_no:rowNo,legacy_id:data['Mã bộ phận']||`BP:${rowNo}`,data},{onConflict:'sheet_name,row_no'});
@@ -121,7 +121,7 @@ export async function POST(req:Request){
    return NextResponse.json({ok:true,message:'Đã cấp mã bộ phận. Chọn Báo cáo để thiết lập mẫu.'});
   }
   if(action==='add'){
-   const name=validName(body.name);if(!ksnkDepartment(name))throw Error('Tên bộ phận đang sử dụng phải có chữ KSNK.');const active=existing.find(x=>activeStatus(x.status)&&same(x.name,name));if(active)throw new Error(`Bộ phận "${name}" đã tồn tại.`);
+   const name=validName(body.name);const active=existing.find(x=>activeStatus(x.status)&&same(x.name,name));if(active)throw new Error(`Bộ phận "${name}" đã tồn tại.`);
    const reusable=existing.find(x=>!activeStatus(x.status)&&same(x.name,name));
    const rowNo=reusable?.row_no||Math.max(0,...existing.map(x=>x.row_no))+1;
    await saveCatalog(rowNo,{...(reusable?catalogRows.find(x=>x.row_no===rowNo)?.data||{}:{}),'Mã bộ phận':reusable?.legacy_id||`BP${String(rowNo).padStart(3,'0')}`,'Tên bộ phận':name,'Trạng thái':'Hoạt động','Cập nhật lúc':now,'Xóa lúc':''});
@@ -129,7 +129,6 @@ export async function POST(req:Request){
   }
   if(action==='edit'){
    const oldName=validName(body.oldName,'Tên bộ phận hiện tại');const newName=validName(body.newName,'Tên bộ phận mới');
-   if(!ksnkDepartment(newName))throw Error('Tên bộ phận mới phải có chữ KSNK.');
    if(same(oldName,newName))throw new Error('Tên bộ phận mới phải khác tên hiện tại.');
    if(existing.some(x=>activeStatus(x.status)&&same(x.name,newName)))throw new Error(`Bộ phận "${newName}" đã tồn tại.`);
    const row=existing.find(x=>activeStatus(x.status)&&same(x.name,oldName));if(!row)throw new Error(`Không tìm thấy bộ phận "${oldName}".`);
