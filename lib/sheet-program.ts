@@ -17,7 +17,8 @@ let engine: ReturnType<typeof newQuickJSWASMModuleFromVariant> | undefined
 // No host callbacks, filesystem, module loader or credentials in the guest.
 const adapter = `
 const SpreadsheetApp = (() => {
- const {id,gid,name,rows,timezone} = __tab
+ const {id,timezone} = __tab
+ const sheets=(__tab.tabs||[__tab]).map(({gid,name,rows})=>{
  const width=rows.reduce((m,r)=>Math.max(m,r.length),0)
  function range(row,col,height=1,columns=1){
   if(![row,col,height,columns].every(v=>Number.isSafeInteger(v)&&v>0)||height*columns>500000)
@@ -27,8 +28,10 @@ const SpreadsheetApp = (() => {
  }
  const sheet={getName:()=>name,getSheetId:()=>Number(gid),getLastRow:()=>rows.length,
   getLastColumn:()=>width,getMaxColumns:()=>width,getRange:range,getDataRange:()=>range(1,1,rows.length,width)}
- const book={getSheetByName:n=>n===name?sheet:null,getActiveSheet:()=>sheet,
-  getSpreadsheetTimeZone:()=>timezone||'Asia/Ho_Chi_Minh',getSheets:()=>[sheet]}
+ return sheet
+ })
+ const book={getSheetByName:n=>sheets.find(s=>s.getName()===n)||null,getActiveSheet:()=>sheets[0],
+  getSpreadsheetTimeZone:()=>timezone||'Asia/Ho_Chi_Minh',getSheets:()=>sheets.slice()}
  return {openById:k=>{if(k!==id) throw Error('ID_BANG khác đường dẫn đã lưu.');return book},
  getActiveSpreadsheet:()=>book,getActive:()=>book}
 })()
@@ -42,7 +45,7 @@ const Utilities={formatDate(d,tz,fmt){
 `
 export async function runSheetProgram(
   code: string,
-  tab: Tab,
+  tab: Tab & {tabs?: Tab[]},
   team: string,
   from = '',
   to = '',
