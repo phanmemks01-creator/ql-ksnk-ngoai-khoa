@@ -1,6 +1,7 @@
 import {ksnkDepartment,activeDepartment} from '../../../../lib/department-catalog';
 import {NextResponse} from 'next/server';
-import {actor,hasSession} from '../../../../lib/auth';
+import {actor} from '../../../../lib/auth';
+import {featureScope,managesDepartment} from '../../../../lib/feature-permissions';
 import {supabaseAdmin} from '../../../../lib/supabase';
 
 export const runtime='nodejs';
@@ -84,16 +85,22 @@ async function renameReferences(rows:LegacyRow[],oldName:string,newName:string){
 
 export async function GET(){
  const user=await actor();
- if(!user||!(user.admin||user.legacy_operator&&user.work_view))return NextResponse.json({ok:false,error:'Thiếu quyền xem danh mục'},{status:403});
+ if(!user)return NextResponse.json({ok:false,error:'Chưa đăng nhập'},{status:401});
  try{
+  const scope=user.admin||user.legacy_operator&&user.work_view?'hospital':await featureScope(user,'reports','view');
+  if(scope!=='hospital'&&scope!=='team')return NextResponse.json({ok:false,error:'Thiếu quyền xem danh mục'},{status:403});
   const [catalogRows,staffRows]=await Promise.all([readRows(SHEET),readRows('DM_NHANVIEN')]);
-  return NextResponse.json({ok:true,...publicCatalog(catalogRows,staffRows),editable:user.admin},{headers:{'Cache-Control':'private, no-store'}});
+  const result=publicCatalog(catalogRows,staffRows);
+  const allowed=(name:string)=>scope==='hospital'||managesDepartment(user,name);
+  return NextResponse.json({ok:true,catalog:result.catalog.filter(x=>allowed(x.name)),departments:result.departments.filter(allowed),editable:user.admin},{headers:{'Cache-Control':'private, no-store'}});
  }catch(error){console.error('[departments:get]',error);return NextResponse.json({ok:false,error:'Không đọc được danh mục bộ phận',detail:error instanceof Error?error.message:'Lỗi Supabase'},{status:503});}
 }
 
 export async function POST(req:Request){
  if(req.headers.get('origin')!==new URL(req.url).origin)return NextResponse.json({ok:false,error:'Yêu cầu không hợp lệ'},{status:403});
- if(!await hasSession())return NextResponse.json({ok:false,error:'Chưa đăng nhập'},{status:401});
+ const user=await actor();
+ if(!user)return NextResponse.json({ok:false,error:'Chưa đăng nhập'},{status:401});
+ if(!user.admin)return NextResponse.json({ok:false,error:'Thiếu quyền quản trị danh mục'},{status:403});
  try{
   const body=(await req.json()) as AnyRecord;const action=text(body.action);const [catalogRows,allRows]=await Promise.all([readRows(SHEET),readRows()]);
   const seeded=action==='add'||action==='edit'||action==='delete'?await ensureCatalog(allRows,catalogRows):catalogRows;
