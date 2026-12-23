@@ -59,6 +59,20 @@ async function handle(req: Request) {
   if (error) throw Error()
   const rev = data?.rev || 0,
     config = hydrate(data?.config || { templates: [], sources: [] })
+  if (q.has('preview')) {
+    if (!u.admin || !editing || req.method !== 'POST' || req.headers.get('origin') !== new URL(req.url).origin) return deny()
+    try {
+      const { sheet, code, html, ppt } = await req.json()
+      if (typeof sheet !== 'string' || !/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{20,}/.test(sheet) || typeof code !== 'string' || !code.trim() || code.length > 250000 || typeof html !== 'string' || !html.trim() || html.length > 250000) throw Error('Kiểm tra đường dẫn và hai tập lệnh.')
+      const name = code.match(/\bTEN_TAB\s*=\s*(['"])(.*?)\1/)?.[2] || ''
+      const tab = await privateSheet(sheet, name)
+      if (!tab) throw Error('Không đọc được Google Sheets. Kiểm tra quyền đọc và GID.')
+      const { runSheetProgram } = await import('../../../../lib/sheet-program')
+      const packet = await runSheetProgram(code, tab, d.id)
+      if (ppt && !packet.blocks?.length) throw Error('Thiếu bảng dữ liệu PowerPoint.')
+      return reply({ packet, html, tab: tab.name, rows: tab.rows.length })
+    } catch (e) { return reply({error: e instanceof Error ? e.message : 'Chạy thử thất bại.'},422) }
+  }
   if (q.has('program')) {
     const t = config.templates.find(
       (x) =>
