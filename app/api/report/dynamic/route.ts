@@ -1,4 +1,3 @@
-import { ksnkDepartment } from '../../../../lib/department-catalog'
 import { measured } from '../../../../lib/cpu-budget'
 import { actor, db } from '../../../../lib/auth'
 import {
@@ -40,8 +39,7 @@ async function handle(req: Request) {
     depts.push(
       ...directory(data).filter(
         (d) =>
-          ksnkDepartment(d.name) &&
-          (scope === 'hospital' || managesDepartment(u, d.name)),
+          scope === 'hospital' || managesDepartment(u, d.name),
       ),
     )
     if (data.length < 500) break
