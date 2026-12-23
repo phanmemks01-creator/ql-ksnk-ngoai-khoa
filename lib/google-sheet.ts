@@ -31,7 +31,7 @@ export async function privateSheet(source:string,name:string){
  }
  const metadata=await read('?fields=properties(timeZone),sheets.properties(sheetId,title)')
  const tabs=metadata.sheets.map((s:{properties:{sheetId:number;title:string}})=>s.properties)
- const tab=tabs.find((p:{sheetId:number;title:string})=>gid!=null?String(p.sheetId)===gid:p.title===name)
+ const tab=tabs.find((p:{sheetId:number;title:string})=>name?p.title===name:gid!=null?String(p.sheetId)===gid:true)
  if(!tab)throw Error('Không tìm thấy tab theo tên hoặc GID đã cấu hình.')
  const values=await read('/values/'+encodeURIComponent("'"+tab.title.replace(/'/g,"''")+"'")+'?valueRenderOption=FORMATTED_VALUE')
  return {id,gid:String(tab.sheetId),timezone:metadata.properties?.timeZone as string|undefined,name:tab.title as string,rows:(values.values||[]) as string[][]}
@@ -60,4 +60,19 @@ async function publicSheet(id:string,gid:string|undefined,name:string){
  if(quoted)throw Error('Dữ liệu CSV không hợp lệ.')
  if(row.length||cell) {row.push(cell);rows.push(row)}
  return {id,gid:gid||'',name,timezone:undefined,rows}
+}
+
+// Explicit source manifest supplied by the report, never by department name.
+export async function programSheet(source:string,code:string,fallback=''){
+ const names=new Set<string>();
+ const manifest=code.match(/\\bQUY_TRINH\\s*=\\s*\\[([\\s\\S]*?)\\]\\s*;/)?.[1];
+ if(manifest)for(const m of manifest.matchAll(/\\[\\s*(['"])(.*?)\\1\\s*,/g))names.add(m[2]);
+ for(const m of code.matchAll(/getSheetByName\\(\\s*(['"])(.*?)\\1\\s*\\)/g))names.add(m[2]);
+ const single=code.match(/\\bTEN_TAB\\s*=\\s*(['"])(.*?)\\1/)?.[2]||fallback;
+ if(!names.size)return privateSheet(source,single);
+ if(names.size>40)throw Error('Tối đa 40 tab mỗi báo cáo.');
+ const tabs:Awaited<ReturnType<typeof privateSheet>>[]=[];
+ const list=Array.from(names);
+ for(let i=0;i<list.length;i+=4){tabs.push(...await Promise.all(list.slice(i,i+4).map(n=>privateSheet(source,n))));if(JSON.stringify(tabs).length>5500000)throw Error('Nguồn nhiều tab quá lớn.');}
+ return {...tabs[0],tabs};
 }
