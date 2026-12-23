@@ -65,10 +65,10 @@ async function publicSheet(id:string,gid:string|undefined,name:string){
 // Explicit source manifest supplied by the report, never by department name.
 export async function programSheet(source:string,code:string,fallback=''){
  const names=new Set<string>();
- const manifest=code.match(/\\bQUY_TRINH\\s*=\\s*\\[([\\s\\S]*?)\\]\\s*;/)?.[1];
- if(manifest)for(const m of manifest.matchAll(/\\[\\s*(['"])(.*?)\\1\\s*,/g))names.add(m[2]);
- for(const m of code.matchAll(/getSheetByName\\(\\s*(['"])(.*?)\\1\\s*\\)/g))names.add(m[2]);
- const single=code.match(/\\bTEN_TAB\\s*=\\s*(['"])(.*?)\\1/)?.[2]||fallback;
+ const manifest=code.match(/\bQUY_TRINH\s*=\s*\[([\s\S]*?)\]\s*;/)?.[1];
+ if(manifest)for(const m of manifest.matchAll(/\[\s*(['"])(.*?)\1\s*,/g))names.add(m[2]);
+ for(const m of code.matchAll(/getSheetByName\(\s*(['"])(.*?)\1\s*\)/g))names.add(m[2]);
+ const single=code.match(/\bTEN_TAB\s*=\s*(['"])(.*?)\1/)?.[2]||fallback;
  if(!names.size)return privateSheet(source,single);
  if(names.size>40)throw Error('Tối đa 40 tab mỗi báo cáo.');
  const tabs:Awaited<ReturnType<typeof privateSheet>>[]=[];
