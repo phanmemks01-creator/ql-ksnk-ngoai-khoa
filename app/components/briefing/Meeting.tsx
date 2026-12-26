@@ -14,7 +14,7 @@ export function Note({card,save}:{card:Card;save:Save}){
   try{if(await save(card,draft.trim()))edit(null);else warn(true)}catch{warn(true)}finally{lock(false)}
  }
  return <footer className="mc-note"><div><strong>Kết luận</strong>
- {draft===null&&<button type="button" onClick={()=>edit(card.note)}><PencilLine size={14}/>{card.saved?'Sửa':'Chỉnh sửa gợi ý'}</button>}</div>
+ {draft===null&&<button type="button" onClick={()=>edit(card.note)}><PencilLine size={14}/>Sửa kết luận</button>}</div>
  {draft===null?<p>{card.note}</p>:<>
  <textarea aria-label={'Kết luận '+card.title} rows={4} value={draft} disabled={busy} onChange={e=>edit(e.target.value)}/>
  <div><button type="button" disabled={busy} onClick={()=>{edit(null);warn(false)}}>Hủy</button><button className="mc-primary" type="button" disabled={busy||!draft.trim()} onClick={submit}>{busy?'Đang lưu…':'Lưu kết luận'}</button></div>
@@ -22,7 +22,7 @@ export function Note({card,save}:{card:Card;save:Save}){
  </footer>
 }
 function Panel({card,save,open,charts}:{charts?:boolean;card:Card;save?:Save;open?:(c:Card)=>void}){
- return <article className="mc-card"><header><h4>{card.title}</h4><b style={{background:'#'+(card.color||'18447F')}}>{card.badge}</b></header>
+ return <article className={card.id==='overview'?'mc-card mc-overview':'mc-card'}><header><h4>{card.title}</h4><b style={{color:'#'+(card.color||'18447F')}}>{card.badge}</b></header>
  <p>{card.summary}</p>
  {card.region==='matrix'&&card.items.some(a=>a.ratio!=null)&&<h5>Tỷ lệ đạt theo khu vực</h5>}
  <div className="mc-lines">
@@ -34,8 +34,9 @@ function Panel({card,save,open,charts}:{charts?:boolean;card:Card;save?:Save;ope
  {a.ratio!=null?<div className="mc-bar"><span>{a.label}</span><b style={{color:'#'+a.color}}>{a.detail}</b><i><em style={{width:a.ratio*100+'%',background:'#'+a.color}}/></i></div>:
  <div className={'mc-item'+(card.mix?.length?' mc-timeline':'')+(a.alert?' mc-alert':'')}><strong>{a.label}</strong><small>{a.detail}</small></div>}
  </div>)}</div>
- {open&&<button className="mc-go" type="button" onClick={()=>open(card)}>Xem chi tiết <ArrowRight size={14}/></button>}
+ 
  {save?<Note card={card} save={save}/>:card.note&&<footer className="mc-note"><strong>Kết luận</strong><p>{card.note}</p></footer>}
+ {open&&<button className="mc-go" type="button" onClick={()=>open(card)}>Xem chi tiết <ArrowRight size={14}/></button>}
  </article>
 }
 export function Board({cards,save,open,period,scope,charts}:{charts:boolean;cards:Card[];save:Save;open:(c:Card)=>void;period:string;scope:string}){

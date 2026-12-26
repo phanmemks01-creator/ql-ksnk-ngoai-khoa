@@ -12,15 +12,39 @@ function split(s:string,size:number){
  parts.push(rest)
  return parts
 }
+const room=6.42
+function rowHeight(item:Card['items'][number]){
+ if(item.ratio!=null)return item.label.length>34 ? .59:.39
+ return Math.min(1.3,.44+.2*Math.max(Math.floor(item.label.length/64),Math.floor(item.detail.length/43)))
+}
+function noteHeight(note:string){return note.trim().length? .20+.23*Math.ceil(note.length/93):0}
+function height(c:Card){
+ return .90+(c.mix?.length? .48:0)+c.items.reduce((h,a)=>h+rowHeight(a),0)+noteHeight(c.note)
+}
 export function pagesOf(cards:Card[]){
- const list:Card[]=[]
- for(const c of cards){
-  const notes=split(c.note.replace(/\s+/g,' '),180)
-  const n=Math.max(notes.length,Math.ceil(c.items.length/8))
-  for(let i=0;i<n;i++)list.push({...c,title:c.title+(n>1?' · '+(i+1)+'/'+n:''),items:c.items.slice(i*8,i*8+8),note:notes[i]||''})
- }
  const pages:Card[][]=[]
- for(let i=0;i<list.length;i+=3)pages.push(list.slice(i,i+3))
+ let free=0
+ function put(c:Card){
+  const size=height(c)
+  if(free<size){pages.push([]);free=room}
+  pages[pages.length-1].push(c)
+  free-=size
+ }
+ for(const c of cards){
+  const notes=split(c.note.replace(/\s+/g,' '),620)
+  const items=[...c.items]
+  let index=0
+  do{
+   const part:Card={...c,items:[],title:c.title+(index?' · tiếp theo':''),note:'',mix:index?[]:c.mix}
+   while(items.length&&height(part)+rowHeight(items[0])<=room){
+    if(items.length===1&&part.items.length&&height(part)+rowHeight(items[0])+noteHeight(notes[0]||'')>room)break
+    part.items.push(items.shift()!)
+   }
+   if(!items.length&&notes.length&&height(part)+noteHeight(notes[0])<=room)part.note=notes.shift()!
+   put(part)
+   index++
+  }while(items.length||notes.length)
+ }
  return pages
 }
 export function drawDeck(ppt:Pptx,pages:Card[][],scope:string,period:string){
@@ -40,44 +64,51 @@ export function drawDeck(ppt:Pptx,pages:Card[][],scope:string,period:string){
   label(scope,9.1,.09,3.96,.25,11,navy,true,'right')
   label(period+'    ·    '+(p+1)+'/'+pages.length,9.1,.36,3.96,.22,10,grey,false,'right')
   for(const y of [.66,7.43]){box(0,y,4.5,.055,navy);box(4.5,y,2.4,.055,red);box(6.9,y,6.433,.055,'F09D27')}
-  const w=(13.333-.44-.14*(cards.length-1))/cards.length
-  cards.forEach((c,i)=>{
-   const x=.22+i*(w+.14),l=x+.12
-   box(x,.88,w,6.36,'CFDCEE');box(x+.01,.89,w-.02,6.34,white)
-   box(x,.88,w,.58,blue)
-   label(c.title,l,.9,w-1.13,.53,13,white,true)
-   box(x+w-.94,1,.84,.34,c.color||'185084')
-   label(c.badge,x+w-.94,1,.84,.34,12,white,true,'center')
-   label(c.summary,l,1.51,w-.24,.48,10,grey)
-   let y=2.04
+  // Sections flow vertically. Extra space goes to the content, never to blank columns.
+  const spare=Math.max(0,room-cards.reduce((n,c)=>n+height(c),0))
+  const count=cards.reduce((n,c)=>n+c.items.length,0)
+  const extra=Math.min(.48,spare/Math.max(1,count))
+  let y=.86
+  for(const c of cards){
+   label(c.title,.34,y,11.08,.42,19,navy,true)
+   label(c.badge,11.5,y,1.48,.42,18,c.color||blue,true,'right')
+   label(c.summary,.35,y+.43,12.6,.29,12,grey)
+   y+=.77
    if(c.mix?.length){
-    let start=l
-    for(const item of c.mix){const size=(w-.24)*(item.ratio||0);if(size>0)box(start,y,size,.10,item.color||blue);start+=size}
-    label(c.mix.map(m=>m.label+' '+m.detail.split(' · ')[0]).join('   /   '),l,y+.12,w-.24,.35,9,grey)
-    y+=.50
+    let start=.36
+    for(const m of c.mix){
+     const width=12.6*(m.ratio||0)
+     if(width>0)box(start,y,width,.09,m.color||blue)
+     start+=width
+    }
+    label(c.mix.map(m=>m.label+'  '+m.detail.split(' · ')[0]).join('     /     '),.36,y+.10,12.6,.30,11,grey)
+    y+=.48
    }
-   const weights=c.items.map(a=>a.ratio!=null?1:a.alert?1.75:1.65)
-   const unit=Math.min(.82,(6.06-y)/Math.max(1,weights.reduce((a,b)=>a+b,0)))
-   c.items.forEach((a,j)=>{
-    const h=weights[j]*unit
+   for(const a of c.items){
+    const h=rowHeight(a)+extra
     if(a.ratio!=null){
-     label(a.label,l,y,w-1.04,h*.64,11,'203451')
-     label(a.detail,x+w-.92,y,.8,h*.64,11,a.color,true,'right')
-     box(l,y+h*.7,w-.26,.064,'E5EAF2')
-     if(a.ratio>0)box(l,y+h*.7,(w-.26)*a.ratio,.064,a.color||blue)
+     label(a.label,.36,y,4.13,h-.04,14,'213855')
+     const thickness=Math.min(.22,h*.33)
+     const middle=y+(h-thickness)/2-.02
+     box(4.62,middle,7.12,thickness,'E6ECF5')
+     if(a.ratio>0)box(4.62,middle,7.12*Math.min(a.ratio,1),thickness,a.color||blue)
+     label(a.detail,11.78,y,1.2,h-.04,14,a.color||blue,true,'right')
     }else{
-     box(x+.08,y,w-.16,h-.05,a.alert?'FFF3F2':'F3F7FC')
-     box(x+.08,y,.025,h-.05,a.alert?red:'83A9D8')
-     label(a.label,l+.06,y+.01,w-.36,h*.58,11,'172F51',true)
-     label(a.detail,l+.06,y+h*.59,w-.36,h*.36,10,a.alert?red:grey)
+     if(a.alert){box(.34,y,12.65,h-.035,'FFF3F1');box(.34,y,.035,h-.035,red)}
+     else box(.36,y,12.6,.008,'DCE5F0')
+     label(a.label,.47,y+.015,7.15,h-.065,13,'172F51',true)
+     label(a.detail,7.8,y+.015,5.04,h-.065,12,a.alert?red:grey,false,'right')
     }
     y+=h
-   })
-   if(c.note){
-    box(x+.08,6.14,w-.16,1.01,'EAF2FD')
-    label('KẾT LUẬN',l+.04,6.17,w-.32,.19,9,blue,true)
-    label(c.note,l+.04,6.38,w-.32,.73,10,'203451')
    }
-  })
+   if(c.note){
+    const h=noteHeight(c.note)
+    box(.34,y,12.65,h,'EDF4FD')
+    label('Kết luận',.46,y,1.12,h,12,blue,true)
+    label(c.note,1.64,y+.02,11.20,h-.04,12,'233E61')
+    y+=h
+   }
+   y+=.13
+  }
  })
 }
