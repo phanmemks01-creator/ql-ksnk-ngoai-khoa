@@ -907,9 +907,17 @@ async function saveModule(req:Request){const user=await actor();if(!user)return 
  let workCreateAllowed=false;
  if(workCreate){
   const scope=await featureScope(user,moduleName as 'tasks'|'reminders','create');
-  if(scope!=='team'&&scope!=='hospital'&&!(moduleName==='reminders'&&scope==='self'))return NextResponse.json({ok:false,error:'Tài khoản chưa được cấp quyền thêm mới trong phạm vi phù hợp.'},{status:403});
+  if(!['self','team','hospital'].includes(scope))return NextResponse.json({ok:false,error:'Tài khoản chưa được cấp quyền thêm mới trong phạm vi phù hợp.'},{status:403});
   const roster=getStaff(await readSheet(S.staff,true));
-  if(moduleName==='reminders'&&!text(body.person).trim()&&user.staff_code){const own=roster.find(p=>same(p.id,user.staff_code));if(own)body.person=own.name;}
+  const own=roster.find(p=>user.staff_code&&same(p.id,user.staff_code)&&staffEmploymentStatus(p.status)==='Đang làm việc');
+  if(moduleName==='reminders'&&!text(body.person).trim()&&own)body.person=own.name;
+  if(moduleName==='tasks'&&scope==='self'){
+   if(!own||!own.department)return NextResponse.json({ok:false,error:'Tài khoản chưa liên kết nhân viên đang làm việc.'},{status:403});
+   const selected=text(body.assignee??body.data?.['Người thực hiện']).split(/[,;|]/).map(n=>n.trim()).filter(Boolean);
+   if(selected.length&&!(selected.length===1&&same(selected[0],own.name)))return NextResponse.json({ok:false,error:'Nhân viên chỉ được tạo công việc cho chính mình.'},{status:403});
+   body.assignee=own.name;body.lead=own.name;body.department=own.department;body.assigner=user.name;body.evalStatus='CHƯA BẮT ĐẦU';body.managerOpinion='';body.qlNote='';body.approvalStatus='CHƯA XIN Ý KIẾN';
+   if(!['CHƯA BẮT ĐẦU','ĐANG LÀM'].includes(text(body.status)))body.status='CHƯA BẮT ĐẦU';
+  }
   const proposed=canonical(moduleName,body);
   const recipients=text(proposed[moduleName==='tasks'?'Người thực hiện':'NGƯỜI LIÊN QUAN']).split(/[,;|]/).map(x=>x.trim()).filter(Boolean);
   if(moduleName==='tasks'&&!recipients.length)return NextResponse.json({ok:false,error:'Người thực hiện là bắt buộc trong Giao việc.'},{status:400});
@@ -1035,6 +1043,7 @@ async function saveModule(req:Request){const user=await actor();if(!user)return 
  if(workRights){for(const key of ['Người lập phiếu','Người lập phiếu ID','Người giao/nhắc ID'])if(workRights.row.data[key]!==undefined)data[key]=workRights.row.data[key];}
  if((moduleName==='tasks'||moduleName==='reminders')&&body.__observersChanged===true){
   // A reminder owner can select management observers without expanding general work access.
+  if(moduleName==='tasks'&&(await featureScope(user,'tasks',workRights?'edit':'create'))==='self')return NextResponse.json({ok:false,error:'Không được phân công người theo dõi cho công việc cá nhân.'},{status:403});
   if(!workCreateAllowed&&!(workRights?.canSave&&(workRights.owner||workRights.manager||workRights.teamLead)))return NextResponse.json({ok:false,error:'Chỉ người giao việc hoặc quản lý đúng phạm vi được thay đổi người theo dõi.'},{status:403});
   const raw=body.observerIds;if(!Array.isArray(raw)||raw.length>200||raw.some((id:unknown)=>typeof id!=='string'||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)))return NextResponse.json({ok:false,error:'Danh sách người theo dõi không hợp lệ.'},{status:400});
   const selected=[...new Set<string>(raw)];const directory=await observerDirectory();
@@ -1045,6 +1054,7 @@ async function saveModule(req:Request){const user=await actor();if(!user)return 
   const old=workRights.row.data||{};
   if(moduleName==='tasks'){
    if(body.lead===undefined)data['Phụ trách chính']=old['Phụ trách chính']||'';
+   if((await featureScope(user,'tasks','edit'))==='self'&&(!same(data['Người thực hiện'],pick(old,['Người thực hiện','Người chịu trách nhiệm']))||!same(data['Bộ phận'],pick(old,['Bộ phận','Thuộc bộ phận']))||!same(data['Phụ trách chính'],old['Phụ trách chính']||'')))return NextResponse.json({ok:false,error:'Không được tự thay đổi người thực hiện, phụ trách hoặc bộ phận.'},{status:403});
    if(!workRights.manager&&!workRights.teamLead&&!workRights.owner&&data['Phụ trách chính']!==(old['Phụ trách chính']||''))
     return NextResponse.json({ok:false,error:'Không có quyền đổi người phụ trách chính.'},{status:403});
    if(!workRights.manager&&!workRights.teamLead&&!workRights.owner&&!same(data['Người thực hiện'],pick(old,['Người thực hiện','Người chịu trách nhiệm'])))
@@ -1109,7 +1119,7 @@ async function saveModule(req:Request){const user=await actor();if(!user)return 
   if(matches.length!==1||!matches[0].department||staffEmploymentStatus(matches[0].status)!=='Đang làm việc'||!selected.some(name=>same(name,selectedLead)))
    return NextResponse.json({ok:false,error:'Không xác định được bộ phận của người phụ trách chính.'},{status:400});
   const scope=await featureScope(user,'tasks',existing?'edit':'create');
-  if(scope!=='hospital'&&(!managesDepartment(user,matches[0].department)||scope!=='team'))
+  if(scope!=='hospital'&&!(scope==='team'&&managesDepartment(user,matches[0].department))&&!(scope==='self'&&managesDepartment(user,matches[0].department)&&user.staff_code&&same(matches[0].id,user.staff_code)&&selected.length===1&&same(selected[0],matches[0].name)))
    return NextResponse.json({ok:false,error:'Không được chuyển bộ phận công việc ngoài phạm vi được cấp.'},{status:403});
   if(existing&&scope==='team'&&!selected.every(name=>staffList.some(person=>same(person.name,name)&&managesDepartment(user,person.department))))
    return NextResponse.json({ok:false,error:'Người thực hiện ngoài bộ phận phụ trách.'},{status:403});
@@ -1118,15 +1128,19 @@ async function saveModule(req:Request){const user=await actor();if(!user)return 
  }
  data['Người thực hiện']=[...new Set(selected)].join(', ');if(body.row_no&&!existing)throw new Error('Phiếu không còn tồn tại.');data['Người giao việc']=existing?pick(existing.data,['Người giao việc','Người giao','Người tạo']):user.name;data['Bộ phận']=text(data['Bộ phận'])||staffList.find(x=>same(x.name,selected[0]))?.department||'';data['Thuộc bộ phận']=data['Bộ phận'];}if(moduleName==='issues'){if(!text(data['Tồn tại / Sự cố / Kiến nghị']))throw new Error('Nội dung tồn tại/kiến nghị không được để trống.');const staffList=getStaff(await readSheet(S.staff));const catalogDepartments=departmentOptions(await readSheet(S.departments),staffList);if(text(data['Bộ phận'])&&!catalogDepartments.some(x=>same(x,data['Bộ phận'])))throw new Error('Bộ phận tồn tại/kiến nghị phải được chọn từ danh mục bộ phận.');if(text(data['Người phụ trách'])&&!staffList.some(x=>same(x.name,data['Người phụ trách'])))throw new Error('Người phụ trách phải được chọn từ danh mục nhân viên.');const sourceStatuses=(await readSheet(S.issues)).map(row=>pick(row.data,['Trạng thái'])).filter(Boolean);const allowedStatuses=[...new Set([...ISSUE_STATUSES,...sourceStatuses])];if(!allowedStatuses.some(x=>same(x,data['Trạng thái'])))throw new Error('Trạng thái tồn tại/kiến nghị không hợp lệ.');}if((moduleName==='reminders'||moduleName==='tasks')&&!body.row_no){
  const ownLabel=user.admin&&!user.staff_code?user.username:user.name;
- const chosen=moduleName==='reminders'?ownLabel:text(body.assigner).trim()||ownLabel;
+ const chosen=moduleName==='reminders'||(await featureScope(user,'tasks','create'))==='self'?ownLabel:text(body.assigner).trim()||ownLabel;
  if(!same(chosen,ownLabel)){
   const candidates=await assignerDirectory(user);
   const matches=candidates.filter(p=>same(p.name,chosen)&&p.id!==user.id);
   if(matches.length!==1)return NextResponse.json({ok:false,error:'Người giao việc / người nhắc phải là quản lý hợp lệ trong phạm vi.'},{status:403});
   data['Người giao/nhắc ID']=matches[0].id;
  }
- const created=await db().rpc('nk_create_work',{sheet,fields:data,who:user.id});
+ const draft=body.__workChecklistDraft??[];
+ if(!Array.isArray(draft)||draft.length>200||draft.some((x:any)=>!x||typeof x.id!=='string'||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(x.id)||typeof x.group_name!=='string'||!x.group_name.trim()||x.group_name.length>180||typeof x.label!=='string'||!x.label.trim()||x.label.length>1000||typeof x.done!=='boolean')||new Set(draft.map((x:any)=>x.id)).size!==draft.length)return NextResponse.json({ok:false,error:'Danh sách kiểm tra không hợp lệ. Kiểm tra nội dung trước khi lưu.'},{status:400});
+ if(draft.length&&process.env.WORK_CHECKLIST_ENABLED==='0')return NextResponse.json({ok:false,error:'Checklist đang được tạm tắt. Nội dung nhập vẫn chưa bị xóa.'},{status:409});
+ const created=await db().rpc('nk_create_work_with_checklist',{p_sheet:sheet,p_fields:data,p_actor:user.id,p_items:draft.map((x:any)=>({id:x.id,group_name:x.group_name.trim(),label:x.label.trim(),done:x.done}))});
  if(created.error)throw created.error;
- return NextResponse.json({ok:true,row_no:created.data,id:text(data.ID||data['MÃ NHẮC VIỆC']),person:moduleName==='reminders'?data['NGƯỜI LIÊN QUAN']:undefined,assigner:chosen});
+ if(!created.data?.row_no||!created.data?.thread_id)throw Error('Không xác nhận được tác vụ đã lưu.');
+ return NextResponse.json({ok:true,row_no:created.data.row_no,threadId:created.data.thread_id,id:text(data.ID||data['MÃ NHẮC VIỆC']),person:moduleName==='reminders'?data['NGƯỜI LIÊN QUAN']:undefined,assigner:chosen});
  }const rowNo=await saveRow(sheet,Number(body.row_no)||undefined,data);return NextResponse.json({ok:true,row_no:rowNo,id:text(data['Mã phiếu']||data['Mã KH']||data['Mã VP']||data['Mã TT']||data['MÃ NHẮC VIỆC']||data.ID||'')});
  }catch(error){console.error('[modules:post]',error);return NextResponse.json({ok:false,error:error instanceof Error?error.message:'Không lưu được dữ liệu'},{status:503});}}
