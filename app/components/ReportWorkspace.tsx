@@ -18,10 +18,15 @@ type FilterProps={
  personPicker:(value:string,department:string,change:(v:string)=>void)=>ReactNode
 }
 export const displayPeriod=(s:string)=>s.replace(/(\d{4})-(\d\d)-(\d\d)/g,'$3/$2/$1')
-const presets=['Tuần này','Tuần trước','Tháng này','Tháng trước','Hôm nay','Quý này','Năm nay','Hôm qua','6 tháng đầu năm','6 tháng cuối năm','Đầu tháng đến nay']
+const presets=['Tuần này','Tuần trước','Tháng này','Tháng trước','Hôm nay','Quý này','Năm nay','Hôm qua','6 tháng đầu năm','6 tháng cuối năm','Đầu tháng đến nay','Quý trước','Năm trước']
 function range(index:number){
  const now=new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())+'T00:00:00')
- const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(now)
+ const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
+ if(index===11||index===12){
+  const year=Number(day.slice(0,4)),month=index===11?Math.floor((Number(day.slice(5,7))-1)/3)*3:0
+  const date=(m:number,d:number)=>new Date(Date.UTC(year,m,d)).toISOString().slice(0,10)
+  return {from:date(month-(index===11?3:12),1),to:date(month,0)}
+ }
  if(index===10)return {from:day.slice(0,8)+'01',to:day}
  if(index===7){const y=new Date(Date.parse(day)-86400000).toISOString().slice(0,10);return {from:y,to:y}}
  if(index===8||index===9)return {from:day.slice(0,4)+(index===8?'-01-01':'-07-01'),to:day.slice(0,4)+(index===8?'-06-30':'-12-31')}
@@ -35,6 +40,7 @@ function range(index:number){
  return {from:iso(start),to:iso(end)}
 }
 export function ReportFilters({mode='all',switchMode,current,fixedDepartment,fixedPerson,selectedDepartment,departments,busy,apply,defaults,sectionPicker,personPicker}:FilterProps){
+ const [fold,setFold]=useState(false)
  const [draft,setDraft]=useState<Params|null>(null)
  const active={...current,department:fixedDepartment||current.department||selectedDepartment||'',person:fixedPerson||current.person||''}
  const next=draft||active
@@ -47,24 +53,26 @@ export function ReportFilters({mode='all',switchMode,current,fixedDepartment,fix
  const pick=(department:string)=>{switchMode?.(department?'team':'all');submit({...next,department,person:fixedPerson||'',reportSection:defaults})}
  const navigate=(v:string,list:string[])=>{switchMode?.(v);if(draft||list.join()!==active.reportSection.join())submit({...next,reportSection:list})}
  const count=new Set(next.reportSection.map(id=>id.split(':')[0])).size
- return <form className="report-filter" onSubmit={e=>{e.preventDefault();if(!invalid&&!busy)submit(next)}}>
+ return <form data-fold={fold} className="report-filter" onSubmit={e=>{e.preventDefault();if(!invalid&&!busy)submit(next)}}>
   <div style={{display:'flex',flexWrap:'wrap',gap:9,alignItems:'center',gridColumn:'1/-1',paddingBottom:9}} role="group" aria-label="Loại báo cáo giao ban">
    <Button type="button" variant={mode==='overview'?'default':'outline'} disabled={blocked} onClick={()=>navigate('overview',defaults)}>Tổng quan điều hành</Button>
    {!fixedDepartment&&!selectedDepartment&&<Button type="button" variant={mode==='all'&&!active.department&&!checks?'default':'outline'} disabled={blocked} onClick={()=>pick('')}>Báo cáo toàn khoa</Button>}
    <Button type="button" variant={mode==='team'&&active.department&&!checks?'default':'outline'} disabled={blocked||!choices.length} onClick={()=>pick(fixedDepartment||next.department||choices[0])}>Báo cáo tổ</Button>
-   <select aria-label="Chọn tổ giao ban" style={{maxWidth:'100%',minHeight:36}} disabled={blocked||!!fixedDepartment} value={active.department} onChange={e=>pick(e.target.value)}>
+   {mode==='team'&&<select aria-label="Chọn tổ giao ban" style={{maxWidth:'100%',minHeight:36}} disabled={blocked||!!fixedDepartment} value={active.department} onChange={e=>pick(e.target.value)}>
     <option disabled value="">Chọn tổ giao ban</option>{choices.map(d=><option key={d} value={d}>{d}</option>)}
-   </select>
+   </select>}
    <Button type="button" variant={checks?'default':'outline'} disabled={blocked} onClick={()=>navigate('checks',['checklists','matrix'])}>Phân tích bảng kiểm giám sát</Button>
    {([['staff','Nhân sự và KPI',['kpi','tasks']],['improve','Tồn tại và cải tiến',['issues','incidents','next-week']],['design','Thiết kế tùy chỉnh',defaults]] as [string,string,string[]][]).map(([v,label,list])=><Button key={v} variant={mode===v?'default':'outline'} disabled={blocked} type="button" onClick={()=>navigate(v,list)}>{label}</Button>)}
+   <button type="button" className="bg-fold" aria-expanded={!fold} onClick={()=>setFold(!fold)}>{fold?'Mở bộ lọc':'Thu gọn bộ lọc'}</button>
   </div>
   <div className="r-period">
    <div className="preset-list" role="group" aria-label="Kỳ báo cáo">
-    {presets.map((name,i)=>{const dates=range(i);return <button type="button" key={name} aria-pressed={dates.from===next.from&&dates.to===next.to} onClick={()=>update(dates)}>{name}</button>})}
+    {presets.slice(0,5).map((name,i)=>{const dates=range(i);return <button type="button" key={name} aria-pressed={dates.from===next.from&&dates.to===next.to} onClick={()=>update(dates)}>{name}</button>})}
+    <select aria-label="Kỳ khác" value={presets.findIndex((_,i)=>i>=5&&range(i).from===next.from&&range(i).to===next.to)} onChange={e=>update(range(Number(e.target.value)))}><option value={-1} disabled>Kỳ khác…</option>{presets.slice(5).map((name,i)=><option key={name} value={i+5}>{name}</option>)}</select>
    </div>
    <Dialog><DialogTrigger asChild><Button size="sm" variant="outline"><Layers3 size={16}/>Nội dung ({count}/12)</Button></DialogTrigger>
     <DialogContent className="section-dialog"><DialogTitle>Chọn nội dung báo cáo</DialogTitle>
-     <DialogDescription>Nhóm công việc và kế hoạch tuần sau cho phép chọn từng loại việc.</DialogDescription>
+     <DialogDescription>Nhóm công việc và kế hoạch kỳ tới cho phép chọn từng loại việc.</DialogDescription>
      {sectionPicker(next.reportSection,reportSection=>update({reportSection}))}
      <div className="flex justify-end mt-4"><DialogClose asChild><Button>Xong</Button></DialogClose></div>
     </DialogContent>
@@ -89,13 +97,13 @@ export function ReportFilters({mode='all',switchMode,current,fixedDepartment,fix
 }
 
 const icons=[ListChecks,CheckCheck,CircleAlert,CalendarDays,ClipboardCheck,Siren,TriangleAlert]
-export function ReportOverview({summary,progress,metric,choose,children,showProgress}:{
- summary:Record<string,number>;progress:ProgressRow[];metric:string;choose:(value:string)=>void;children:ReactNode;showProgress:boolean
+export function ReportOverview({hideMetrics=false,summary,progress,metric,choose,children,showProgress}:{
+ hideMetrics?:boolean;summary:Record<string,number>;progress:ProgressRow[];metric:string;choose:(value:string)=>void;children:ReactNode;showProgress:boolean
 }){
  const reduced=useReducedMotion()
  const metrics=briefingMetrics(summary)
  return <section id="briefing-board" aria-label="Kết quả trong kỳ">
-  <div className="metric-list">
+  {!hideMetrics&&<div className="metric-list">
    {metrics.map((entry,i)=>{
     const Icon=icons[i]
     return <motion.button key={entry.key} type="button" data-metric={entry.key} aria-pressed={metric===entry.key}
@@ -104,17 +112,16 @@ export function ReportOverview({summary,progress,metric,choose,children,showProg
      <i><Icon size={18}/></i><span>{entry.label}</span><b>{entry.value}</b>
     </motion.button>
    })}
-  </div>
-  {metric&&<section className="panel-card detail-metric"><div className="flex items-center justify-between"><h3>{metrics.find(m=>m.key===metric)?.label}</h3><Button variant="ghost" size="icon" aria-label="Đóng danh sách" onClick={()=>choose('')}><X size={17}/></Button></div>{children}</section>}
+  </div>}
+  {!hideMetrics&&metric&&<section className="panel-card detail-metric"><div className="flex items-center justify-between"><h3>{metrics.find(m=>m.key===metric)?.label}</h3><Button variant="ghost" size="icon" aria-label="Đóng danh sách" onClick={()=>choose('')}><X size={17}/></Button></div>{children}</section>}
   {showProgress&&<Charts progress={progress} total={summary.taskTotal||0} done={summary.taskDone||0}/>}
  </section>
 }
 const chapters=[
- ['A · Tổng quan',['overview','tasks']],
- ['B · Sự cố và tồn tại',['incidents','issues']],
- ['C · Kế hoạch',['weekly','monthly']],
- ['D · Chất lượng chuyên môn',['checklists','routine','sudden','matrix']],
- ['E · Đánh giá và định hướng',['kpi','next-week']]
+ ['Tổng quan điều hành',['overview']],['Kết quả công việc',['tasks']],
+ ['Giám sát chuyên môn',['checklists','routine','sudden','matrix']],
+ ['Nhân sự và KPI',['kpi']],['Sự cố và cải tiến',['incidents','issues']],
+ ['Kế hoạch',['weekly','monthly','next-week']]
 ] as const
 export function ReportIndex({sections}:{sections:Section[]}){
  return <div className="detail-nav" id="briefing-details">

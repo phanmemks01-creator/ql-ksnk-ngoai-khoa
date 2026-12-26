@@ -28,7 +28,7 @@ export function chapters(d:Row,now:Model,past:Model|undefined,packets:Packet[],r
  base('08 · Nhật ký sự cố',d.incidentIssues||[],['Ghi nhận','Sự cố','Phụ trách','Trạng thái'],['date','issue','owner','status'],'incidents')
  base('09 · Nhân sự và KPI',d.kpiReport?.rows||[],['Mã','Nhân viên','Bộ phận','Điểm'],['staffId','name','department','total'],'kpi')
  base('10 · Tồn tại và nguyên nhân',d.otherIssues||[],['Tồn tại','Nguyên nhân đã ghi','Phương án','Hạn','Phụ trách'],['issue','cause','action','deadline','owner'],'issues')
- base('11 · Kế hoạch kỳ tới',d.nextWeekPlan||[],['Nội dung','Bộ phận','Phụ trách','Hạn'],['content','department','owner','toDate'],'next-week')
+ base('11 · '+(d.upcoming ? d.upcoming.label+' ('+d.upcoming.from+' – '+d.upcoming.to+')':'Kế hoạch kỳ tới'),d.nextWeekPlan||[],['Nội dung','Bộ phận','Phụ trách','Hạn'],['content','department','owner','toDate'],'next-week')
  table('12 · Kết luận và kiến nghị',['Nội dung','Phụ trách','Kiến nghị'],(d.issues||[]).filter((r:Row)=>r.recommendation).map((r:Row)=>[r.issue,r.owner,r.recommendation]),remarks||now.text,now.action)
  return all
 }

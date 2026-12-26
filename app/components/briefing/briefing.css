@@ -1,0 +1,23 @@
+.report-screen:fullscreen{background:#f4f7fb;overflow:auto;padding:20px}
+.report-screen .bg-view,.report-screen .bg-view>div,.report-screen .bg-plots header,.report-screen .bg-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.report-screen .bg-view,.report-screen .bg-plots header{justify-content:space-between}
+.report-screen .bg-view>div{padding:4px;background:#e6eef9;border-radius:12px}
+.report-screen :is(.bg-view,.bg-tabs,.bg-plots) button,.report-screen .bg-fold{display:inline-flex;gap:6px;align-items:center;padding:9px 13px;border:0;background:transparent;border-radius:9px;color:#214164;font:600 13px inherit;cursor:pointer}
+.report-screen :is(.bg-view,.bg-tabs) button[aria-pressed=true]{background:#1d58c5;color:#fff;box-shadow:0 2px 5px #244b7a20}
+.report-screen .bg-plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:14px}
+.report-screen .bg-plots article,.report-screen .bg-end{background:white;min-width:0;border:1px solid #dee8f5;padding:16px;border-radius:15px;color:#0f2747}
+.report-screen .bg-plots article.wide{grid-column:1/-1}
+.report-screen .bg-end details{padding:12px 0;border-top:1px solid #e2e8f0}
+.report-screen .bg-end summary{cursor:pointer}
+.report-screen .bg-end p{margin:9px 0;color:#415575}
+.report-screen .bg-tabs{margin:10px 0}
+.report-screen .bg-tabs input{padding:9px;border:1px solid #cfdced;border-radius:9px;max-width:100%}
+.report-screen .bg-group{font-size:18px;color:#12355b;margin:14px 0 2px;border-left:4px solid #0d9488;padding-left:10px}
+.report-screen .report-filter[data-fold=true] :is(.r-fields,.r-period){display:none!important}
+.report-screen[data-view=charts] :is(.bg-tables,.op-center>details,.op-summary,.detail-nav),.report-screen[data-view=details] :is(.op-grid,.op-grid+button,.report-kpi-bars,.brief-counts,.metric-list,.op-summary){display:none!important}
+.report-screen .bg-tables{display:grid;gap:14px;min-width:0}
+.report-screen .bg-tables>.panel-card{min-width:0}
+.report-screen .bg-tables th{position:sticky;top:0;z-index:1}
+.report-screen .bg-tables .table-wrap{max-height:65vh;overflow:auto}
+.report-screen .report-filter .preset-list select{max-width:190px}
+@media(max-width:680px){.report-screen .bg-view button{padding:8px;font-size:12px}.report-screen:fullscreen{padding:8px}}

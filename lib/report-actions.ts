@@ -1,6 +1,6 @@
 type Row=Record<string,any>
 export const topics={
- overview:'Tổng quan hoạt động',tasks:'Kết quả thực hiện công việc',incidents:'Nhật ký sự cố',issues:'Tồn tại và kiến nghị',weekly:'Kế hoạch tuần',monthly:'Kế hoạch tháng',checklists:'Kết quả giám sát',routine:'Lỗi thường quy',sudden:'Lỗi đột xuất và vi phạm',matrix:'Ma trận phiếu giám sát',kpi:'KPI nhân viên','next-week':'Kế hoạch tuần sau',opinions:'Ý kiến và kiến nghị'
+ overview:'Tổng quan hoạt động',tasks:'Kết quả thực hiện công việc',incidents:'Nhật ký sự cố',issues:'Tồn tại và kiến nghị',weekly:'Kế hoạch tuần',monthly:'Kế hoạch tháng',checklists:'Kết quả giám sát',routine:'Lỗi thường quy',sudden:'Lỗi đột xuất và vi phạm',matrix:'Ma trận phiếu giám sát',kpi:'KPI nhân viên','next-week':'Kế hoạch kỳ tiếp theo',opinions:'Ý kiến và kiến nghị'
 }
 export type Topic=keyof typeof topics
 export type Finding={id:Topic;title:string;result:string;analysis:string;action:string;owner:string;when:string;proof:string;state:'Rà soát'|'Theo dõi'|'Chưa đánh giá'}
@@ -88,9 +88,9 @@ export function finding(id:Topic,d:Row):Finding{
  }
  case 'next-week':{
   const a=rows(d.nextWeekPlan)
-  if(!a.length)return none('Chưa có đầu việc cho tuần sau.','Đối chiếu việc chuyển tiếp và kế hoạch đã duyệt trước khi giao việc.')
+  if(!a.length)return none('Chưa có đầu việc cho kỳ tới.','Đối chiếu việc chuyển tiếp và kế hoạch đã duyệt trước khi giao việc.')
   const missing=a.filter(r=>empty(r.owner)||empty(r.toDate)).length
-  return make(!!missing,a.length+' nội dung dự kiến cho tuần tới.',a.filter(r=>r.kind==='TASK').length+' công việc, '+a.filter(r=>r.kind==='ISSUE').length+' tồn tại, '+a.filter(r=>r.kind==='PLAN').length+' kế hoạch. '+missing+' nội dung thiếu phụ trách hoặc hạn.',
+  return make(!!missing,a.length+' nội dung dự kiến cho kỳ tới.',a.filter(r=>r.kind==='TASK').length+' công việc, '+a.filter(r=>r.kind==='ISSUE').length+' tồn tại, '+a.filter(r=>r.kind==='PLAN').length+' kế hoạch. '+missing+' nội dung thiếu phụ trách hoặc hạn.',
   missing?'Bổ sung người phụ trách và hạn xử lý trước khi phân công.':'Đối chiếu lịch làm việc, xác nhận nguồn lực và thống nhất kết quả cần bàn giao.',
   'Tổ trưởng và người được giao','Trước khi bắt đầu tuần','Danh sách có người nhận, hạn và kết quả dự kiến')
  }
