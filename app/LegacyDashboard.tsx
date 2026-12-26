@@ -48,6 +48,7 @@ import ScreenReportExport from './ScreenReportExport';
 import BriefingExport from './BriefingExport';
 import MenuSettings from './MenuSettings';
 import {DynamicSettings,DynamicPanel} from './DynamicReports';
+import {reportScopeKey,packetForPeriod} from '../lib/report-period-isolation';
 
 import {GeneralSettings} from './PasswordSettings';
 import {defaultMenu,normalizeMenu,type MenuItem} from '../lib/menu';
@@ -179,7 +180,7 @@ export default function Home({initialModule=null,admin=false,matrixAccess=false,
   const url=new URL(window.location.href)
   if(url.searchParams.has('module')){url.searchParams.delete('module');window.history.replaceState(window.history.state,'',url)}
  },[active,initialModule])
- const load=useCallback(async(quiet=false)=>{if(!active||active==='settings')return;const requestId=++moduleRequestSequence.value;if(!quiet)setLoading(true);setError('');try{const query=paramsFor(active,filters);const r=await fetch('/api/modules?'+query+(active==='checklists'?'&checklistMode=headers':''),{cache:'no-store'});const j=await r.json();if(requestId!==moduleRequestSequence.value)return;if(!r.ok||!j.ok)throw new Error(j.detail||j.error||'Không tải được dữ liệu');if(active==='checklists')j.checklistQuery=query;setPayload(j);}catch(e){if(requestId!==moduleRequestSequence.value)return;setError(e instanceof Error?e.message:'Không tải được dữ liệu');if(!quiet)setPayload({rows:[],staff:[],departments:[]});}finally{if(requestId===moduleRequestSequence.value)setLoading(false);}},[manager,active,JSON.stringify(filters),refresh,moduleRequestSequence]);
+ const load=useCallback(async(quiet=false)=>{if(!active||active==='settings')return;const requestId=++moduleRequestSequence.value;let responseStatus=0;if(!quiet)setLoading(true);setError('');try{const query=paramsFor(active,filters);const r=await fetch('/api/modules?'+query+(active==='checklists'?'&checklistMode=headers':''),{cache:'no-store'});responseStatus=r.status;const j=await r.json();if(requestId!==moduleRequestSequence.value)return;if(!r.ok||!j.ok)throw new Error(j.detail||j.error||'Không tải được dữ liệu');if(active==='checklists')j.checklistQuery=query;setPayload(j);}catch(e){if(requestId!==moduleRequestSequence.value)return;setError(e instanceof Error?e.message:'Không tải được dữ liệu');if(!quiet)setPayload(prev=>active==='reports'&&(responseStatus===0||responseStatus>=500)&&prev.filters&&reportScopeKey(prev.filters.department,prev.filters.person)===reportScopeKey(filters.department,filters.person)?prev:{rows:[],staff:[],departments:[]});}finally{if(requestId===moduleRequestSequence.value)setLoading(false);}},[manager,active,JSON.stringify(filters),refresh,moduleRequestSequence]);
  useEffect(()=>{
   const id=window.setTimeout(()=>void load(),active==='reports'?0:150)
   return ()=>{window.clearTimeout(id);moduleRequestSequence.value++}
@@ -572,7 +573,7 @@ function ModuleScreen({onReportApply,editor,editorKind,initialReminder,manager,m
  const[taskArea,setTaskArea]=useState<'tasks'|'reminders'>(initialReminder?'reminders':'tasks');
  if(module==='settings')return <main><div className="module-toolbar"><h2>Cài đặt hệ thống</h2></div><section className="content-shell"><ConfigPanel/></section></main>;
  if(module==='reports')return <main><section className="content-shell">
-  <ScriptReportsView mode={mode} payload={payload} onCreate={onCreate} onEdit={onEdit} onRemove={onRemove} onInline={onInline}
+  <ScriptReportsView mode={mode} payload={payload} requestedScope={reportScopeKey(filters.department,filters.person)} onCreate={onCreate} onEdit={onEdit} onRemove={onRemove} onInline={onInline}
    loading={loading} error={error} filterBar={<ReportFilters mode={mode} switchMode={switchMode}
     current={{from:filters.from,to:filters.to,department:filters.department,person:filters.person,reportSection:filters.reportSection}}
     fixedDepartment={payload.fixedDepartment} selectedDepartment={payload.scope==='department'||payload.scope==='self'?payload.selectedDepartment:undefined} fixedPerson={payload.fixedPerson}
@@ -766,7 +767,7 @@ function ReportKpiBars({rows}:{rows:AnyRecord[]}){const max=Math.max(100,...rows
 function ReportIssueInlineTable({rows,onSave}:{rows:AnyRecord[];onSave:(body:AnyRecord)=>void}){return <div><p className="report-autosave-hint">Các ô đã chỉnh sửa sẽ tự động lưu khi rời khỏi ô nhập.</p><div className="table-wrap"><table className="record-grid report-inline-table report-issue-inline-table"><thead><tr><th>Mã</th><th>Ngày</th><th>Bộ phận</th><th>Nội dung</th><th>Nguyên nhân</th><th>Phương án</th><th>Phụ trách</th><th>Hạn</th><th>Trạng thái</th><th>Kiến nghị</th><th>Ghi chú</th></tr></thead><tbody>{rows.length?rows.map(row=><ReportIssueInlineRow key={row.row_no||row.id} row={row} onSave={onSave}/>):<tr><td colSpan={11} className="empty-cell">Chưa có dữ liệu.</td></tr>}</tbody></table></div></div>}
 function ReportIssueInlineRow({row,onSave}:{row:AnyRecord;onSave:(body:AnyRecord)=>void}){const[state,setState]=useState({...row});const save=(field:string)=>onSave({kind:'ISSUE',row_no:row.row_no,[field]:state[field]});const evidenceId=reportEvidenceId(row,'issues');const input=(field:string,label:string,area=false)=><>{area?<textarea aria-label={label} rows={2} value={text(state[field])} onChange={e=>setState(x=>({...x,[field]:e.target.value}))} onBlur={()=>save(field)}/>:<input aria-label={label} value={text(state[field])} onChange={e=>setState(x=>({...x,[field]:e.target.value}))} onBlur={()=>save(field)}/>}</>;return <tr><td data-label="Mã">{row.id||'—'}</td><td data-label="Ngày ghi nhận">{input('date','Ngày ghi nhận')}</td><td data-label="Bộ phận">{input('department','Bộ phận')}</td><td data-label="Nội dung">{input('issue','Nội dung',true)}<div className="report-row-evidence"><div><b>Ảnh minh chứng:</b> <ReportEvidence value={row.imageName} legacyId={evidenceId} module="issues" kind="image" emptyLabel="Chưa có ảnh minh chứng"/></div><div><b>Tài liệu minh chứng:</b> <ReportEvidence value={row.documentName} legacyId={evidenceId} module="issues" kind="document" emptyLabel="Chưa có tài liệu minh chứng"/></div></div></td><td data-label="Nguyên nhân">{input('cause','Nguyên nhân',true)}</td><td data-label="Phương án xử lý">{input('action','Phương án xử lý',true)}</td><td data-label="Người phụ trách">{input('owner','Người phụ trách')}</td><td data-label="Thời hạn">{input('deadline','Thời hạn')}</td><td data-label="Trạng thái">{input('status','Trạng thái')}</td><td data-label="Kiến nghị">{input('recommendation','Kiến nghị',true)}</td><td data-label="Ghi chú">{input('note','Ghi chú',true)}</td></tr>}
 
-function ScriptReportsView({mode,payload,onCreate,onEdit,onRemove,onInline,filterBar,loading,error}:{mode:string;filterBar:React.ReactNode;loading:boolean;error:string;payload:AnyRecord;onCreate:()=>void;onEdit:(row:AnyRecord)=>void;onRemove:(row:AnyRecord)=>void;onInline:(body:AnyRecord)=>void}){
+function ScriptReportsView({mode,payload,requestedScope,onCreate,onEdit,onRemove,onInline,filterBar,loading,error}:{mode:string;requestedScope:string;filterBar:React.ReactNode;loading:boolean;error:string;payload:AnyRecord;onCreate:()=>void;onEdit:(row:AnyRecord)=>void;onRemove:(row:AnyRecord)=>void;onInline:(body:AnyRecord)=>void}){
  const selected=Array.isArray(payload.filters?.reportSection)?payload.filters.reportSection as string[]:text(payload.filters?.reportSection||'').split(',').filter(Boolean);
  const show=(name:string)=>!Array.isArray(payload.filters?.reportSection)&&!selected.length||selected.includes(name)||reportGroupOptions(name).some(option=>selected.includes(`${name}:${option.key}`));const showWorkType=(section:string,key:string)=>!Array.isArray(payload.filters?.reportSection)&&!selected.length||selected.includes(section)||selected.includes(`${section}:${key}`);
  const summary=payload.summary||{},hero=payload.reportHero,matrices=(payload.formMatrices||[]) as AnyRecord[];
@@ -810,9 +811,10 @@ function ScriptReportsView({mode,payload,onCreate,onEdit,onRemove,onInline,filte
  const scope=[payload.filters?.department||hero?.department||'Toàn khoa KSNK',payload.filters?.person].filter(Boolean).join(' · ')
  const ready=!!payload.filters&&!loading&&!error
  const stamp=JSON.stringify(payload.filters)
- const [custom,setCustom]=useState<{stamp:string;packet?:import('../lib/team-script').Packet}>()
-
- const packet=custom?.stamp===stamp&&!payload.filters?.person?custom?.packet:undefined
+ const scopeStamp=reportScopeKey(payload.filters?.department,payload.filters?.person)
+ const showPrivate=!!payload.filters&&!payload.filters.person&&scopeStamp===requestedScope
+ const [custom,setCustom]=useState<{scopeStamp:string;packet?:import('../lib/team-script').Packet}>()
+ const packet=showPrivate&&custom?.scopeStamp===scopeStamp?packetForPeriod(custom.packet,payload.filters.from,payload.filters.to):undefined
  return <div className="module-stack report-screen" ref={reportRoot}>
   <header className="page-heading">
    <div><h2>Báo cáo giao ban</h2><p>{payload.filters?scope+'  ·  '+displayPeriod(period):'Báo cáo giao ban KSNK'}</p></div>
@@ -828,8 +830,8 @@ function ScriptReportsView({mode,payload,onCreate,onEdit,onRemove,onInline,filte
   {error&&<div className="error-box" role="alert">{error}</div>}
   {loading&&<div className="report-loading" role="status">Đang tải báo cáo…</div>}
   {ready&&!payload.canExport&&<p className="muted">Tài khoản chưa được cấp quyền xuất báo cáo.</p>}
+  {showPrivate&&<DynamicPanel key={'dyn'+scopeStamp} data={payload} query={paramsFor('reports',payload.filters)} generalReady={ready} change={packet=>setCustom({scopeStamp,packet})}/>}
   {payload.filters&&<div className="report-content" inert={!ready}>
-  {ready&&!payload.filters.person&&<DynamicPanel key={'dyn'+stamp} data={payload} query={paramsFor('reports',payload.filters)} change={packet=>setCustom({stamp,packet})}/>}
   {ready&&['overview','improve'].includes(mode)&&<Operations key={'op'+stamp} data={payload} theme={theme} scope={scope} admin={payload.manageEditions===true} mode={mode} period={displayPeriod(period)} query={paramsFor('reports',payload.filters)} packet={packet}/>}
   {ready&&dedicated&&<ChecklistBriefs items={briefs} open={i=>{setSelectedMatrixCodes([matrixCodes[i]]);requestAnimationFrame(()=>document.querySelector('[data-report-region="matrix"]')?.scrollIntoView({block:'start'}))}}/>}
   {ready&&mode==='design'&&<Studio admin={payload.manageEditions===true} packet={packet} planRef={planRef} theme={theme} key={stamp} query={paramsFor('reports',payload.filters)} sources={{...drill,overview:{rows:reportRows,fields:['department','taskCount','completedTasks','overdueTasks','checklistCount','violationCount'],labels:['Bộ phận','Tổng giao','Hoàn thành','Quá hạn','Phiếu','Vi phạm']},staff:{rows:recordArray(payload.kpiReport?.rows),fields:['department','position','name'],labels:['Bộ phận','Chức vụ','Nhân viên']},kpi:{rows:recordArray(payload.kpiReport?.rows),fields:['name','department','total'],labels:['Nhân viên','Bộ phận','Điểm KPI']}}} period={displayPeriod(period)} canExport={payload.canExport===true} scope={scope}/>}

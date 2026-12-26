@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useMemo } from 'react'
+import {assembleReportPacket,recordForPeriod,recordsForPeriod,type LoadedReport as Loaded} from '../lib/report-period-isolation'
 import {
   performance,
   calculate,
@@ -177,20 +178,16 @@ type Item = Template & {
   date: string
   origin: string
 }
-type Loaded = {
-  period?: [string, string]
-  blocks: Block[]
-  selected: boolean
-  signature: string
-}
 export function DynamicPanel({
   data,
   query,
   change,
+  generalReady = true,
 }: {
   data: Row
   query: string
   change: (packet?: Packet) => void
+  generalReady?: boolean
 }) {
   const { teams, error } = useDirectory()
   const { department, from, to } = data.filters
@@ -200,6 +197,11 @@ export function DynamicPanel({
   const [revisions, refresh] = useState<Record<string, number>>({})
   const publish = useRef(change)
   publish.current = change
+  const context = useRef({team:'all',label:'Toàn khoa',from,to})
+  context.current = {team:teams.find(d=>d.name===department)?.id||'all',label:department||'Toàn khoa',from,to}
+  const visibleRecords = recordsForPeriod(records,from,to)
+  const generalReadyRef=useRef(generalReady)
+  generalReadyRef.current=generalReady
   useEffect(() => {
     function invalidate(dept: string) {
       if (!dept) return
@@ -210,20 +212,7 @@ export function DynamicPanel({
       )
       latest.current = next
       keep(next)
-      const blocks = Object.values(next)
-        .filter((v) => v.selected)
-        .flatMap((v) => v.blocks)
-      publish.current(
-        blocks.length
-          ? {
-              team: teams.find((d) => d.name === department)?.id || 'all',
-              from,
-              to,
-              label: department || 'Toàn khoa',
-              blocks,
-            }
-          : undefined,
-      )
+      publish.current(assembleReportPacket(next,context.current))
       refresh((r) => ({ ...r, [dept]: (r[dept] || 0) + 1 }))
     }
     function storage(e: StorageEvent) {
@@ -242,40 +231,27 @@ export function DynamicPanel({
       window.removeEventListener('storage', storage)
       window.removeEventListener('ksnk:report-saved', local)
     }
-  }, [department, from, to, teams])
+  }, [])
+  useEffect(()=>{
+    const next=Object.fromEntries(Object.entries(recordsForPeriod(latest.current,from,to)).filter(([,r])=>generalReady||r.independent===true))
+    if(Object.keys(next).length!==Object.keys(latest.current).length){latest.current=next;keep(next)}
+    publish.current(assembleReportPacket(next,context.current))
+  },[department,from,to,teams,generalReady])
   function update(id: string, item: Loaded) {
-    const next = { ...latest.current, [id]: item },
-      used = new Set<string>(),
-      blocks: Block[] = []
-    for (const v of Object.values(next))
-      if (v.selected) {
-        if (used.has(v.signature))
-          throw Error(
-            'Chỉ số này đã được chọn từ cùng nguồn. Bỏ chọn mẫu cũ trước.',
-          )
-        used.add(v.signature)
-        blocks.push(...v.blocks)
-      }
-    latest.current = next
+    const ctx=context.current
+    if(!recordForPeriod(item,ctx.from,ctx.to)||(!generalReadyRef.current&&!item.independent))return
+    const next={...recordsForPeriod(latest.current,ctx.from,ctx.to),[id]:item}
+    const packet=assembleReportPacket(next,ctx)
+    latest.current=next
     keep(next)
-    change(
-      blocks.length
-        ? {
-            team: teams.find((d) => d.name === department)?.id || 'all',
-            from,
-            to,
-            label: department || 'Toàn khoa',
-            blocks,
-          }
-        : undefined,
-    )
+    publish.current(packet)
   }
   const list = teams.filter((d) => !department || d.name === department)
   return (
     <section className="dyn panel-card">
       <h3>
         Hiệu suất và báo cáo riêng ·{' '}
-        {Object.values(records).filter((r) => r.selected).length} mẫu đã chọn
+        {Object.values(visibleRecords).filter((r) => r.selected).length} mẫu đã chọn
       </h3>
       {error || (!list.length ? 'Chưa có bộ phận phù hợp.' : '')}
       {list.map((d) => (
@@ -296,7 +272,7 @@ export function DynamicPanel({
           {(department || opened.includes(d.id)) && (
             <Group
               key={revisions[d.id] || 0}
-              {...{ d, from, to, data, query, records, update }}
+              {...{ d, from, to, data, query, records:visibleRecords, update, generalReady }}
             />
           )}
         </div>
@@ -312,6 +288,7 @@ function Group({
   query,
   records,
   update,
+  generalReady,
 }: {
   d: Dept
   from: string
@@ -320,6 +297,7 @@ function Group({
   query: string
   records: Record<string, Loaded>
   update: (id: string, v: Loaded) => void
+  generalReady: boolean
 }) {
   const [cfg, set] = useState<{ list: Item[]; rev: number; draft: number }>(),
     [msg, say] = useState('Đang kiểm tra danh mục…')
@@ -353,13 +331,12 @@ function Group({
               rev={cfg.rev}
               record={records[id]}
               update={(r) => update(id, r)}
-              reportFrom={from}
-              reportTo={to}
             />
           )
+        if(!generalReady)return null
         return (
           <ItemView
-            key={id}
+            key={JSON.stringify([id,from,to])}
             {...{ d, from, to, data, query, t }}
             rev={cfg.rev}
             record={records[id]}
@@ -377,16 +354,12 @@ function ProgramView({
   rev,
   record,
   update,
-  reportFrom,
-  reportTo,
 }: {
   t: Item
   d: Dept
   rev: number
   record?: Loaded
   update: (item: Loaded) => void
-  reportFrom: string
-  reportTo: string
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const team = t.legacy || d.id
@@ -401,7 +374,7 @@ function ProgramView({
   latest.current = { record, update }
   const signature = JSON.stringify([d.id, t.id, rev])
   const empty = () =>
-    latest.current.update({ blocks: [], selected: false, signature })
+    latest.current.update({ blocks: [], selected: false, signature, independent:true })
   useEffect(() => {
     if (!t.direct && !t.includePpt) return
     let live = true
@@ -436,14 +409,10 @@ function ProgramView({
           Object.hasOwn(packet, 'data') && !packet.blocks?.length
             ? []
             : validatePacket(packet, team, packet.from, packet.to).blocks
-        const prefix =
-          d.name +
-          ' · ' +
-          (packet.from !== reportFrom || packet.to !== reportTo
-            ? packet.from + ' – ' + packet.to + ' · '
-            : '')
+        const prefix = d.name + ' · ' + packet.from + ' – ' + packet.to + ' · '
         latest.current.update({
           signature,
+          independent:true,
           period: [packet.from, packet.to],
           selected: !!t.includePpt && !!blocks.length,
           blocks: blocks.map((b) => ({ ...b, title: prefix + b.title })),
@@ -476,8 +445,6 @@ function ProgramView({
     requestId,
     period,
     manual,
-    reportFrom,
-    reportTo,
     signature,
   ])
   useEffect(() => {
@@ -503,8 +470,10 @@ function ProgramView({
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
   }, [t.direct, busy, view])
+  const frameDocument=useMemo(()=>view?.html?reportDocument(view.html,view.packet):undefined,[view])
   return (
     <article className="program-view">
+      <p className="muted">Kỳ báo cáo riêng được điều khiển trong mẫu này, độc lập với bộ lọc chung.</p>
       {busy && <p role="status">Đang tải báo cáo…</p>}
       {!t.direct && (
         <>
@@ -527,7 +496,7 @@ function ProgramView({
           sandbox="allow-scripts"
           ref={frame}
           referrerPolicy="no-referrer"
-          srcDoc={reportDocument(view.html, view.packet)}
+          srcDoc={frameDocument}
         />
       )}
       {view &&
@@ -607,6 +576,8 @@ function ItemView({
   record?: Loaded
   update: (r: Loaded) => void
 }) {
+  const activeRef=useRef(true)
+  useEffect(()=>{activeRef.current=true;return()=>{activeRef.current=false}},[])
   const [dirty, invalidate] = useState(false),
     [raw, input] = useState(''),
     [x, setX] = useState(''),
@@ -727,9 +698,9 @@ function ItemView({
         t.denominator,
         t.formula,
       ])
+      if(!activeRef.current)return
       update({
         signature,
-
         period: [from, to],
         selected: t.includePpt === true && blocks.length > 0,
         blocks: blocks.map((b) => ({
@@ -745,9 +716,9 @@ function ItemView({
             : 'Đã tải báo cáo.'),
       )
     } catch (e) {
-      say(String(e))
+      if(activeRef.current)say(String(e))
     } finally {
-      lock(false)
+      if(activeRef.current)lock(false)
     }
   }
   return (

@@ -25,7 +25,7 @@ export function chartFields(columns: string[]) {
    ? { label: 2, value: 3 }
    : { label: 0, value: 1 }
 }
-export type Block={title:string;columns:string[];rows:(string|number)[][];chart?:'bar'|'line';analysis:string;action:string}
+export type Block={title:string;columns:string[];rows:(string|number)[][];chart?:'bar'|'line';analysis:string;action:string;reportPeriod?:{from:string;to:string;independent?:boolean}}
 export type Packet={label?:string;team:Unit|string;from:string;to:string;blocks:Block[]}
 export function validatePacket(data:Packet,team:string,from:string,to:string){
  if(!data||data.team!==team||data.from!==from||data.to!==to||!from||!to||from>to)throw Error('Sai tổ hoặc kỳ báo cáo. Kiểm tra ngày bắt đầu và kết thúc.')
