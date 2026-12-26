@@ -62,13 +62,17 @@ async function handle(req: Request) {
   if (q.has('preview')) {
     if (!u.admin || !editing || req.method !== 'POST' || req.headers.get('origin') !== new URL(req.url).origin) return deny()
     try {
-      const { sheet, code, html, ppt } = await req.json()
+      const { sheet, code, html, ppt, templateId, from='', to='' } = await req.json()
+      if(typeof from!=='string'||typeof to!=='string'||((from||to)&&!validReportDates(from,to)))throw Error('Kiểm tra ngày bắt đầu và kết thúc của kỳ chạy thử.')
+      const existing=typeof templateId==='string'?config.templates.find(t=>t.id===templateId):undefined
+      const previewTeam=existing?.legacy||d.id
       if (typeof sheet !== 'string' || !/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{20,}/.test(sheet) || typeof code !== 'string' || !code.trim() || code.length > 250000 || typeof html !== 'string' || !html.trim() || html.length > 250000) throw Error('Kiểm tra đường dẫn và hai tập lệnh.')
       const name = code.match(/\bTEN_TAB\s*=\s*(['"])(.*?)\1/)?.[2] || ''
       const tab = await programSheet(sheet, code, name)
       if (!tab) throw Error('Không đọc được Google Sheets. Kiểm tra quyền đọc và GID.')
+      if(name&&tab.name!==name)throw Error('Tên tab trong Code.gs không khớp nguồn Google Sheets.')
       const { runSheetProgram } = await import('../../../../lib/sheet-program')
-      const packet = await runSheetProgram(code, tab, d.id)
+      const packet = await runSheetProgram(code, tab, previewTeam, from, to)
       if (ppt && !packet.blocks?.length) throw Error('Thiếu bảng dữ liệu PowerPoint.')
       return reply({ packet, html, tab: tab.name, rows: tab.rows.length })
     } catch (e) { return reply({error: e instanceof Error ? e.message : 'Chạy thử thất bại.'},422) }

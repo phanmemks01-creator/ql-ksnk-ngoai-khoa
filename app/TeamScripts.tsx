@@ -1,5 +1,7 @@
 'use client'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
+import {validReportDates,type Packet} from '../lib/team-script'
+import {reportDocument} from '../lib/report-document'
 import { source, template, validate, type Config } from '../lib/dynamic'
 
 export function ScriptEditor({
@@ -31,21 +33,48 @@ export function ScriptEditor({
   const [html, setHtml] = useState(current?.html || '')
   const [ppt, setPpt] = useState(current?.includePpt === true)
   const [error, fail] = useState('')
-  const [trial, setTrial] = useState<{packet: any; html: string; tab: string; rows: number}>()
+  const [trial, setTrial] = useState<{packet: Packet & {data?:unknown}; html: string; tab: string; rows: number}>()
   const [testing, setTesting] = useState(false)
   const [visible, setVisible] = useState(false)
+  const [frameRevision,setFrameRevision]=useState(0)
   const frame = useRef<HTMLIFrameElement>(null)
-  async function runTrial() {
-    setTesting(true); fail(''); setTrial(undefined); setVisible(false)
+  const pending = useRef<AbortController|null>(null)
+  const templateId=current?.id
+  const runTrial=useCallback(async(period?:{from:string;to:string})=>{
+    if(pending.current||busy||remote||!dept)return
+    const controller=new AbortController()
+    pending.current=controller
+    setTesting(true);fail('')
+    if(!period){setTrial(undefined);setVisible(false)}
     try {
-      const res = await fetch('/api/report/dynamic?' + new URLSearchParams({dept: dept || '', edit:'1', preview:'1'}), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet,code,html,ppt})})
+      const res = await fetch('/api/report/dynamic?' + new URLSearchParams({dept,edit:'1',preview:'1'}), {
+        method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:controller.signal,
+        body:JSON.stringify({sheet,code,html,ppt,templateId,...period})
+      })
       const data = await res.json()
-      if (!res.ok) throw Error(data.error || 'Chạy thử thất bại.')
-      setTrial(data); setVisible(true)
-    } catch(e) { fail(e instanceof Error ? e.message : String(e)) }
-    finally { setTesting(false) }
-  }
+      if(!res.ok)throw Error(data.error||'Chạy thử thất bại.')
+      if(!validReportDates(data.packet?.from,data.packet?.to))throw Error('Kỳ trả về của tập lệnh không hợp lệ.')
+      if(!controller.signal.aborted){setTrial(data);setVisible(true)}
+    } catch(e) {
+      if(!controller.signal.aborted){if(period)setFrameRevision(n=>n+1);fail((period?'Không tải được kỳ mới; giữ kết quả thử trước đó. ':'')+(e instanceof Error?e.message:String(e)))}
+    } finally {
+      if(pending.current===controller){pending.current=null;if(!controller.signal.aborted)setTesting(false)}
+    }
+  },[dept,remote,busy,sheet,code,html,ppt,templateId])
+  useEffect(()=>()=>{pending.current?.abort();pending.current=null},[])
+  useEffect(()=>{
+    if(!trial||!visible||remote)return
+    function receive(e:MessageEvent){
+      if(!frame.current||e.source!==frame.current.contentWindow||e.origin!=='null'||e.data?.type!=='ksnk:report-period'||pending.current||busy)return
+      const {from,to}=e.data
+      if(validReportDates(from,to)&&(from!==trial?.packet.from||to!==trial?.packet.to))void runTrial({from,to})
+    }
+    window.addEventListener('message',receive)
+    return()=>window.removeEventListener('message',receive)
+  },[trial,visible,remote,busy,runTrial])
+  const frameDocument=useMemo(()=>trial?reportDocument(trial.html,trial.packet):undefined,[trial])
   function changed() {
+    pending.current?.abort();pending.current=null;setTesting(false)
     setTrial(undefined); setVisible(false)
     mark()
     fail('')
@@ -178,10 +207,10 @@ export function ScriptEditor({
         </>
       )}
       {!remote && dept && <section>
-        <button type="button" onClick={runTrial}>{testing ? 'Đang chạy thử…' : 'Chạy thử'}</button>
+        <button type="button" onClick={()=>void runTrial()}>{testing ? 'Đang chạy thử…' : 'Chạy thử'}</button>
         <button type="button" disabled={!trial} onClick={() => setVisible(v => !v)}>{visible ? 'Ẩn xem trước' : 'Xem trước'}</button>
-        {trial && <p role="status">Code.gs chạy thành công · Tab: {trial.tab} · {trial.rows} dòng. Kiểm tra giao diện HTML bên dưới.</p>}
-        {trial && visible && <iframe ref={frame} title="Xem trước báo cáo" sandbox="allow-scripts" referrerPolicy="no-referrer" style={{width:'100%',minHeight:500,border:'1px solid #ddd'}} srcDoc={'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; form-action \'none\'; base-uri \'none\'"><script>window.REPORT_DATA='+JSON.stringify(trial.packet).replace(/</g,'\\u003c')+';window.KSNK={load:function(){}};</script>'+trial.html}/>}
+        {trial && <p role="status">Code.gs chạy thành công · Tab: {trial.tab} · {trial.rows} dòng · Kỳ đã tải: {trial.packet.from} – {trial.packet.to}. {testing?'Đang tải kỳ mới…':'Có thể đổi ngày trực tiếp trong Xem trước.'}</p>}
+        {trial && visible && <iframe key={frameRevision} ref={frame} title="Xem trước báo cáo" sandbox="allow-scripts" referrerPolicy="no-referrer" style={{width:'100%',minHeight:500,border:'1px solid #ddd'}} srcDoc={frameDocument}/>}
       </section>}
       <div className="program-footer">
         <label>

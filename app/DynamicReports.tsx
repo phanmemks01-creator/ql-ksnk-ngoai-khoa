@@ -20,6 +20,7 @@ import { activeDepartment } from '../lib/department-catalog'
 import { sourceMetrics } from '../lib/source-metrics'
 import './dynamic.css'
 import { ScriptEditor } from './TeamScripts'
+import {reportDocument} from '../lib/report-document'
 type Dept = { id: string; name: string }
 type Row = Record<string, any>
 async function request(args: Record<string, string> = {}, body?: unknown) {
@@ -821,25 +822,7 @@ function ItemView({
   )
 }
 
-export function reportDocument(
-  html: string,
-  packet: Packet & { data?: unknown },
-) {
-  const json = JSON.stringify(packet)
-    .replace(/</g, '\\u003c')
-    .replace(/>/g, '\\u003e')
-    .replace(/&/g, '\\u0026')
-  const head =
-    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\">"
-  return (
-    '<!doctype html>' +
-    head +
-    '<script>window.KSNK={load:(from,to)=>parent.postMessage({type:"ksnk:report-period",from,to},"*")};window.REPORT_DATA=' +
-    json +
-    '</script>' +
-    html.replace(/<\?!=?\s*json\s*\?>|<\?=\s*json\s*\?>/g, () => json)
-  )
-}
+export {reportDocument} from '../lib/report-document'
 
 function ReportLayout({ b, t }: { b: Block; t: Template }) {
   const rgb = [1, 3, 5].map(
