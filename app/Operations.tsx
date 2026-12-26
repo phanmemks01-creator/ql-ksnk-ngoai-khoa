@@ -78,15 +78,15 @@ export default function Operations({data,scope,period,query,theme,admin,mode,pac
  {other&&<small style={{color:scores[i].signal>0?'#07805d':scores[i].signal<0?'#c14024':undefined}}>Trước {scores[i].cells[2]} · {scores[i].cells[3]}</small>}</button>)}</div>
  {mode!=='improve'&&<button onClick={()=>expand(!expanded)}>{expanded?'Thu gọn chỉ số':'Xem đủ '+now.items.length+' chỉ số'}</button>}
  {selected>=0&&<section><h3>{now.items[selected].label} · {now.items[selected].rows.length} dòng</h3><Details key={selected} rows={now.items[selected].rows}/></section>}
- <div className="op-summary"><b>Nhận định trong kỳ</b><p>{now.text}</p><b>Đề xuất</b> · {now.action}</div>
+ 
  <small>Trạng thái tại thời điểm xem. Chờ duyệt và quá hạn có thể trùng nhóm công việc. Tỷ lệ đúng hạn chỉ tính trên các việc đã được phân loại. Còn {now.unclassified} việc hoàn thành chưa xác định đúng hay trễ hạn. Dấu — là chưa đủ dữ liệu.</small>
  <details open={mode==='improve'}><summary>Theo dõi chuyển tiếp và khắc phục · {now.urgent.length} quá hạn</summary>
  <h4>Khắc phục quá hạn</h4><Details rows={now.urgent}/><h4>Tồn tại trước kỳ còn mở</h4><Details rows={data.carryIssues||[]}/><h4>Công việc ngoài kỳ còn mở</h4><Details rows={data.carryTasks||[]}/></details>
  <details open={mode==='checks'}><summary>Pareto · {errors.length} tiêu chí chưa đạt {other?' · '+errors.filter(r=>old.has(r.key)).length+' tiêu chí cũng gặp ở kỳ đối chiếu':''}</summary>
  <p>Thứ tự theo số lỗi, không phản ánh mức độ ảnh hưởng. Cần xác minh từng trường hợp trước khi kết luận tái phạm.</p>
  {errors.map((r,i)=><div key={r.key} className="op-error">{i+1}. {r.code} · {r.label} {old.has(r.key)&&<b> · Gặp ở cả hai kỳ</b>}<div><meter min={0} max={100} value={r.share||0}/> {r.count} lượt · {format(r.share,'%')} · Tích lũy {format(r.cumulative,'%')}</div></div>)}</details>
- <details><summary>Nhận xét của người lập báo cáo</summary><textarea value={note} rows={3} maxLength={1400} placeholder="Bổ sung nội dung cần quyết định tại giao ban" onChange={e=>write(e.target.value)}/></details>
- {data.canExport&&<div className="op-tools"><button hidden id="op-launch" onClick={()=>{view(true);requestAnimationFrame(()=>document.getElementById('op-export')?.scrollIntoView({block:'center'}))}}/><button id="op-export" onClick={()=>{open(undefined);view(!preview||!!saved)}}>{preview&&!saved?'Đóng xem trước':'Xem trước 12 chương'}</button>
+ <details><summary>Ghi chú riêng cho bản điều hành</summary><textarea value={note} rows={3} maxLength={1400} placeholder="Bổ sung nội dung cần quyết định tại giao ban" onChange={e=>write(e.target.value)}/></details>
+ {data.canExport&&<div className="op-tools"><button hidden id="op-launch" onClick={()=>{view(true);requestAnimationFrame(()=>document.getElementById('op-export')?.scrollIntoView({block:'center'}))}}/><button id="op-export" onClick={()=>{open(undefined);view(!preview||!!saved)}}>{preview&&!saved?'Đóng xem trước':'Xem trước bản điều hành'}</button>
  {preview&&<>{['pptx','xlsx','docx'].map((ext,i)=><button key={ext} disabled={busy} onClick={()=>run(()=>download(ext))}>{['PowerPoint điều hành','Excel','Word'][i]}</button>)}<button onClick={()=>window.print()}>In / PDF</button></>}
  {admin&&<><button disabled={busy} onClick={()=>run(()=>archive())}>Lưu bản nháp mới</button><button disabled={busy} onClick={()=>run(()=>refresh())}>Lịch sử báo cáo</button></>}</div>}
  <p role="status">{busy?'Đang xử lý…':msg}</p>

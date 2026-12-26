@@ -139,7 +139,7 @@ export function actionSlides(deck:Deck,items:Finding[],scope:string,period:strin
  const tone=(f:Finding)=>f.state==='Rà soát'?'AE3848':f.state==='Theo dõi'?p.accent:'596D82'
  for(const f of items){
   const slide=sectionSlide(deck,f.title,scope,period,next())
-  label(slide,'Kết luận & phân tích',.7,2.14,8,.36,16,p.blue,true)
+  label(slide,'Nhận xét chuyên môn',.7,2.14,8,.36,16,p.blue,true)
   label(slide,f.state,9.9,2.14,2.7,.36,14,tone(f),true,'right')
   label(slide,f.result,.7,2.58,11.9,.57,20,p.base,true)
   label(slide,f.analysis,.7,3.18,11.9,.76,16,ink)
@@ -157,7 +157,7 @@ export function actionSlides(deck:Deck,items:Finding[],scope:string,period:strin
  const urgent=items.filter(f=>f.state==='Rà soát'),missing=items.filter(f=>f.state==='Chưa đánh giá')
  const queue=urgent.length?urgent:missing.length?missing:items
  for(let j=0;j<queue.length;j+=4){
-  const s=sectionSlide(deck,'Kết luận giao ban và theo dõi khắc phục',scope,period,next())
+  const s=sectionSlide(deck,j===0?'Kết luận và kiến nghị':'Theo dõi khắc phục · tiếp theo',scope,period,next())
   label(s,items.length+' mục đã chọn   /   '+urgent.length+' cần rà soát   /   '+missing.length+' chưa đánh giá   /   '+(items.length-urgent.length-missing.length)+' theo dõi',.74,2.12,11.8,.4,16,p.base,true)
   queue.slice(j,j+4).forEach((f,i)=>{
    const y=2.65+i*.94

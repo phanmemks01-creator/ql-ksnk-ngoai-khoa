@@ -35,7 +35,7 @@ export function briefSlides(deck:Pptx,items:ChecklistBrief[],scope:string,period
    s.addText(String(k),{x,y:2.18,w:2.27,h:.36,fontSize:12,color:'436184',align:'center',fill:{color:'EDF5FC'}})
    s.addText(String(v),{x,y:2.54,w:2.27,h:.52,fontSize:20,bold:true,color:i===3&&b.errors?'BD3342':i===2?'15734B':'1769E0',align:'center',fill:{color:'EDF5FC'},fit:'shrink'})
   })
-  ;[['Kết luận',b.conclusion],['Kiến nghị và hướng khắc phục',b.recommendation]].forEach(([k,v],i)=>{
+  ;[['Nhận xét phiếu',b.conclusion],['Kiến nghị và hướng khắc phục',b.recommendation]].forEach(([k,v],i)=>{
    const y=3.23+1.6*i
    s.addText(k,{x:.78,y,w:11.6,h:.35,fontSize:16,color:i?'067966':'144D85',bold:true})
    s.addText(v,{x:.78,y:y+.36,w:11.65,h:1.18,fontSize:15,fit:'shrink',valign:'top',color:'1B3556'})

@@ -144,8 +144,8 @@ function addTablePages(pptx:any,heading:string,scope:string,period:string,table:
  tablePages(pptx,heading,scope,period,arranged.columns,arranged.rows,inc,table.rows.length)
  return Math.max(0,table.rows.length-rows.length)
 }
-export default function ScreenReportExport({view='combined',series=[],briefs=[],matrixIds=[],packet,planRef,findings=[],root,regions,scope,period,canExport,progress,summary,theme,setTheme}:{
- view?:View;series?:Series[];briefs?:ChecklistBrief[];matrixIds?:number[];packet?:import("../lib/team-script").Packet;planRef?:RefObject<SlidePlan|null>;findings?:Finding[];root:RefObject<HTMLDivElement|null>;regions:Region[];scope:string;period:string;canExport:boolean;progress:ProgressRow[];summary:Record<string,number>;theme:ThemeKey;setTheme:(value:ThemeKey)=>void
+export default function ScreenReportExport({view='combined',remark='',series=[],briefs=[],matrixIds=[],packet,planRef,findings=[],root,regions,scope,period,canExport,progress,summary,theme,setTheme}:{
+ view?:View;remark?:string;series?:Series[];briefs?:ChecklistBrief[];matrixIds?:number[];packet?:import("../lib/team-script").Packet;planRef?:RefObject<SlidePlan|null>;findings?:Finding[];root:RefObject<HTMLDivElement|null>;regions:Region[];scope:string;period:string;canExport:boolean;progress:ProgressRow[];summary:Record<string,number>;theme:ThemeKey;setTheme:(value:ThemeKey)=>void
 }){
  const plan=planRef?.current
  const [withTeam,setTeam]=useState(view==='combined')
@@ -260,11 +260,15 @@ export default function ScreenReportExport({view='combined',series=[],briefs=[],
    if(photoWarnings.length){const s=sectionSlide(pptx,'MINH CHỨNG CHƯA TẢI ĐƯỢC',scope,period,next());write(s,'Có '+photoWarnings.length+' ảnh không thể đưa vào PowerPoint.',.8,2.45,11.7,.45,21,RED,true);photoWarnings.slice(0,5).forEach((warning,i)=>write(s,warning,.85,3.1+i*.58,11.5,.48,13,GREY));}
    if(includeTables)briefSlides(pptx,included,scope,period,next)
    const decisions=findings.filter(f=>selectedIds.has(f.id))
-   if(includeTables)actionSlides(pptx,decisions,scope,period,next)
+   if(includeTables&&remark.trim())for(let i=0;i<remark.length;i+=600){
+    const opinion=sectionSlide(pptx,'Ý kiến giao ban đã lưu',scope,period,next())
+    opinion.addText(remark.slice(i,i+600),{x:.8,y:2.4,w:11.7,h:4.3,fontSize:16,color:INK,fit:'shrink'})
+   }
    if(includeTables&&extra?.notes.trim()){
     const note=sectionSlide(pptx,'Ghi chú của người lập báo cáo',scope,period,next())
     note.addText(extra.notes.trim(),{x:.82,y:2.31,w:11.56,h:4.32,fontSize:17,color:INK,fit:'shrink'})
    }
+   if(includeTables)actionSlides(pptx,decisions,scope,period,next)
    if(pages===2)throw Error('Chưa có số liệu phù hợp với các mục đã chọn.')
    if(includeTables&&!decisions.length&&includeOverview&&selectedIds.has('overview')){
     const conclusion=sectionSlide(pptx,'Nhận xét và kết luận',scope,period,next())
@@ -303,6 +307,7 @@ export default function ScreenReportExport({view='combined',series=[],briefs=[],
     <div className="report-export-pick-actions"><button type="button" className="edit-btn" onClick={()=>{setChosenRegions(null);setPreview(false)}} disabled={busy}>Chọn tất cả</button><button type="button" className="filter-reset" onClick={()=>{setChosenRegions([]);setPreview(false)}} disabled={busy}>Bỏ chọn</button></div>
     {regions.map(r=><label key={r.id}><input type="checkbox" checked={selectedIds.has(r.id)} disabled={busy} onChange={e=>{const next=new Set(selectedIds);if(e.target.checked)next.add(r.id);else next.delete(r.id);setChosenRegions([...next]);setPreview(false);setExcludedCharts([]);setExcludedPhotos([])}}/> {r.label}</label>)}
    </div></details>
+   {includeCharts&&<details><summary>Biểu đồ có thể chỉnh sửa trong PowerPoint</summary>{series.filter(s=>selectedIds.has(s.id)).map(s=><p key={s.id}>{s.title} · {s.values.length} nhóm</p>)}</details>}
    <p>Chế độ đang xem · {view==='charts'?'Biểu đồ':view==='details'?'Chi tiết':'Tổng hợp'}</p>
    <label>Chế độ trình chiếu<select value={mode} onChange={e=>{const next=e.target.value as ExportMode;setMode(next);setIncludeTables(view!=='charts'&&next==='detailed')}} disabled={busy}><option value="summary">Giao ban nhanh</option><option value="detailed">Chi tiết kèm phụ lục</option></select></label>
    <label>Bố cục ảnh trên slide<select value={photoLayout} disabled={busy||!includePhotos} onChange={e=>setPhotoLayout(Number(e.target.value) as 1|2|4)}><option value={1}>1 ảnh lớn</option><option value={2}>2 ảnh cân đối</option><option value={4}>4 ảnh dạng lưới</option></select></label>

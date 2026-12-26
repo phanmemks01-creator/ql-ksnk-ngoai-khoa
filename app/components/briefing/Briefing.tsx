@@ -11,16 +11,16 @@ export function ViewBar({value,change}:{value:View;change:(v:View)=>void}){
  {([['combined','Tổng hợp',LayoutDashboard],['charts','Biểu đồ',ChartColumn],['details','Chi tiết',Table2]] as const).map(([key,label,Icon])=><button type="button" key={key} aria-pressed={key===value} onClick={()=>change(key)}><Icon size={16}/>{label}</button>)}</div>
  <button type="button" onClick={e=>{const root=e.currentTarget.closest('.report-screen');if(document.fullscreenElement)void document.exitFullscreen();else if(root?.requestFullscreen)void root.requestFullscreen().catch(()=>alert('Trình duyệt không hỗ trợ toàn màn hình.'));else alert('Trình duyệt không hỗ trợ toàn màn hình.')}}>{full?<Minimize2 size={16}/>:<Maximize2 size={16}/>}{full?'Thu nhỏ':'Trình chiếu'}</button></div>
 }
-export function Conclusions({items}:{items:Finding[]}){
+export function Conclusions({items,children}:{items:Finding[];children:React.ReactNode}){
  return <section className="panel-card bg-end"><h3>Kết luận và kiến nghị</h3>
  <p>{items.filter(x=>x.state==='Rà soát').length} mục cần rà soát · {items.filter(x=>x.state==='Chưa đánh giá').length} mục chưa đánh giá</p>
- {items.map(f=><details key={f.id}><summary><b>{f.title}</b> · {f.result}</summary><p>{f.analysis}</p><p><strong>Đề xuất</strong> · {f.action}</p><small>{f.owner} · {f.when} · {f.proof}</small></details>)}</section>
+ {items.map(f=><details key={f.id}><summary><b>{f.title}</b> · {f.result}</summary><p>{f.analysis}</p><p><strong>Đề xuất</strong> · {f.action}</p><small>{f.owner} · {f.when} · {f.proof}</small></details>)}{children}</section>
 }
 export type Series={id:string;title:string;labels:string[];values:number[]}
-export function Plots({series}:{series:Series[]}){
- return <div className="bg-plots">{series.map(s=><Plot key={s.id} item={s}/>)}</div>
+export function Plots({series,detail}:{series:Series[];detail:(id:string)=>void}){
+ return <div className="bg-plots">{series.map(s=><Plot key={s.id} item={s} detail={detail}/>)}</div>
 }
-function Plot({item}:{item:Series}){
+function Plot({item,detail}:{item:Series;detail:(id:string)=>void}){
  const ref=useRef<HTMLDivElement>(null)
  const [pick,setPick]=useState<number>()
  const [large,zoom]=useState(false)
@@ -45,7 +45,7 @@ function Plot({item}:{item:Series}){
       yAxis:{type:'category',inverse:true,data:data.labels,axisLabel:{width:125,overflow:'truncate',color:'#3e526d'}},
       xAxis:{type:'value',minInterval:1,splitLine:{lineStyle:{color:'#e4ecf6'}}},
       dataZoom:data.labels.length>8?[{type:'slider',yAxisIndex:0,startValue:0,endValue:7,width:12,right:3}]:[],
-      series:[{type:'bar',barMaxWidth:25,data:data.values.map((value,i)=>({value,itemStyle:{color:['#2563eb','#0d9488','#d97706','#dc2626'][i%4],borderRadius:[0,5,5,0]}})),label:{show:true,position:'right'}}]})
+      series:[{type:'bar',barMaxWidth:25,data:data.values.map((value,i)=>({value,itemStyle:{color:/quá hạn|chưa đạt/i.test(data.labels[i])?'#dc2626':/hoàn thành|đã xong/i.test(data.labels[i])?'#16a34a':'#2563eb',borderRadius:[0,5,5,0]}})),label:{show:true,position:'right'}}]})
      chart.on('click',p=>setPick(p.dataIndex))
     }).catch(()=>{if(!dead)fail(true)})
   })
@@ -54,5 +54,5 @@ function Plot({item}:{item:Series}){
  },[signature])
  return <article className={large?'wide':''}><header><strong>{item.title}</strong><button type="button" aria-label={large?'Thu nhỏ':'Phóng to'} onClick={()=>zoom(!large)}>{large?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button></header>
  {error?<p>Không tải được biểu đồ. Hãy mở Chi tiết.</p>:<div ref={ref} style={{height:large?460:260}}/>}
- {pick!==undefined&&<p role="status">{item.labels[pick]} · {item.values[pick]}</p>}</article>
+ {pick!==undefined&&<p role="status">{item.labels[pick]} · {item.values[pick]} <button type="button" onClick={()=>detail(item.id)}>Mở bảng chi tiết →</button></p>}</article>
 }
