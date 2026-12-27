@@ -1,5 +1,6 @@
 'use client'
 import {useState,useEffect,useMemo,useRef} from 'react'
+import './overview-dashboard.css'
 import dynamic from 'next/dynamic'
 import {motion} from 'framer-motion'
 import {Moon,Sun,CalendarDays,ArrowUpRight,ListChecks,ChartColumn,Clock3} from 'lucide-react'
@@ -96,18 +97,8 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  const result=query.data||[]
  const personal=result.find(x=>feed.code&&x.staffId===feed.code)
  if(!sample&&(feed.error||!feed.ready))return <p role="status">{feed.error||'Đang tải công việc…'}</p>
- return <motion.section className="nk-hub" initial={{opacity:0}} animate={{opacity:1}} transition={{duration:.16}}>
- {!sample&&team&&<section className="hub-panel daily115"><h3>Giám sát và cảnh báo hôm nay · {fmt(day)}</h3>
- <p>{daily.data?.rows.length??'—'} phiếu giám sát · {activeToday?.length??'—'} cảnh báo cần xử lý có ngày hôm nay</p>
- {daily.isError&&<p role="status">{daily.error.message}</p>}
- <div>{teamNames.map(n=>{
- const nc=daily.data?.rows.filter(x=>x.department===n).length
- const na=activeToday?.filter(x=>x.department===n)
- return <details key={n}><summary>{n}<strong>{nc??'—'} phiếu</strong><span className={na?.length?'hot':''}>{na?.length??'—'} cảnh báo</span></summary>
- {na?.map((x,i)=><p key={i}>{x.title} · {x.level}</p>)}
- {daily.data&&<MonthlyBreakdown period="Hôm nay" kind="Giám sát" rows={daily.data.rows.filter(x=>x.department===n)}/>}</details>
- })}</div></section>}
- <div className="hub-line"><div><small>{manager?'QUẢN LÝ KHOA':team?'PHỤ TRÁCH TỔ':'CÁ NHÂN'} · {fmt(day)}</small><h2>{person===who?'Việc của tôi':'Công việc được phân quyền'}</h2></div>
+ return <motion.section className="nk-hub nk-board" initial={{opacity:0}} animate={{opacity:1}} transition={{duration:.16}}>
+ <div className="hub-line"><div><small>{manager?'QUẢN LÝ KHOA':team?'PHỤ TRÁCH TỔ':'CÁ NHÂN'} · {fmt(day)}</small><h2>{person===who?'Tổng quan cá nhân':dept?'Tổng quan · '+dept:'Tổng quan công việc'}</h2></div>
  <Button variant="outline" size="icon" aria-label="Đổi chế độ sáng tối" onClick={()=>{localStorage.setItem('nk.mode',dark?'light':'dark');theme(!dark)}}>{dark?<Sun size={18}/>:<Moon size={18}/>}</Button></div>
  <div className="hub-tools">
  <select aria-label="Thời gian" value={period} onChange={e=>{range(e.target.value);select('Tổng công việc')}}>{['Hôm nay','Tuần này','Tháng này','Khoảng ngày','Tất cả'].map(k=><option key={k}>{k}</option>)}</select>
@@ -119,6 +110,16 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <p>{invalid?'Vui lòng chọn lại khoảng ngày.':from?'Theo hạn hoàn thành từ '+fmt(from)+' đến '+fmt(to):'Toàn bộ thời gian'} · Sắp đến hạn luôn tính 3 ngày tới, kể cả ngoài kỳ</p>
  <div className="hub-cards" data-review={review}>{groups.filter(g=>sets[g]).map(g=><button key={g} style={{'--accent':colors[groups.indexOf(g)]} as React.CSSProperties} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}><span>{g}</span><b>{sets[g].length}</b><ArrowUpRight size={15}/></button>)}</div>
  <div className="hub-tools">{['Quá hạn kỳ trước','Chưa đặt hạn','Nhắc việc','Mới giao'].map(g=><button key={g} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}>{g==='Mới giao'?'Mới giao · 7 ngày':g==='Nhắc việc'?'Nhắc việc cá nhân':g} <b>{sets[g].length}</b></button>)}</div>
+ {!sample&&team&&<section className="hub-panel daily115"><h3>Giám sát và cảnh báo hôm nay · {fmt(day)}</h3>
+ <p className="daily115-counts"><span><b>{daily.data?.rows.length??'—'}</b> phiếu giám sát</span><span><b>{activeToday?.length??'—'}</b> cảnh báo cần xử lý</span></p>
+ {daily.isError&&<p role="status">{daily.error.message}</p>}
+ <div className="daily115-teams">{teamNames.map(n=>{
+ const nc=daily.data?.rows.filter(x=>x.department===n).length
+ const na=activeToday?.filter(x=>x.department===n)
+ return <details key={n}><summary>{n}<strong>{nc??'—'} phiếu</strong><span className={na?.length?'hot':''}>{na?.length??'—'} cảnh báo</span></summary>
+ {na?.map((x,i)=><p key={i}>{x.title} · {x.level}</p>)}
+ {daily.data&&<MonthlyBreakdown period="Hôm nay" kind="Giám sát" rows={daily.data.rows.filter(x=>x.department===n)}/>}</details>
+ })}</div></section>}
  <div className="insights-grid">
  <section className="hub-panel">
   <h3><ChartColumn size={18}/> Cơ cấu công việc</h3>

@@ -19,7 +19,7 @@ function rowHeight(item:Card['items'][number]){
 }
 function noteHeight(note:string){return note.trim().length? .20+.23*Math.ceil(note.length/93):0}
 function height(c:Card){
- return .90+(c.mix?.length? .48:0)+c.items.reduce((h,a)=>h+rowHeight(a),0)+noteHeight(c.note)
+ return .90+(c.headline?1.38:0)+(c.mix?.length? .48:0)+c.items.reduce((h,a)=>h+rowHeight(a),0)+noteHeight(c.note)
 }
 export function pagesOf(cards:Card[]){
  const pages:Card[][]=[]
@@ -49,7 +49,7 @@ export function pagesOf(cards:Card[]){
   })
   let index=0
   do{
-   const part:Card={...c,items:[],title:c.title+(index?' · tiếp theo':''),note:'',mix:index?[]:c.mix}
+   const part:Card={...c,headline:index?undefined:c.headline,items:[],title:c.title+(index?' · tiếp theo':''),note:'',mix:index?[]:c.mix}
    while(items.length&&height(part)+rowHeight(items[0])<=room){
     if(items.length===1&&part.items.length&&height(part)+rowHeight(items[0])+noteHeight(notes[0]||'')>room)break
     part.items.push(items.shift()!)
@@ -89,6 +89,22 @@ export function drawDeck(ppt:Pptx,pages:Card[][],scope:string,period:string){
    label(c.badge,11.5,y,1.48,.42,18,c.color||blue,true,'right')
    label(c.summary,.35,y+.43,12.6,.29,12,grey)
    y+=.77
+   if(c.headline){
+    const d=c.headline
+    const stats=[
+     ['Hoàn thành',d.progress,d.done+'/'+d.total+' công việc'],
+     ['Tiến độ',d.doing+' đang làm',d.pending+' chưa bắt đầu · '+d.overdue+' quá hạn'],
+     ['Giám sát',(d.forms??'—')+' phiếu','Đạt '+d.rate+' · '+(d.warnings??'—')+' loại lỗi cảnh báo']
+    ]
+    stats.forEach(([title,value,caption],i)=>{
+     const x=.36+i*4.24
+     box(x,y,4.08,1.21,'EDF4FD')
+     label(title,x+.14,y+.06,3.8,.25,13,navy,true)
+     label(value,x+.14,y+.32,3.8,.44,21,i===0?'078362':blue,true)
+     label(caption,x+.14,y+.81,3.8,.28,12,grey)
+    })
+    y+=1.38
+   }
    if(c.plot){
     const {labels,values,name,type,threshold}=c.plot
     const unit=12.3/values.length

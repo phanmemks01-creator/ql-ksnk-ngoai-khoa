@@ -3,7 +3,7 @@ import type {Finding} from './report-actions'
 type Row=Record<string,any>
 export type Item={label:string;detail:string;ratio?:number;color?:string;alert?:boolean}
 export type Plot={type:'bar'|'line';name:string;values:number[];labels:string[];threshold?:number}
-export type Card={plot?:Plot;period?:string;id:string;code:string;title:string;badge:string;color?:string;summary:string;mix?:Item[];completion?:number;items:Item[];note:string;original:string;saved?:Row;region:string;empty?:boolean;layout?:Layout;rows?:Item[]}
+export type Card={headline?:import('./meeting-snapshot').Snapshot;plot?:Plot;period?:string;id:string;code:string;title:string;badge:string;color?:string;summary:string;mix?:Item[];completion?:number;items:Item[];note:string;original:string;saved?:Row;region:string;empty?:boolean;layout?:Layout;rows?:Item[]}
 export type Layout='bars'|'table'|'both'
 export function displayCard(c:Card,layout:Layout):Card{
  if(!c.rows)return c

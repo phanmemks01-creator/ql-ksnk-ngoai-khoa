@@ -7,6 +7,8 @@ import {CpuSettings} from './CpuNotice'
 import {finding,type Topic} from '../lib/report-actions'
 import {Board,Note,CompactExport,StylePicker} from './components/briefing/Meeting'
 import {makeCards,displayCard,type Layout,type Card} from '../lib/meeting-cards'
+import {snapshot} from '../lib/meeting-snapshot'
+import {Metrics} from './components/briefing/Metrics'
 import {performanceCards} from '../lib/meeting-performance'
 import {ViewBar,type Series,type View} from './components/briefing/Briefing'
 import {readPressure,backgroundDelay} from '../lib/load-policy';
@@ -861,7 +863,9 @@ function ScriptReportsView({mode,payload,requestedScope,onCreate,onEdit,onRemove
  const chooseStyle=(id:string,v:Layout)=>setLayouts(old=>({...old,[id]:v}))
  const cards=makeCards(analysisData,insights,selectedMatrixCodes===null?matrices:visibleMatrices,windowTitle).map(c=>displayCard(c,layouts[c.id]??(view==='charts'?'bars':c.id==='kpi'||view==='details'?'both':'bars')))
  const kpiCard=cards.find(c=>c.id==='kpi')
+ const headline=snapshot(recordArray(payload.tasks),summary)
  const exportCards:Card[]=cards.map(c=>{
+  if(c.id==='overview')return {...c,headline}
   if(view==='charts'&&c.mix?.length)return {...c,items:[]}
   if(c.id!=='tasks')return c
   const list=view==='details'?taskRows:analysisData.tasks
@@ -904,6 +908,7 @@ function ScriptReportsView({mode,payload,requestedScope,onCreate,onEdit,onRemove
   </header>
   {filterBar}
   {mode!=='design'&&<ViewBar value={view} change={setView}/>}
+  {ready&&mode!=='design'&&<Metrics key={stamp} data={headline}/>}
   {error&&<div className="error-box" role="alert">{error}</div>}
   {loading&&<div className="report-loading" role="status">Đang tải báo cáo…</div>}
   {ready&&!payload.canExport&&<p className="muted">Tài khoản chưa được cấp quyền xuất báo cáo.</p>}

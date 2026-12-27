@@ -1,4 +1,5 @@
 'use client'
+import {Metrics} from './Metrics'
 import {useState} from 'react'
 import {ArrowRight,Download,PencilLine,ChevronLeft,ChevronRight} from 'lucide-react'
 import type {Card,Layout} from '../../../lib/meeting-cards'
@@ -26,7 +27,7 @@ export function StylePicker({card,change}:{card:Card;change:(id:string,v:Layout)
 }
 function Panel({card,save,open,charts,change}:{change?:(id:string,v:Layout)=>void;charts?:boolean;card:Card;save?:Save;open?:(c:Card)=>void}){
  return <article className={card.id==='overview'?'mc-card mc-overview':'mc-card'}><header><h4>{card.title}</h4><b style={{color:'#'+(card.color||'18447F')}}>{card.badge}</b></header>
- <p>{card.period&&<b>{card.period} · </b>}{card.summary}</p>
+ {card.headline&&<Metrics data={card.headline}/>}<p>{card.period&&<b>{card.period} · </b>}{card.summary}</p>
  {change&&card.rows&&<StylePicker card={card} change={change}/>}
  {card.region==='matrix'&&card.items.some(a=>a.ratio!=null)&&<h5>Tỷ lệ đạt theo khu vực</h5>}
  <div className="mc-lines">
@@ -46,15 +47,9 @@ function Panel({card,save,open,charts,change}:{change?:(id:string,v:Layout)=>voi
 }
 export function Board({register,cards,save,open,period,scope,charts,change}:{register:React.ReactNode;change?:(id:string,v:Layout)=>void;charts:boolean;cards:Card[];save:Save;open:(c:Card)=>void;period:string;scope:string}){
  const [empty,expand]=useState(false)
- const overview=cards.find(c=>c.id==='overview'),tasks=cards.find(c=>c.id==='tasks')
- const checks=overview?.items.find(x=>x.label==='Phiếu giám sát')
  const visible=cards.filter(c=>empty||!c.empty||c.saved)
  return <section className="mc-wrap">
  <div className="mc-brand"><b>115</b><div><strong>BỆNH VIỆN NGOẠI KHOA 115 NGHỆ AN</strong><small>Khoa Kiểm soát nhiễm khuẩn</small></div><div><strong>{scope}</strong><small>{period}</small></div></div>
- {overview&&<div className="gb-metrics">
- <button type="button" onClick={()=>open(overview)}><b>Hoàn thành</b><strong>{overview.badge}</strong><small>{overview.summary}</small></button>
- {tasks&&<button type="button" onClick={()=>open(tasks)}><b>Tiến độ</b><div className="mc-track">{tasks.mix?.map(a=><span key={a.label} style={{flex:a.ratio,background:'#'+a.color}}/>)}</div><small>{tasks.mix?.map(a=>a.detail.split(' · ')[0]+' '+a.label.toLowerCase()).join(' · ')||'Chưa phát sinh'}</small></button>}
- {checks&&<div><b>Giám sát</b><strong>{checks.detail} phiếu</strong><small>{overview.items.filter(a=>a!==checks).map(a=>a.label+' '+a.detail).join(' · ')}</small></div>}</div>}
  <div className="mc-grid">{visible.map(card=>card.id==='overview'?<Note key={card.id} card={card} save={save}/>:card.id==='tasks'&&!charts?<article className="mc-card" key={card.id}>{register}<Note card={card} save={save}/><button className="mc-go" type="button" onClick={()=>open(card)}>Xem chi tiết và cập nhật →</button></article>:<Panel key={card.id} change={change} card={card} charts={charts} save={save} open={open}/>)}</div>
  {!visible.length&&<p>Chưa có số liệu cho nội dung đã chọn.</p>}
  {cards.some(c=>c.empty&&!c.saved)&&<button type="button" onClick={()=>expand(!empty)}>{empty?'Ẩn mục trống':'Hiện mục chưa có số liệu'}</button>}
