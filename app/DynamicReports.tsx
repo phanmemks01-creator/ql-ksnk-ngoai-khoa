@@ -261,7 +261,7 @@ export function DynamicPanel({
       {error || (!list.length ? 'Chưa có bộ phận phù hợp.' : '')}
       {list.map((d) => (
         <div key={d.id}>
-          {!department && list.length>1 && (
+          {!data.summaryCharts && !department && list.length>1 && (
             <button type="button" className="gb-team" aria-expanded={opened.includes(d.id)}
               onClick={() =>
                 set(
@@ -274,7 +274,7 @@ export function DynamicPanel({
               {opened.includes(d.id) ? 'Thu gọn' : 'Mở'} · {d.name}
             </button>
           )}
-          {(department || list.length===1 || opened.includes(d.id)) && (
+          {(data.summaryCharts || department || list.length===1 || opened.includes(d.id)) && (
             <Group
               key={revisions[d.id] || 0}
               {...{ d, from, to, data, query, records:visibleRecords, update, generalReady }}
@@ -330,6 +330,7 @@ function Group({
         if (t.kind === 'web')
           return (
             <ProgramView
+              always={!!data.summaryCharts}
               key={id}
               t={t}
               d={d}
@@ -354,12 +355,14 @@ function Group({
 }
 type ProgramResult = Packet & { data?: unknown }
 function ProgramView({
+  always,
   t,
   d,
   rev,
   record,
   update,
 }: {
+  always:boolean
   t: Item
   d: Dept
   rev: number
@@ -506,7 +509,7 @@ function ProgramView({
       )}
       {view &&
         !view.html &&
-        view.packet.blocks.map((b, i) => <ReportLayout key={i} b={b} t={t} />)}
+        view.packet.blocks.map((b, i) => <ReportLayout key={i} b={b} t={t} always={always} />)}
       {error && (
         <div role="alert">
           <p>{error}</p>
@@ -608,6 +611,12 @@ function ItemView({
     invalidate(true)
     say('')
   }
+  const autoStarted=useRef(false)
+  useEffect(()=>{
+    if(!data.summaryCharts||autoStarted.current||record||dirty||busy||!period.from||t.kind==='manual'||t.formula.includes('y'))return
+    const timer=window.setTimeout(()=>{autoStarted.current=true;void read()},50)
+    return ()=>window.clearTimeout(timer)
+  },[data.summaryCharts,record,dirty,busy,period.from,t.kind,t.formula])
   async function read() {
     clearResult()
     lock(true)
@@ -820,7 +829,7 @@ function ItemView({
               {record.blocks.map((b, i) => (
                 <article key={i}>
                   <b>{b.title}</b>
-                  <ReportLayout b={b} t={t} />
+                  <ReportLayout b={b} t={t} always={data.summaryCharts} />
                   <p>{b.analysis}</p>
                   <p>{b.action}</p>
                 </article>
@@ -835,7 +844,7 @@ function ItemView({
 
 export {reportDocument} from '../lib/report-document'
 
-function ReportLayout({ b, t }: { b: Block; t: Template }) {
+function ReportLayout({ b, t, always=false }: { b: Block; t: Template; always?: boolean }) {
   const rgb = [1, 3, 5].map(
     (i) => Number.parseInt(t.accent.slice(i, i + 2), 16) / 255,
   )
@@ -843,12 +852,12 @@ function ReportLayout({ b, t }: { b: Block; t: Template }) {
     v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
   )
   const ink = 0.2126 * r + 0.7152 * g + 0.0722 * blue > 0.179 ? '#000' : '#fff'
-  const chart = b.chart && t.placement !== 'hidden' && (
+  const chart = b.chart && (always || t.placement !== 'hidden') && (
     <Trend b={b} color={t.accent} />
   )
   return (
     <>
-      {t.placement === 'before' && chart}
+      {(always||t.placement === 'before') && chart}
       <div style={{ overflowX: 'auto' }}>
         <table style={{ minWidth: b.columns.length * 98 }}>
           <thead>
@@ -871,7 +880,7 @@ function ReportLayout({ b, t }: { b: Block; t: Template }) {
           </tbody>
         </table>
       </div>
-      {t.placement !== 'before' && chart}
+      {!always&&t.placement !== 'before' && chart}
     </>
   )
 }

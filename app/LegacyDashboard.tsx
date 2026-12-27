@@ -10,7 +10,7 @@ import {makeCards,displayCard,type Layout,type Card} from '../lib/meeting-cards'
 import {snapshot} from '../lib/meeting-snapshot'
 import {Metrics} from './components/briefing/Metrics'
 import {performanceCards} from '../lib/meeting-performance'
-import {ViewBar,type Series,type View} from './components/briefing/Briefing'
+import {Plots,ViewBar,type Series,type View} from './components/briefing/Briefing'
 import {readPressure,backgroundDelay} from '../lib/load-policy';
 
 import dynamic from 'next/dynamic'
@@ -908,8 +908,11 @@ function ScriptReportsView({mode,payload,requestedScope,onCreate,onEdit,onRemove
   </header>
   {filterBar}
   {mode!=='design'&&<ViewBar value={view} change={setView}/>}
-  {showPrivate&&<div hidden={view!=='combined'&&!['team','all','overview','design'].includes(mode)}><DynamicPanel extra={ready&&payload.canExport&&packet?.blocks.length?<details className="gb-export"><summary>Xem trước và xuất PowerPoint · Hiệu suất</summary><CompactExport key={stamp+JSON.stringify(packet.blocks.map(b=>[b.title,b.reportPeriod]))} cards={performanceCards(packet.blocks)} period={displayPeriod(period)} scope={scope}/></details>:null} key={'dyn'+scopeStamp} data={payload} query={paramsFor('reports',payload.filters)} generalReady={ready} change={packet=>setCustom({scopeStamp,packet})}/></div>}
+  {showPrivate&&<div hidden={view!=='combined'&&!['team','all','overview','design'].includes(mode)}><DynamicPanel extra={ready&&payload.canExport&&packet?.blocks.length?<details className="gb-export"><summary>Xem trước và xuất PowerPoint · Hiệu suất</summary><CompactExport key={stamp+JSON.stringify(packet.blocks.map(b=>[b.title,b.reportPeriod]))} cards={performanceCards(packet.blocks)} period={displayPeriod(period)} scope={scope}/></details>:null} key={'dyn'+scopeStamp} data={{...payload,summaryCharts:view==='combined'&&mode!=='design'}} query={paramsFor('reports',payload.filters)} generalReady={ready} change={packet=>setCustom({scopeStamp,packet})}/></div>}
   {ready&&mode!=='design'&&<Metrics key={stamp} data={headline}/>}
+  {ready&&mode!=='design'&&view==='combined'&&<section className="summary-charts115" aria-label="Biểu đồ tổng hợp">
+    {series.length?<Plots series={series} detail={id=>{const c=cards.find(item=>item.region===id||item.id===id);if(c)detail(c);else{setView('details');requestAnimationFrame(()=>reportRoot.current?.querySelector('[data-report-region="'+id+'"]')?.scrollIntoView({block:'start'}))}}}/>:<p className="muted">Chưa có dữ liệu để vẽ biểu đồ cho các mục đã chọn trong kỳ.</p>}
+  </section>}
   {error&&<div className="error-box" role="alert">{error}</div>}
   {loading&&<div className="report-loading" role="status">Đang tải báo cáo…</div>}
   {ready&&!payload.canExport&&<p className="muted">Tài khoản chưa được cấp quyền xuất báo cáo.</p>}
