@@ -103,6 +103,13 @@ function Desk({manager,menu=defaultMenu,name,alerts,alertError,onOpen,sample}:Pr
  'Ưu tiên cao':context.filter(urgent),'Hạn trong 3 ngày tới':context.filter(x=>!done(x)&&due(x)>day&&due(x)<=move(day,3))}
  const sets:Record<string,Item[]>={...focus,'Việc hôm nay':now,'Nhắc việc của tôi':reminders,'Chưa đặt hạn':context.filter(x=>!done(x)&&!due(x)),'Mới giao · 7 ngày':context.filter(x=>date(x.assigned)>=move(day,-6)&&date(x.assigned)<=day)}
  states.forEach((k,i)=>sets[k]=scope.filter(x=>!i||phase(x)===i))
+ const series=new Map<string,Item[]>()
+ for(const x of scope){const d=due(x);if(!d)continue
+ const grain=period==='Tất cả'?d.slice(0,4):(a&&b&&Date.parse(b)-Date.parse(a)>91*86400000)?d.slice(0,7):d
+ if(!series.has(grain))series.set(grain,[])
+ series.get(grain)!.push(x)}
+ const points=[...series.keys()].sort().map(d=>{const rows=series.get(d)!,label=d.length===10?fmt(d):d.split('-').reverse().join('/'),k='Hạn '+label;sets[k]=rows;return {k,label,total:rows.length,complete:rows.filter(done).length}})
+ const peak=Math.max(1,...points.map(p=>p.total))
  const current=sets[panel]||[]
  const view=(k:string)=>{setPanel(k);setLimit(8);requestAnimationFrame(()=>document.getElementById('ks-detail')?.scrollIntoView({block:'nearest'}))}
  const reset=()=>{setPanel('');setLimit(8);setReports(false)}
@@ -126,6 +133,7 @@ function Desk({manager,menu=defaultMenu,name,alerts,alertError,onOpen,sample}:Pr
  {valid&&<><div className="ks-stats">{states.map(k=>stat(k,sets[k].length,()=>view(k)))}</div>
  <div className="ks-line"><strong>Tiến độ hoàn thành</strong><b>{percent(sets[states[1]].length,scope.length)}</b></div>
  <div className="ks-track">{states.slice(1).map((k,i)=><button aria-label={k} onClick={()=>view(k)} key={k} style={{width:(100*sets[k].length/(scope.length||1))+'%',background:['#0b9974','#ed9224','#aebfd3'][i]}}/>)}</div>
+ {points.length>1&&<figure style={{margin:'20px 0'}}><figcaption>Khối lượng theo hạn · <b style={{color:'#09896b'}}>Hoàn thành</b> / <b style={{color:'#3378d1'}}>Còn lại</b></figcaption><div style={{display:'flex',overflowX:'auto',gap:5,padding:'10px 0'}}>{points.map(p=><button key={p.k} style={{flex:'1 0 55px',maxWidth:110,padding:0}} title={p.k+' · '+p.complete+'/'+p.total} onClick={()=>view(p.k)}><small>{p.total}</small><span style={{height:110,display:'flex',flexDirection:'column',justifyContent:'end',maxWidth:34,margin:'4px auto',overflow:'hidden'}}><span style={{background:'#3378d1',height:(p.total-p.complete)*100/peak+'%'}}/><span style={{background:'#099c78',height:p.complete*100/peak+'%'}}/></span><small>{p.label.length===10?p.label.slice(0,5):p.label}</small></button>)}</div></figure>}
  {team&&!id&&groups.length>0&&<div className="ks-scroll"><table><thead><tr><th>{manager&&!unit?'Bộ phận':'Nhân viên'}</th><th>Tổng</th><th>Hoàn thành</th><th>Đang làm</th><th>Chưa làm</th><th>Quá hạn hiện tại</th><th>Tiến độ</th></tr></thead>
  <tbody>{groups.map((g,i)=>{const rows=scope.filter(g.filter),n=rows.filter(done).length;return <tr key={i}><td><button onClick={g.click}>{g.label} ↗</button></td><td>{rows.length}</td>{[1,2,3].map(s=><td key={s}>{rows.filter(x=>phase(x)===s).length}</td>)}<td className="ks-red">{focus['Quá hạn'].filter(g.filter).length}</td><td>{rows.length?<><progress max={rows.length} value={n}/> {percent(n,rows.length)}</>:'Chưa có việc'}</td></tr>})}</tbody></table></div>}</>}
  <div className="ks-tools">{['Chưa đặt hạn','Mới giao · 7 ngày'].map(k=><button key={k} onClick={()=>view(k)}>{k} · {sets[k].length}</button>)}</div></>
@@ -133,7 +141,7 @@ function Desk({manager,menu=defaultMenu,name,alerts,alertError,onOpen,sample}:Pr
  blocks.violations=status(errors,linked?<p>Chưa liên kết mã nhân viên.</p>:<><div className="ks-stats">{stat('Phát sinh tháng này',bad.filter(x=>x.date>=first&&x.date<=day).length,()=>onOpen('violations'))}{stat('Chưa xử lý',unresolved.filter(x=>x.status==='Chưa xử lý').length,()=>showRows('violations'))}{stat('Đang xử lý',unresolved.filter(x=>x.status==='Đang xử lý').length,()=>showRows('violations'))}</div>
  <p>Vi phạm còn tồn tính đến {fmt(day)}, gồm cả các tháng trước.</p>
  {expanded==='violations'&&unresolved.map((r,i)=><p key={i}>{fmt(r.date)} · {r.errorName} · {r.status}</p>)}</>)
- const active=(plans.data||[]).filter(r=>(!id||!team||!!feed.names[id]&&String(r.owner||'').split(/[,;\\n]/).some((v:string)=>v.trim()===feed.names[id]))&&(!r.fromDate||r.fromDate<=day)&&(!r.toDate||r.toDate>=day))
+ const active=(plans.data||[]).filter(r=>(!id||!team||!!feed.names[id]&&String(r.owner||'').split(/[,;\n]/).some((v:string)=>v.trim()===feed.names[id]))&&(!r.fromDate||r.fromDate<=day)&&(!r.toDate||r.toDate>=day))
  blocks.plans=status(plans,<><small>Áp dụng hôm nay · {unit||'Phạm vi được cấp quyền'}</small>{active.slice(0,expanded==='plans'?active.length:4).map((x,i)=><p className="ks-line" key={i}><strong>{x.content}</strong><small>{x.type} · {fmt(x.toDate)} · {x.status}</small></p>)}{!active.length&&<p>Chưa có kế hoạch áp dụng hôm nay.</p>}{active.length>4&&<button onClick={()=>showRows('plans')}>{expanded==='plans'?'Thu gọn':'Xem thêm'}</button>}</>)
  blocks.checklists=<>{selectMonth}{status(checks,linked?<p>Chưa liên kết mã nhân viên.</p>:<>
  <p>{fmt(start)} – {fmt(end)} · {id?'Theo nhân viên được đánh giá':unit||'Phạm vi được cấp quyền'}</p>
@@ -143,7 +151,7 @@ function Desk({manager,menu=defaultMenu,name,alerts,alertError,onOpen,sample}:Pr
  {expanded==='checks'&&<Detail rows={forms} period={start.slice(0,7)} kind="Giám sát"/>}</>)}</>
  blocks.staff=<>{people.length?<><div className="ks-stats">{stat('Đang làm việc',people.length,()=>onOpen('staff'))}{allowed('tasks')&&stat('Chưa có việc đang mở',people.filter(s=>codes.has(s.id)&&!context.some(x=>assigned(x,codes.get(s.id)!)&&!done(x))).length,()=>showRows('staff'))}{stat('Hợp đồng hết hạn trong 30 ngày',people.filter(x=>x.contractEndDate>=day&&x.contractEndDate<=move(day,30)).length,()=>onOpen('staff'))}</div>
  {expanded==='staff'&&people.filter(s=>codes.has(s.id)&&!context.some(x=>assigned(x,codes.get(s.id)!)&&!done(x))).map(s=><p key={s.id}>{s.name} · {s.department}</p>)}</>:<p>Xem hồ sơ và thông tin hợp đồng theo quyền.</p>}</>
- blocks.kpi=!kpiOpen?<button onClick={()=>setKpiOpen(true)}>Xem kết quả KPI theo tháng →</button>:<>{selectMonth}{status(kpis,linked?<p>Chưa liên kết mã nhân viên.</p>:scores.length?<div className="ks-scroll"><table><thead><tr><th>Nhân viên</th><th>Điểm KPI</th><th>Xếp loại</th></tr></thead><tbody>{scores.map((r,i)=><tr key={i}><td>{r.name}</td><td>{r.total??'Chưa đánh giá'}</td><td>{r.ranking||'—'}</td></tr>)}</tbody></table></div>:<p>Chưa có kết quả trong tháng này.</p>)}</>
+ blocks.kpi=!kpiOpen?<button onClick={()=>setKpiOpen(true)}>Xem kết quả KPI theo tháng →</button>:<>{selectMonth}<p>Điểm tạm tính theo quy tắc của phân hệ KPI, bao gồm điểm gốc.</p>{status(kpis,linked?<p>Chưa liên kết mã nhân viên.</p>:scores.length?<div className="ks-scroll"><table><thead><tr><th>Nhân viên</th><th>Điểm KPI</th><th>Xếp loại</th></tr></thead><tbody>{scores.map((r,i)=><tr key={i}><td>{r.name}</td><td>{r.total??'Chưa đánh giá'}</td><td>{r.ranking||'—'}</td></tr>)}</tbody></table></div>:<p>Chưa có kết quả trong tháng này.</p>)}</>
  if(!sample&&(feed.error||meta.isError||!feed.ready||meta.isPending))return <section className="ks-card" role="status">{feed.error||meta.error?.message||'Đang tải tổng quan…'}{(feed.error||meta.isError)&&<button onClick={()=>{feed.refresh();void meta.refetch()}}>Thử lại</button>}</section>
  return <main className="ks-desk">
  <header className="ks-head"><div><small>{name||feed.names[who]} · {fmt(day)}</small><h1>{id===who?'Công việc của tôi':id?feed.names[id]:unit||titles[role]||'Tổng quan'}</h1></div>
