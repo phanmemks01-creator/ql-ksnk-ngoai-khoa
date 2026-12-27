@@ -187,9 +187,9 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  const compareTeams=whole&&!dept&&rights?.tasks?.view!=='team'||role==='deputy'&&!dept&&managed.length>1
  const compare=team&&!person?(compareTeams?units.filter((x):x is string=>!!x).map(u=>({name:u,match:(x:Item)=>x.dept===u,show:()=>{unit(u);employee('');select('')}})):
  [...new Set([...roster,...(liveTasks.some(x=>assigned(x,who))||members.some(m=>(!dept||m.department===dept)&&m.id===feed.codes?.[who])?[who]:[])])].map(id=>({name:feed.names[id]||'Nhân viên',match:(x:Item)=>!!assigned(x,id),show:()=>{employee(id);select('')}}))):[]
- const actions=review?['Quá hạn','Chờ phê duyệt','Hôm nay','Sắp đến hạn','Ưu tiên']:['Quá hạn','Hôm nay','Sắp đến hạn','Ưu tiên','Chờ phê duyệt']
- const label=(g:string)=>g==='Hôm nay'?'Đến hạn hôm nay':g==='Sắp đến hạn'?'Hạn trong 3 ngày tới':g==='Chờ phê duyệt'&&!review?'Việc của tôi chờ duyệt':g==='Nhắc việc'?'Nhắc việc của tôi':g
- const tile=(g:string)=><button key={g} style={{'--accent':colors[groups.indexOf(g)]} as React.CSSProperties} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}><span>{label(g)}</span><b>{sets[g].length}</b><ArrowUpRight size={15}/></button>
+ const actions=review?['Việc cần làm','Chờ phê duyệt','Hôm nay','Sắp đến hạn','Ưu tiên']:['Việc cần làm','Hôm nay','Sắp đến hạn','Ưu tiên','Chờ phê duyệt']
+ const label=(g:string)=>g==='Quá hạn'?'Quá hạn mọi kỳ':g==='Hôm nay'?'Đến hạn hôm nay':g==='Sắp đến hạn'?'Hạn trong 3 ngày tới':g==='Chờ phê duyệt'&&!review?'Việc của tôi chờ duyệt':g==='Nhắc việc'?'Nhắc việc của tôi':g
+ const tile=(g:string)=><button key={g} style={{'--accent':colors[groups.indexOf(g)]||'#1563be'} as React.CSSProperties} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}><span>{label(g)}</span><b>{sets[g].length}</b><ArrowUpRight size={15}/></button>
 
  const inReport=(r:Row115)=>!!date(r.date)&&date(r.date)>=from&&date(r.date)<=reportEnd
  const reportChecks=(localPeriod?checks:other.data?.filter(matches))?.filter(inReport)
@@ -202,7 +202,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <div className="hub-line"><h3>Giám sát và vi phạm chuyên môn</h3><small>{invalid?'Kỳ chưa hợp lệ':reportLabel} · {person?'Theo người được đánh giá':dept||scopeName}</small></div>
  {!linked?<p>Chưa liên kết mã nhân viên để đối chiếu số liệu.</p>:<>
  {invalid?<p>Vui lòng chọn lại ngày báo cáo.</p>:error115?<p role="alert">Chưa tải được dữ liệu trong kỳ. <button onClick={()=>{if(canCheck)void (localPeriod?monthly:other).refetch();if(can('violations'))void violations.refetch()}}>Thử lại</button></p>:busy115?<p>Đang tải số liệu theo tổ…</p>:<>
- <Quick115 backlog={outstanding||[]} key={reportLabel+dept+person} rows={reportChecks||[]} issues={reportIssues||[]} showChecks={canCheck} showIssues={can('violations')}/>
+ <Quick115 goals={canCheck&&checks&&!person&&['hospital','team'].includes(rights?.checklists?.history||'')?<Goals115 scopes={scope115('checklists')} forms={monthly.data?.forms||[]} rows={checks} day={day} dept={dept} personal={false} initialCycle="Tháng"/>:null} backlog={outstanding||[]} key={reportLabel+dept+person} rows={reportChecks||[]} issues={reportIssues||[]} showChecks={canCheck} showIssues={can('violations')}/>
  <QualityBars115 key={reportLabel+dept+person} rows={reportChecks||[]} issues={reportIssues||[]} names={names115} period={reportLabel} showChecks={canCheck} showIssues={can('violations')}/>
  </>}
  {options.alerts&&<details className="extra115"><summary>Chỉ tiêu phiếu và thống kê bổ sung · Tháng hiện tại · {fmt(month)} – {fmt(day)}</summary>
@@ -233,6 +233,9 @@ function Panel({manager,onOpen,sample,alerts}:Props){
 .nk-board .vtrack{display:flex;background:#dbe3ef;border-radius:10px;height:10px;overflow:hidden}
 .nk-board .vtrack i{display:block;height:100%}
 .nk-board .flowQuality summary{cursor:pointer;list-style:none;margin-top:10px}
+.nk-hub.nk-board .hub-cards.workSix{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+@container(max-width:1040px){.nk-hub.nk-board .hub-cards.workSix{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@container(max-width:620px){.nk-hub.nk-board .hub-cards.workSix{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 .nk-board .flowQuality details[open]>summary .vrow,.nk-board .vrow:hover{background:#4286f51a!important}
 .nk-board .flowMetrics button{background:#2573ed12!important;border-left:4px solid #2573ed!important}
 .nk-board .flowMetrics button:nth-child(3){background:#12976a12!important;border-left-color:#12976a!important}
@@ -250,8 +253,8 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  {period==='Khoảng ngày'&&custom.map((v,i)=><input type="date" aria-label={i?'Đến ngày':'Từ ngày'} key={i} value={v} onChange={e=>{dates(custom.map((a,j)=>j===i?e.target.value:a));select('')}}/>)}
  <select aria-label="Trạng thái" value={status} onChange={e=>{filter(e.target.value);select('')}}><option value="">Mọi trạng thái</option>{groups.slice(1,4).map(k=><option key={k}>{k}</option>)}</select>
 </div></div>
-{!invalid&&(<div className="hub-cards">{groups.slice(0,4).map(tile)}</div>)}
-{!sample&&<Focus115 key={who+dept+person} day={day} plans={currentPlans} reminders={reminders} canRemind={can('reminders')} canPlan={can('plans')} scope={person?feed.names[person]||'cá nhân':dept||scopeName} failed={planQuery.isError} retry={()=>void planQuery.refetch()} open={open} go={()=>onOpen('plans')}/>}
+{!invalid&&<div className="hub-cards workSix">{groups.slice(0,4).map(tile)}{tile('Quá hạn')}<button style={{'--accent':scope.length&&phases[0].value===scope.length?'#09845e':scope.some(late)?'#bb4927':'#1066bf'} as React.CSSProperties} onClick={()=>{select(groups[0]);reveal()}}><span>Tiến độ</span><b>{scope.length?(100*phases[0].value/scope.length).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':'—'}</b></button></div>}
+{!sample&&<Focus115 key={who+dept+person} day={day} plans={currentPlans} reminders={reminders} canRemind={can('reminders')} canPlan={can('plans')} scope={person?feed.names[person]||'cá nhân':dept||scopeName} failed={planQuery.isError} retry={()=>void planQuery.refetch()} open={open} viewReminders={()=>onOpen('reminders')} go={()=>onOpen('plans')}/>}
 {team&&<><h3>Cần xử lý · {fmt(day)}</h3><div className="hub-cards flowFive">{actions.map(tile)}</div></>}
 
 
@@ -263,7 +266,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
 
 {!team&&<div className="hub-cards flowFive">{actions.map(tile)}</div>}
  <div className="hub-tools">{['Chưa đặt hạn','Mới giao'].map(g=><button key={g} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}>{g==='Mới giao'?'Mới giao · 7 ngày':g==='Nhắc việc'?'Nhắc việc của tôi đến hôm nay':g} <b>{sets[g].length}</b></button>)}</div>
-{quality}
+
 {bucket&&<>
  <div className="hub-panel" ref={listing} style={{scrollMarginTop:90}}><div className="hub-line"><h3><ListChecks size={18}/> {label(bucket)} · {visible.length}</h3><button className="flowClose" onClick={()=>select('')}>Đóng ×</button>
  <div className="hub-tools">{['Danh sách','Bảng','Kanban','Lịch','Tiến độ'].map(k=><button key={k} aria-pressed={view===k} onClick={()=>tab(k)}>{k}</button>)}</div></div>
@@ -296,7 +299,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
    {scope.length?<><ResponsiveContainer width="100%" height={164}><PieChart>
     <Pie data={phases} dataKey="value" nameKey="name" innerRadius={55} outerRadius={75} startAngle={90} endAngle={-270} strokeWidth={2} isAnimationActive={false} onClick={(_,i)=>{select(phases[i].name);reveal()}}>
      {phases.map(p=><Cell key={p.name} fill={p.color} cursor="pointer"/>)}
-    </Pie></PieChart></ResponsiveContainer><div><b>{Math.round(100*phases[0].value/scope.length)}%</b>hoàn thành</div></>:<p>Chưa có dữ liệu trong kỳ.</p>}
+    </Pie></PieChart></ResponsiveContainer><div><b>{(100*phases[0].value/scope.length).toLocaleString('vi-VN',{maximumFractionDigits:1})}%</b>hoàn thành</div></>:<p>Chưa có dữ liệu trong kỳ.</p>}
   </div>
   {phases.map(p=><button className="phase-row" key={p.name} onClick={()=>{select(p.name);reveal()}}><i style={{background:p.color}}/>{p.name}<b>{p.value}</b></button>)}
  </section>
@@ -306,11 +309,11 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <details><summary>Chi tiết theo {axis.toLowerCase()}</summary>{bars.map(v=><button key={v.label} onClick={()=>{select(groups[0]);segmentBy(v.label);reveal()}}>{v.label} · {v.done}/{v.pending+v.done}</button>)}</details>
  </div>
 </div>
-{compare.length>0&&<section className="hub-panel"><h3>{compareTeams?'Tiến độ theo bộ phận':'Tiến độ theo nhân viên'}</h3>
+{compare.length>0&&<section className="hub-panel"><h3>{compareTeams?'Tiến độ theo bộ phận':'Tiến độ theo nhân viên'}</h3><div className="daily115-counts"><span>Tổng công việc <b>{scope.length}</b></span><span style={{background:'#e5f6ef',color:'#127651'}}>Hoàn thành <b>{phases[0].value}</b></span><span>Quá hạn hiện tại <b>{sets['Quá hạn'].length}</b></span></div>
 <div className="vgrid">{compare.map((g,i)=>{const rows=scope.filter(g.match);return <Meter115 key={i} label={g.name+' ↗'} n={rows.filter(ended).length} total={rows.length} doing={rows.filter(x=>phase(x)===groups[2]).length} late={sets['Quá hạn'].filter(g.match).length} click={()=>{g.show();select(groups[0]);reveal()}}/>})}</div><small>🟢 Hoàn thành · 🔵 Đang làm · Xám ⁠· Chưa làm</small><br/>
 <small>Quá hạn tính đến hôm nay, gồm cả kỳ trước.{!compareTeams?' Việc chung được ghi nhận cho từng người tham gia.':''}</small></section>}
 </>}
-
+{quality}
 
  {!sample&&<div className="hub-panel"><h3><CalendarDays size={18}/> Kế hoạch, lịch họp và KPI</h3><div className="hub-tools">{['Hôm nay','Tuần','Tháng','Lịch họp','KPI'].filter(k=>k==='Lịch họp'||can(k==='Giám sát'?'checklists':k==='Vi phạm'?'violations':k==='KPI'?'kpi':'plans')).map(k=><button key={k} aria-pressed={extra===k} onClick={()=>choose(extra===k?'':k)}>{k==='Hôm nay'?'Kế hoạch hôm nay':['KPI','Vi phạm','Giám sát'].includes(k)?k+' tháng':k==='Lịch họp'?'Lịch họp · 48 giờ':'Kế hoạch '+k.toLowerCase()}</button>)}</div>
 {extra==='Hôm nay'&&<>
@@ -368,16 +371,17 @@ function Goals115({scopes,forms,rows,day,dept,personal,initialCycle}:{scopes:str
  const names=[...new Set([...active.map(f=>f.department),...data.map(r=>r.department||'Chưa gắn tổ')])]
  const teams=names.map(name=>{
  const list=data.filter(r=>(r.department||'Chưa gắn tổ')===name)
- const goals=active.filter(f=>f.department===name&&f.cycle===cycle&&+f.quota>0&&(!f.since||f.since<=day)).map(f=>({...f,code:f.code,name:f.name,quota:f.quota,n:list.filter(r=>r.formCode===f.code&&(!f.since||date(r.date)>=f.since)).length}))
+ const goals=active.filter(f=>f.department===name&&f.cycle===cycle&&+f.quota>0&&(!f.since||f.since<=day)&&(!f.until||f.until>=start)).map(f=>({...f,code:f.code,name:f.name,quota:f.quota,n:list.filter(r=>r.formCode===f.code&&Number(r.applied)>0&&(!f.until||date(r.date)<=f.until)&&(!f.quotaOwner||String(r.supervisor||"").trim().toLowerCase()===f.quotaOwner.trim().toLowerCase())&&(!f.since||date(r.date)>=f.since)).length}))
  return {name,list,goals,n:goals.reduce((a,g)=>a+g.n,0),total:goals.reduce((a,g)=>a+Number(g.quota),0)}
  })
  const missing=teams.flatMap(t=>t.goals).reduce((a,g)=>a+Math.max(0,Number(g.quota)-g.n),0)
  return <div><div className="hub-tools">{['Ngày','Tuần','Tháng','Quý','Năm'].map(x=><button key={x} aria-pressed={cycle===x} onClick={()=>set(x)}>{x}</button>)}<button aria-pressed={compare} onClick={()=>toggle(!compare)}>So sánh chỉ tiêu</button></div>
- <p>{fmt(start)} – {fmt(end)} · Đến {fmt(day)} có <b>{data.length} phiếu</b> · {teams.some(t=>t.total)?'Còn thiếu '+missing+' phiếu theo từng mẫu':'Chưa thiết lập chỉ tiêu kỳ này'}</p>
+ <p>{fmt(start)} – {fmt(end)} · Đến {fmt(day)} có {data.length} phiếu</p>
+ <div className="daily115-counts"><span>Chỉ tiêu <b>{teams.reduce((n,t)=>n+t.total,0)||'Chưa thiết lập'}</b></span><span style={{background:'#e5f6ef',color:'#127651'}}>Đã thực hiện theo chỉ tiêu <b>{teams.some(t=>t.total)?teams.reduce((n,t)=>n+t.n,0):'—'}</b></span><span>Còn thiếu <b>{teams.some(t=>t.total)?missing:'—'}</b></span></div>
  {compare&&<small>Thanh xám là chỉ tiêu, thanh màu là số đã thực hiện.</small>}
  {teams.map(t=><details key={t.name}><summary><Meter115 label={t.name+' · '+t.list.length+' phiếu ▾'} n={t.total?t.n:t.list.length} total={t.total} compare={compare}/></summary>
  {t.goals.map(g=><Meter115 key={g.code} label={g.name||g.code} n={g.n} total={Number(g.quota)} compare={compare}/>)}
- <small>{[...new Set(t.list.map(r=>r.supervisor).filter(Boolean))].join(' · ')}</small>
+ <small>Người thực hiện · {[...new Set(t.list.map(r=>r.supervisor).filter(Boolean))].join(' · ')||'Chưa ghi nhận'}</small>
  {t.list.length>0&&<MonthlyBreakdown kind="Giám sát" period={cycle} rows={t.list}/>}</details>)}
  <small>Tỷ lệ chỉ tính mẫu đã giao chỉ tiêu trong kỳ. Phiếu vượt của mẫu này không bù số thiếu của mẫu khác.</small></div>
 }
@@ -444,6 +448,13 @@ function QualityBars115({rows,issues,names,period,showChecks,showIssues}:{rows:R
  {expanded===name&&<div className="qdetail">{showChecks&&<><strong>{passed} đạt · {failed} chưa đạt · {unknown} chưa xếp loại</strong><p>Tiêu chí đạt {criteria}/{applied} · {applied?pct(100*criteria/applied):'—'}</p>{checks.length>0&&<Records115 items={checks} checks/>}</>}
  {showIssues&&errors.length>0&&<><h4>Vi phạm trong kỳ</h4><Records115 items={errors} checks={false}/><MonthlyBreakdown kind="Vi phạm" rows={errors} period={period}/></>}</div>}</details>
  })}
+ {showIssues&&issues.length>0&&<div style={{overflowX:'auto'}}><h4>Vi phạm theo tổ · {period}</h4>
+ <div style={{display:'flex',gap:12,alignItems:'start',minWidth:groups.size*110}}>{[...groups.values()].map(g=>{
+ const max=Math.max(1,...[...groups.values()].map(t=>t.errors.length)),n=g.errors.length,p=g.errors.filter(openIssue115).length
+ return <button type="button" key={g.name} onClick={()=>setExpanded(expanded===g.name?'':g.name)} aria-expanded={expanded===g.name} style={{flex:1,background:'transparent',color:'inherit',border:0,whiteSpace:'normal',cursor:'pointer'}}>
+ <span style={{display:'flex',height:108,justifyContent:'end',alignItems:'center',flexDirection:'column'}}><b>{n}</b><span style={{display:'block',width:40,height:80*n/max,background:'#3b82ef',borderRadius:'5px 5px 0 0'}}><i style={{display:'block',height:80*p/max,background:'#c93c3c',borderRadius:'5px 5px 0 0'}}/></span></span>
+ <small>{g.name} · {p} tồn</small></button>
+ })}</div><small>Đỏ · Còn tồn　 Xanh · Các trạng thái khác</small></div>}
  {showChecks&&<div className="qnote">n là tổng phiếu. Một phiếu đạt vẫn có thể có tiêu chí lỗi. Tỷ lệ đạt = số phiếu từ mức C trở lên / số phiếu đã xếp loại. Màu đỏ dưới 80% · Vàng 80–dưới 90% · Xanh từ 90% · Xám khi chưa có phiếu xếp loại. Bấm tên tổ để xem chi tiết.</div>}
  </div>
 }
@@ -456,7 +467,7 @@ function focusCounts115(items:{end:string;done:boolean}[],day:string){
  const color=late?'#b83430':today||soon?'#aa6104':pending.length?'#2063bd':items.length?'#148156':'#66768d'
  return {pending:pending.length,late,today,soon,color}
 }
-function Focus115({day,plans,reminders,canRemind,canPlan,scope,failed,retry,open,go}:{day:string;plans?:Row115[];reminders:Item[];canRemind:boolean;canPlan:boolean;scope:string;failed:boolean;retry:()=>void;open:(id:string)=>void;go:()=>void}){
+function Focus115({day,plans,reminders,canRemind,canPlan,scope,failed,retry,open,go,viewReminders}:{viewReminders:()=>void;day:string;plans?:Row115[];reminders:Item[];canRemind:boolean;canPlan:boolean;scope:string;failed:boolean;retry:()=>void;open:(id:string)=>void;go:()=>void}){
  const [chosen,pick]=useState('')
  if(!canRemind&&!canPlan)return null
  const cards=['Nhắc việc của tôi','Kế hoạch tuần','Kế hoạch tháng'].map((label,i)=>{
@@ -487,7 +498,7 @@ function Focus115({day,plans,reminders,canRemind,canPlan,scope,failed,retry,open
  {selected&&(!selected.i||plans)&&<div className="flist">
  {!selected.pending&&<p>Không còn mục cần xử lý.</p>}
  {selected.list.filter(x=>!x.done).sort((a,b)=>(a.end||'9999').localeCompare(b.end||'9999')).map((x,i)=><p key={i}><strong style={{color:x.end&&x.end<day?'#c43c38':undefined}}>{fmt(x.end)}</strong> · {x.id?<button onClick={()=>open(x.id)}>{x.title}</button>:x.title} {x.who&&' · '+x.who}</p>)}
- {!!selected.i&&<button className="flowClose" onClick={go}>Mở Kế hoạch ↗</button>}</div>}
+ {!selected.i&&<button className="flowClose" onClick={viewReminders}>Mở tất cả nhắc việc ↗</button>}{!!selected.i&&<button className="flowClose" onClick={go}>Mở Kế hoạch ↗</button>}</div>}
  </section>
 }
 
@@ -528,7 +539,7 @@ function Records115({items,checks}:{items:Row115[];checks:boolean}){
  })}
  {limit<list.length&&<button className="flowClose" onClick={()=>more(limit+8)}>Xem thêm · còn {list.length-limit}</button>}</div>
 }
-function Quick115({rows,issues,showChecks,showIssues,backlog}:{backlog:Row115[];rows:Row115[];issues:Row115[];showChecks:boolean;showIssues:boolean}){
+function Quick115({rows,issues,showChecks,showIssues,backlog,goals}:{goals?:React.ReactNode;backlog:Row115[];rows:Row115[];issues:Row115[];showChecks:boolean;showIssues:boolean}){
  const [selected,choose]=useState('')
  const failed=rows.filter(r=>summarizeQuality115([r]).failed)
  const faults=rows.filter(r=>Number(r.fail)>0)
@@ -554,7 +565,7 @@ function Quick115({rows,issues,showChecks,showIssues,backlog}:{backlog:Row115[];
  @media(max-width:620px){.nk-board .quick115{grid-template-columns:repeat(2,minmax(0,1fr))}.quick115 button:last-child:nth-child(odd){grid-column:1/-1}}
  `}</style>
  <div className="quick115">{cards.map(c=><button type="button" key={c.title} style={{'--ink':c.list.length?c.ink:'#64748b'} as React.CSSProperties} aria-expanded={selected===c.title} onClick={()=>choose(selected===c.title?'':c.title)}><strong>{c.title} ▾</strong><b>{c.list.length}</b><small>{c.caption}</small></button>)}</div>
- {current&&<div className="quickDetail115"><div className="hub-line"><strong>{selected} · {current.list.length}</strong><button className="flowClose" onClick={()=>choose('')}>Đóng ×</button></div><Records115 key={selected} items={current.list} checks={current.checks}/></div>}</>
+ {current&&<div className="quickDetail115"><div className="hub-line"><strong>{selected} · {current.list.length}</strong><button className="flowClose" onClick={()=>choose('')}>Đóng ×</button></div>{selected==='Phiếu giám sát'&&goals&&<><h4>Thực hiện chỉ tiêu · Kỳ hiện tại</h4>{goals}<h4>Danh sách trong kỳ báo cáo</h4></>}<Records115 key={selected} items={current.list} checks={current.checks}/></div>}</>
 }
 
 async function scoped115(module:string,scope:string[],params:Record<string,string>,signal:AbortSignal){

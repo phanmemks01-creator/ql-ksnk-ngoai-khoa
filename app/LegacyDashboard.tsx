@@ -533,6 +533,7 @@ function ConfigPanel(){
  const settings=[
   ['Đường link báo cáo',DynamicSettings,'Báo cáo'],
   ['Mẫu báo cáo',ReportTemplates,''],
+  ['Phiếu giám sát',QuotaSettings115,'Giám sát'],
   ['Ma trận giám sát',MatrixSettings,''],
   ['Tên đơn vị và logo',GeneralSettings,'Giao diện'],
   ['Thanh điều hướng',MenuSettings,''],
@@ -1424,4 +1425,48 @@ function EditModal({approvalShortcut=false,readOnly=false,conversationId='',conv
  {module==='kpi'&&<div className="panel-card compact"><b>Lưu kết quả KPI theo đúng công thức của Script:</b><p>100 + điểm giao việc + điểm bảng kiểm − điểm vi phạm. Bảng quy đổi hiện tại được đọc từ DM_QUYDOI_KPI và các dòng sẽ được ghi vào KPI_100_DIEM.</p></div>}
  {module==='rule'&&<div className="form-grid"><Field label="STT" value={form.order} type="number" onChange={x=>change('order',x)}/><Field label="Xếp loại" value={form.ranking} onChange={x=>change('ranking',x)} required/><Field label="Từ điểm" value={form.min} type="number" onChange={x=>change('min',x)}/><Field label="Đến điểm" value={form.max} type="number" onChange={x=>change('max',x)}/><Field label="Màu" value={form.color} onChange={x=>change('color',x)}/><Field label="Trạng thái" value={form.status||'Hoạt động'} onChange={x=>change('status',x)}/></div>}
  {module==='tasks'&&<Field label="Dự phòng / phương án dự phòng" value={form.backup} onChange={x=>change('backup',x)} wide><textarea rows={3} value={form.backup||''} onChange={e=>change('backup',e.target.value)} placeholder="Phương án dự phòng cho công việc..."/></Field>}{module==='tasks'&&(form.taskId||form.id||form.row_no)&&<div className="panel-card task-saved-evidence"><h3>ẢNH MINH CHỨNG ĐÃ LƯU</h3><EvidenceLinks module="tasks" legacyId={form.taskId||form.id||`ROW${form.row_no}`} kind="image"/></div>}{['tasks','violations','reminders','plans','issues','checklists'].includes(module)&&<EvidenceUpload multiple={true} evidenceModule={module} reminderRef={form.row_no?String(form.taskId||form.reminderId||form.id||form.legacy_id||('ROW'+form.row_no)):''} refreshKey={Number(form.__evidenceRevision||0)} allowDelete={!readOnly&&!formIsSaving(form)&&normalize(form.approvalStatus)!=='da phe duyet'}/>}</fieldset>{['tasks','reminders','taskApproval'].includes(module)&&conversationId&&<ApprovalPanel key={conversationId} threadId={conversationId} kind={module==='reminders'?'reminder':'task'} dirty={Boolean(form.__dirty)} evaluation={form.evalStatus} onChanged={onApprovalChanged}/>}</div>{deleteError&&<p role="alert" className="error-box">{deleteError}</p>}{module==='reminders'&&form.__evidenceProgress&&<p className="muted" role="status" aria-live="polite">{form.__evidenceProgress}</p>}{module==='reminders'&&form.__saveNotice&&!form.__dirty&&!formIsSaving(form)&&<p role="status" style={{color:'#166534',fontWeight:700}}>{form.__saveNotice}</p>}<div className="form-actions">{inline&&canDeleteWork&&<button type="button" className="danger work-delete-btn" onClick={()=>void deleteCurrentWork()} disabled={deleteBusy||formIsSaving(form)}>{deleteBusy?'ĐANG XÓA…':module==='reminders'?'XÓA NHẮC VIỆC':'XÓA GIAO VIỆC'}</button>}<button type="button" onClick={module==='taskApproval'&&['request','view'].includes(form.approvalAction)||module==='taskApproval'&&form.approvalAction==='review'?onBackToTask:onClose} disabled={formIsSaving(form)}>{module==='taskApproval'&&['request','view','review'].includes(form.approvalAction)?'QUAY LẠI GIAO VIỆC':'HỦY'}</button>{module!=='taskApproval'&&<button type="submit" className="save-btn" disabled={formIsSaving(form)||readOnly||(['tasks','reminders'].includes(module)&&(!form.row_no&&!form.__workChoicesReady||normalize(form.approvalStatus)==='da phe duyet'))} aria-live="polite">{formIsSaving(form)&&<span className="save-spinner" aria-hidden="true"/>}{formIsSaving(form)?(module==='checklists'?'ĐANG LƯU PHIẾU GIÁM SÁT…':'ĐANG LƯU…'):form.__leaveEntry?(form.__leaveAction==='edit'?'LƯU SỬA NGHỈ PHÉP':'GHI NHẬN NGHỈ PHÉP'):['tasks','reminders','plans','violations','issues','checklists'].includes(module)?module==='checklists'?'Lưu phiếu':'LƯU DỮ LIỆU & MINH CHỨNG':'LƯU DỮ LIỆU'}</button>}</div></form></div>{inline&&<aside className="work-detail-chat" aria-label={module==='reminders'?'Trò chuyện nhắc việc':'Trò chuyện giao việc'}><h3>{module==='reminders'?'Trò chuyện nhắc việc':'Trò chuyện giao việc'}</h3>{conversationId?<iframe key={conversationId} title={module==='reminders'?'Trò chuyện nhắc việc':'Trò chuyện giao việc'} src={'/connect/index.html?inline=1&chatOnly=1&thread='+encodeURIComponent(conversationId)}/>:<div className="work-detail-chat-empty" role="status">{conversationLoading?'Đang kết nối trò chuyện…':conversationError||'Lưu tác vụ để tạo luồng trò chuyện. Sau khi lưu, mở lại công việc để nhắn tin, đính kèm ảnh và tài liệu.'}</div>}</aside>}{inline&&<button type="button" className="work-dialog-close" onClick={onClose} aria-label="Đóng cửa sổ giao việc hoặc nhắc việc" title="Đóng cửa sổ">✕<span>Đóng</span></button>}</div></div>;
+}
+
+function QuotaSettings115(){
+ const [data,put]=useState<AnyRecord>({}),[team,setTeam]=useState(''),[form,setForm]=useState<AnyRecord>({}),[msg,notify]=useState(''),[busy,lock]=useState(false)
+ useEffect(()=>{
+  const abort=new AbortController()
+  ;(async()=>{
+   try{
+    const day=dayVN()
+    const res=await fetch('/api/modules?module=checklists&checklistMode=headers&from='+day+'&to='+day+'&department='+encodeURIComponent(team),{signal:abort.signal,cache:'no-store'})
+    const d=await res.json()
+    if(!res.ok||!d.canManageTemplates)throw Error(d.error||'Tài khoản chưa có quyền sửa mẫu giám sát.')
+    if(!abort.signal.aborted)put(d)
+   }catch(e){if(!abort.signal.aborted)notify(e instanceof Error?e.message:'Chưa tải được mẫu phiếu.')}
+  })()
+  return ()=>abort.abort()
+ },[team])
+ const forms=recordArray(data.forms).filter(f=>team&&f.department===team)
+ const staff=recordArray(data.staff).filter(x=>team&&x.department===team&&x.id)
+ const departments=Array.from(new Set<string>([...(data.departments||[]),...recordArray(data.forms).map(x=>x.department)].filter(Boolean)))
+ async function save(){
+  lock(true);notify('')
+  try{
+   const res=await fetch('/api/modules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({module:'checklistForm',op:'save',quotaOnly:true,row_no:form.row_no,code:form.code,department:team,quota:form.quota||'',cycle:form.cycle||'Tháng',since:form.since||'',until:form.until||'',quotaOwnerId:form.quotaOwnerId||''})})
+   const d=await res.json()
+   if(!res.ok||!d.ok||!d.form)throw Error(d.error||'Chưa lưu được chỉ tiêu.')
+   setForm(d.form);put({...data,forms:recordArray(data.forms).map(x=>x.row_no===form.row_no?d.form:x)})
+   notify(d.form.quota?'Đã lưu chỉ tiêu.':'Đã bỏ chỉ tiêu.')
+  }catch(e){notify(e instanceof Error?e.message:'Không lưu được.')}finally{lock(false)}
+ }
+ return <section className="panel-card"><h3>Chỉ tiêu phiếu giám sát</h3>
+ <p>Chọn tổ và mẫu đã tạo. Để trống số phiếu nếu chưa giao chỉ tiêu.</p>
+ <fieldset disabled={busy} style={{border:0,minWidth:0,padding:0}}><div className="form-grid">
+ <label>Bộ phận<select value={team} onChange={e=>{setTeam(e.target.value);put({...data,forms:[],staff:[]});setForm({});notify('')}}><option value="">Chọn bộ phận</option>{departments.map(x=><option key={x}>{x}</option>)}</select></label>
+ <label>Phiếu giám sát<select value={form.row_no||''} onChange={e=>{setForm(forms.find(x=>String(x.row_no)===e.target.value)||{});notify('')}}><option value="">Chọn mẫu phiếu</option>{forms.map(f=><option key={f.row_no} value={f.row_no}>{f.code} · {f.name}</option>)}</select></label>
+ {form.row_no&&<><label>Số phiếu<input type="number" min={1} max={999999} value={form.quota||''} onChange={e=>setForm({...form,quota:e.target.value})}/></label>
+ <label>Chu kỳ<select value={form.cycle||'Tháng'} onChange={e=>setForm({...form,cycle:e.target.value})}>{['Ngày','Tuần','Tháng','Quý','Năm'].map(x=><option key={x}>{x}</option>)}</select></label>
+ <label>Áp dụng từ<input type="date" value={form.since||''} onChange={e=>setForm({...form,since:e.target.value})}/></label>
+ <label>Đến hết ngày<input type="date" min={form.since||undefined} value={form.until||''} onChange={e=>setForm({...form,until:e.target.value})}/></label>
+ <label>Người giám sát<select value={form.quotaOwnerId||''} onChange={e=>setForm({...form,quotaOwnerId:e.target.value})}><option value="">Toàn tổ</option>{staff.map(x=><option key={x.id} value={x.id}>{x.name} · {x.id}</option>)}</select></label></>}</div>
+ {form.row_no&&<><p><b>{team} · {form.name} · {form.quota?form.quota+' phiếu / '+form.cycle:'Chưa thiết lập'}</b></p>
+ <p>Nếu giao cho một người, chỉ tính phiếu ghi đúng tên người giám sát. Mỗi mẫu có một cấu hình hiện hành.</p>
+ <button className="add-btn" type="button" onClick={save}>{busy?'Đang lưu…':'Lưu chỉ tiêu'}</button></>}
+ </fieldset><p role="status">{msg}</p></section>
 }
