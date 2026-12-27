@@ -254,7 +254,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <select aria-label="Trạng thái" value={status} onChange={e=>{filter(e.target.value);select('')}}><option value="">Mọi trạng thái</option>{groups.slice(1,4).map(k=><option key={k}>{k}</option>)}</select>
 </div></div>
 {!invalid&&<div className="hub-cards workSix">{groups.slice(0,4).map(tile)}{tile('Quá hạn')}<button style={{'--accent':scope.length&&phases[0].value===scope.length?'#09845e':scope.some(late)?'#bb4927':'#1066bf'} as React.CSSProperties} onClick={()=>{select(groups[0]);reveal()}}><span>Tiến độ</span><b>{scope.length?(100*phases[0].value/scope.length).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':'—'}</b></button></div>}
-{!sample&&<Focus115 key={who+dept+person} day={day} plans={currentPlans} reminders={reminders} canRemind={can('reminders')} canPlan={can('plans')} scope={person?feed.names[person]||'cá nhân':dept||scopeName} failed={planQuery.isError} retry={()=>void planQuery.refetch()} open={open} viewReminders={()=>onOpen('reminders')} go={()=>onOpen('plans')}/>}
+{!sample&&<Focus115 key={who+dept+person} day={day} plans={currentPlans} reminders={reminders} stats={reminderProgress115(own,day,invalid?'9999-12-31':from,to)} reportPeriod={invalid?'Kỳ chưa hợp lệ':from?fmt(from)+' – '+fmt(to):'Tất cả thời gian'} canRemind={can('reminders')} canPlan={can('plans')} scope={person?feed.names[person]||'cá nhân':dept||scopeName} failed={planQuery.isError} retry={()=>void planQuery.refetch()} open={open} viewReminders={()=>onOpen('reminders')} go={()=>onOpen('plans')}/>}
 {team&&<><h3>Cần xử lý · {fmt(day)}</h3><div className="hub-cards flowFive">{actions.map(tile)}</div></>}
 
 
@@ -304,13 +304,13 @@ function Panel({manager,onOpen,sample,alerts}:Props){
   {phases.map(p=><button className="phase-row" key={p.name} onClick={()=>{select(p.name);reveal()}}><i style={{background:p.color}}/>{p.name}<b>{p.value}</b></button>)}
  </section>
   <div className="hub-panel"><div className="hub-line"><h3><ChartColumn size={18}/> Kết quả theo hạn giao</h3><div className="hub-tools">{(team?['Ngày','Tổ']:['Ngày']).map(k=><button key={k} aria-pressed={axis===k} onClick={()=>{chart(k);segmentBy('')}}>{k}</button>)}</div></div>
- <p><span className="bar-key">Còn lại</span> · <span className="bar-key done">Hoàn thành</span> {sets['Hoàn thành'].length}/{scope.length} · {scope.length?Math.round(100*sets['Hoàn thành'].length/scope.length)+'%':'—'}</p>
+ <p><span className="bar-key">Còn lại</span> · <span className="bar-key done">Hoàn thành</span> {sets['Hoàn thành'].length}/{scope.length} · {scope.length?percent115(sets['Hoàn thành'].length,scope.length):'—'}</p>
  {!bars.length&&<p>Không có công việc trong bộ lọc.</p>}{bars.length>0&&<div style={{overflowX:'auto'}}><div style={{minWidth:Math.max(260,bars.length*70)}}><ResponsiveContainer width="100%" height={185}><BarChart maxBarSize={68} data={bars} onClick={e=>{if(e.activeLabel){select(groups[0]);segmentBy(String(e.activeLabel));reveal()}}}><XAxis dataKey="label" tickFormatter={k=>date(k)?fmt(k).slice(0,5):k} fontSize={11}/><YAxis width={30} allowDecimals={false}/><Tooltip/><Bar name="Hoàn thành" dataKey="done" stackId="n" fill="#16a34a"/><Bar name="Còn lại" dataKey="pending" stackId="n" fill="#2563eb" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div></div>}
  <details><summary>Chi tiết theo {axis.toLowerCase()}</summary>{bars.map(v=><button key={v.label} onClick={()=>{select(groups[0]);segmentBy(v.label);reveal()}}>{v.label} · {v.done}/{v.pending+v.done}</button>)}</details>
  </div>
 </div>
 {compare.length>0&&<section className="hub-panel"><h3>{compareTeams?'Tiến độ theo bộ phận':'Tiến độ theo nhân viên'}</h3><div className="daily115-counts"><span>Tổng công việc <b>{scope.length}</b></span><span style={{background:'#e5f6ef',color:'#127651'}}>Hoàn thành <b>{phases[0].value}</b></span><span>Quá hạn hiện tại <b>{sets['Quá hạn'].length}</b></span></div>
-<div className="vgrid">{compare.map((g,i)=>{const rows=scope.filter(g.match);return <Meter115 key={i} label={g.name+' ↗'} n={rows.filter(ended).length} total={rows.length} doing={rows.filter(x=>phase(x)===groups[2]).length} late={sets['Quá hạn'].filter(g.match).length} click={()=>{g.show();select(groups[0]);reveal()}}/>})}</div><small>🟢 Hoàn thành · 🔵 Đang làm · Xám ⁠· Chưa làm</small><br/>
+<div className="vgrid">{compare.map((g,i)=>{const rows=scope.filter(g.match);return <Meter115 key={i} label={String(g.name).replace(/^BVNK115\s*\|\s*KSNK\s*[-–]\s*/i,'')+' ↗'} n={rows.filter(ended).length} total={rows.length} doing={rows.filter(x=>phase(x)===groups[2]).length} late={sets['Quá hạn'].filter(g.match).length} click={()=>{g.show();select(groups[0]);reveal()}}/>})}</div><small>🟢 Hoàn thành · 🔵 Đang làm · Xám ⁠· Chưa làm</small><br/>
 <small>Quá hạn tính đến hôm nay, gồm cả kỳ trước.{!compareTeams?' Việc chung được ghi nhận cho từng người tham gia.':''}</small></section>}
 </>}
 {quality}
@@ -352,7 +352,7 @@ function Meter115({label,n,total,late,doing,click,compare=false}:{label:string;n
  <span className="vline"><span>{n}{total?' / '+total:''} {work?'việc hoàn thành':'phiếu'}</span>{work?<span style={{color:late?'#c43443':undefined}}>{late} quá hạn</span>:total>0&&<span>{n>total?'Vượt '+(n-total):n===total?'Đạt chỉ tiêu':'Còn thiếu '+(total-n)}</span>}</span>
  {compare&&total>0&&<span className="vtrack"><i style={{width:100*total/max+'%',background:'#889ab0'}}/></span>}
  {!!total&&<span className="vtrack"><i style={{width:Math.min(100,n*100/max)+'%',background:work?'#119568':ink}}/>{work&&<i style={{width:doing*100/max+'%',background:'#3984ef'}}/>}</span>}
- {work&&<small>Đang làm {doing} · Chưa làm {total-n-doing}</small>}</>
+ {work&&<small><span style={{color:'#119568'}}>Hoàn thành {n}</span> · <span style={{color:'#3984ef'}}>Đang làm {doing}</span> · Chưa làm {total-n-doing}</small>}</>
  return click?<button type="button" className="vrow" onClick={click}>{body}</button>:<div className="vrow">{body}</div>
 }
 function Goals115({scopes,forms,rows,day,dept,personal,initialCycle}:{scopes:string[];forms:Row115[];rows:Row115[];day:string;dept:string;personal:boolean;initialCycle:string}){
@@ -467,7 +467,7 @@ function focusCounts115(items:{end:string;done:boolean}[],day:string){
  const color=late?'#b83430':today||soon?'#aa6104':pending.length?'#2063bd':items.length?'#148156':'#66768d'
  return {pending:pending.length,late,today,soon,color}
 }
-function Focus115({day,plans,reminders,canRemind,canPlan,scope,failed,retry,open,go,viewReminders}:{viewReminders:()=>void;day:string;plans?:Row115[];reminders:Item[];canRemind:boolean;canPlan:boolean;scope:string;failed:boolean;retry:()=>void;open:(id:string)=>void;go:()=>void}){
+function Focus115({stats,reportPeriod,day,plans,reminders,canRemind,canPlan,scope,failed,retry,open,go,viewReminders}:{stats:ReturnType<typeof reminderProgress115>;reportPeriod:string;viewReminders:()=>void;day:string;plans?:Row115[];reminders:Item[];canRemind:boolean;canPlan:boolean;scope:string;failed:boolean;retry:()=>void;open:(id:string)=>void;go:()=>void}){
  const [chosen,pick]=useState('')
  if(!canRemind&&!canPlan)return null
  const cards=['Nhắc việc của tôi','Kế hoạch tuần','Kế hoạch tháng'].map((label,i)=>{
@@ -482,7 +482,9 @@ function Focus115({day,plans,reminders,canRemind,canPlan,scope,failed,retry,open
  .focus115 button[aria-expanded=true]{outline:2px solid var(--ink);outline-offset:1px}
  .focus115 .fgrid b{color:var(--ink);font-size:22px}
  .focus115 .fgrid small{font-size:13px}
- .focus115 .flist{max-height:275px;overflow:auto;margin-top:14px}
+ .focus115 .remProgress115{display:grid;gap:9px;padding:12px;border:1px solid #93acce55;border-radius:12px;margin-bottom:12px}
+ .focus115 .remProgress115 summary{padding:8px 0}
+ .focus115 .flist{max-height:420px;overflow:auto;margin-top:14px}
  .focus115 .flist p{border-bottom:1px solid #90a8be42;padding:8px 0;overflow-wrap:anywhere}
  `}</style>
  <div className="hub-line"><h3>Nhắc việc và kế hoạch</h3><small>{fmt(day)} · Kế hoạch của {scope}</small></div>
@@ -491,11 +493,17 @@ function Focus115({day,plans,reminders,canRemind,canPlan,scope,failed,retry,open
  {c.i&&!plans?<span>{failed?'Chưa tải được kế hoạch':'Đang tải…'}</span>:<>
  <span><b>{c.pending}</b> {c.i?'còn lại / '+c.list.length:'cần xử lý'}</span>
  <small>{c.late} quá hạn · {c.today} hôm nay · {c.soon} sắp hạn</small>
- <span className="vtrack" style={{height:6}}>{[c.late,c.today+c.soon,c.pending-c.late-c.today-c.soon,c.list.length-c.pending].map((n,i)=><i key={i} style={{width:100*n/(c.list.length||1)+'%',background:['#c53c36','#dd961f','#4383dc','#179266'][i]}}/>)}</span>
+ {c.i===0?<><small>Một lần trong kỳ · {stats.done}/{stats.single.length} hoàn thành · {percent115(stats.done,stats.single.length)}</small>
+ <span className="vtrack" style={{height:7}}><i style={{background:'#119568',width:100*stats.done/(stats.single.length||1)+'%'}}/></span>
+ <small>Hằng ngày · {stats.confirmed}/{stats.daily.length} đã xác nhận hôm nay</small>
+ <span className="vtrack" style={{height:7}}><i style={{background:'#119568',width:100*stats.confirmed/(stats.daily.length||1)+'%'}}/></span></>:<>
+ <small>Đã hoàn thành {c.list.length-c.pending}/{c.list.length} · {percent115(c.list.length-c.pending,c.list.length)}</small>
+ <span className="vtrack" style={{height:7}}>{[c.late,c.today+c.soon,c.pending-c.late-c.today-c.soon,c.list.length-c.pending].map((n,i)=><i key={i} style={{width:100*n/(c.list.length||1)+'%',background:['#c53c36','#dd961f','#4383dc','#179266'][i]}}/>)}</span></>}
  </>}</button>)}</div>
  <small>Sắp hạn trong 3 ngày tới · Kế hoạch theo tuần và tháng hiện tại.</small>
  {failed&&<button onClick={retry}>Tải lại kế hoạch</button>}
  {selected&&(!selected.i||plans)&&<div className="flist">
+ {!selected.i&&<><ReminderProgress115 stats={stats} period={reportPeriod} open={open}/><strong>Nhắc việc cần xử lý hiện tại · {selected.pending}</strong></>}
  {!selected.pending&&<p>Không còn mục cần xử lý.</p>}
  {selected.list.filter(x=>!x.done).sort((a,b)=>(a.end||'9999').localeCompare(b.end||'9999')).map((x,i)=><p key={i}><strong style={{color:x.end&&x.end<day?'#c43c38':undefined}}>{fmt(x.end)}</strong> · {x.id?<button onClick={()=>open(x.id)}>{x.title}</button>:x.title} {x.who&&' · '+x.who}</p>)}
  {!selected.i&&<button className="flowClose" onClick={viewReminders}>Mở tất cả nhắc việc ↗</button>}{!!selected.i&&<button className="flowClose" onClick={go}>Mở Kế hoạch ↗</button>}</div>}
@@ -588,4 +596,37 @@ function KpiOverview115({rows}:{rows:Row115[]}){
  <span className="vtrack"><i style={{width:Math.min(100,Math.max(0,points))+'%',background:color}}/></span><small>{r.department} · {r.ranking||'Chưa xếp loại'}</small></summary>
  <p>Giao việc {r.taskScore??'—'} · Giám sát {r.checklistScore??'—'} · Vi phạm {r.violationScore??'—'}</p></details>
  })}</div>
+}
+
+function reminderProgress115(rows:Item[],day:string,from:string,to:string){
+ const single:Item[]=[],daily:Item[]=[],undated:Item[]=[]
+ for(const r of rows){
+  if(r.kind!=='reminder'||/^h[uủ]y$/i.test((r.status||'').trim()))continue
+  if(r.daily){
+   const begin=date(r.due)||date(r.start)
+   if(!ended(r)&&(!begin||begin<=day||!!date(r.deadline)&&date(r.deadline)<=day))daily.push(r)
+   continue
+  }
+  const d=due(r)
+  if(!d){undated.push(r);continue}
+  if((!from&&!to)||(!!from&&!!to&&d>=from&&d<=to))single.push(r)
+ }
+ return {single,daily,undated,done:single.filter(ended).length,confirmed:daily.filter(x=>x.daily_done_today).length}
+}
+function percent115(n:number,total:number){
+ return total?(100*n/total).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':'—'
+}
+function ReminderProgress115({stats,period,open}:{stats:ReturnType<typeof reminderProgress115>;period:string;open:(id:string)=>void}){
+ const [tab,choose]=useState('Một lần')
+ const list=tab==='Một lần'?stats.single:tab==='Hằng ngày'?stats.daily:stats.undated
+ const done=(x:Item)=>x.daily?!!x.daily_done_today:ended(x)
+ const n=list.filter(done).length
+ return <div className="remProgress115">
+ <div className="hub-line"><strong>Tiến độ nhắc việc của tôi</strong><div className="hub-tools">{['Một lần','Hằng ngày','Chưa đặt ngày'].map(k=><button key={k} aria-pressed={tab===k} onClick={()=>choose(k)}>{k}</button>)}</div></div>
+ <small>{tab==='Một lần'?period+' · Theo hạn hoàn thành, nếu thiếu thì theo ngày nhắc':tab==='Hằng ngày'?'Lượt xác nhận hôm nay · Không cộng dồn các ngày trước':'Nhắc một lần chưa có ngày · Ngoài tỷ lệ trong kỳ'}</small>
+ <div className="vline"><b>{n}/{list.length} {tab==='Hằng ngày'?'đã xác nhận':'hoàn thành'}</b><strong>{percent115(n,list.length)}</strong></div>
+ <span className="vtrack"><i style={{background:'#119568',width:100*n/(list.length||1)+'%'}}/></span>
+ {!list.length?<p>Chưa có nhắc việc trong nhóm này.</p>:<details><summary style={{cursor:'pointer'}}>Xem danh sách · {list.length} mục</summary>
+ {[...list].sort((a,b)=>Number(done(a))-Number(done(b))||(due(a)||'9999').localeCompare(due(b)||'9999')).map(x=><button className="hub-row" key={x.id} onClick={()=>open(x.id)}><strong>{x.title}</strong><span>{x.daily?'Hôm nay':fmt(due(x))}</span><span>{done(x)?x.daily?'Đã xác nhận':'Hoàn thành':x.daily?'Chưa xác nhận':x.status||'Chưa thực hiện'}</span></button>)}</details>}
+ </div>
 }
