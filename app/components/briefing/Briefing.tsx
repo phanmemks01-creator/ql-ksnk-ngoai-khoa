@@ -17,8 +17,8 @@ export function Conclusions({items,children}:{items:Finding[];children:React.Rea
  {items.map(f=><details key={f.id}><summary><b>{f.title}</b> · {f.result}</summary><p>{f.analysis}</p><p><strong>Đề xuất</strong> · {f.action}</p><small>{f.owner} · {f.when} · {f.proof}</small></details>)}{children}</section>
 }
 export type Series={id:string;title:string;labels:string[];values:number[]}
-export function Plots({series,detail}:{series:Series[];detail:(id:string)=>void}){
- return <div className="bg-plots">{series.map(s=><Plot key={s.id} item={s} detail={detail}/>)}</div>
+export function Plots({series,detail,monitor}:{monitor?:React.ReactNode;series:Series[];detail:(id:string)=>void}){
+ return <div className="bg-plots">{series.map(s=>s.id==="checklists"&&monitor?<article key={s.id} style={{minWidth:0}}><strong>Giám sát theo kỳ</strong>{monitor}<button type="button" onClick={()=>detail(s.id)}>Mở bảng chi tiết →</button></article>:<Plot key={s.id} item={s} detail={detail}/>)}</div>
 }
 function Plot({item,detail}:{item:Series;detail:(id:string)=>void}){
  const ref=useRef<HTMLDivElement>(null)

@@ -1,6 +1,6 @@
 'use client';
 import {Controls,FormSettings,Graph,Monitor} from './Monitor115'
-import {areaChoice,chartData,metrics,perForm,value as pointValue,type Choice} from '../lib/monitor115'
+import {initial as defaultMonitor,summarize,groups as monitorGroups,areaChoice,chartData,metrics,perForm,value as pointValue,type Choice} from '../lib/monitor115'
 import WorkChecklist from './WorkChecklist';
 import {collectWorkChecklistDraft,type WorkChecklistItem} from '../lib/work-checklist-draft';
 import {listEvidence} from '../lib/evidence-list';
@@ -841,7 +841,13 @@ function ScriptReportsView({mode,payload,requestedScope,onCreate,onEdit,onRemove
   if(totals.size)series.push({id,title,labels:[...totals.keys()],values:[...totals.values()]})
  }
  add('tasks','Công việc theo trạng thái',analysisData.tasks,'status')
- add('checklists','Lượt giám sát theo quy trình',recordArray(payload.checks),'formName')
+ const [monitorConfig,updateMonitor]=useState<Choice>()
+ const mc=monitorConfig||defaultMonitor
+ const monitorPoints=summarize(recordArray(payload.checks),mc)
+ const mTitle=metrics[mc.metric]+' · '+monitorGroups[mc.axis as keyof typeof monitorGroups]
+ const mGraph=<><Controls c={mc} set={updateMonitor} chartOnly/><Graph rows={monitorPoints} c={mc}/></>
+ const validPoints=monitorPoints.filter(r=>pointValue(r,mc)!==null)
+ if(show('checklists')&&monitorPoints.length)series.push({id:'checklists',title:mTitle,labels:validPoints.map(r=>r.label),values:validPoints.map(r=>pointValue(r,mc)!)})
  add('routine','Lỗi thường quy · số lượt',recordArray(payload.errorStats),'errorName','count')
  add('sudden','Vi phạm theo loại',recordArray(payload.violations),'errorName')
  add('incidents','Sự cố theo trạng thái',recordArray(payload.incidentIssues),'status')
@@ -895,6 +901,13 @@ function ScriptReportsView({mode,payload,requestedScope,onCreate,onEdit,onRemove
    detail:[r.assignee||r.owner,formatDate(r.endDate||r.toDate),r.status,r.evalStatus,r.approvalStatus&&approvalLabel(r.approvalStatus),r.qlNote||r.managerOpinion||r.note,r.approvalResponse].filter(Boolean).join(' · '),alert:!!r.reportOverdue
   }))}
  })
+ if(monitorConfig&&show('checklists')&&monitorPoints.length){
+  const max=metrics[mc.metric].includes('%')?100:Math.max(1,...validPoints.map(r=>pointValue(r,mc)!))
+  exportCards.push({id:'checkSummary',code:'checkSummary',region:'checklists',title:'Giám sát · '+mTitle,badge:monitorPoints.length+' nhóm',summary:mTitle,original:'',note:'',plot:chartData(monitorPoints,mc),items:monitorPoints.map(r=>{
+   const v=pointValue(r,mc)
+   return {label:r.label,detail:v===null?'—':v.toLocaleString('vi-VN')+(metrics[mc.metric].includes('%')?'%':''),ratio:mc.type==='horizontal'&&v!==null?v/max:undefined,color:'116ACB'}
+  })})
+ }
  if(packet&&payload.canExport)exportCards.push(...performanceCards(packet.blocks))
  
  async function saveNote(card:Card,value:string){
@@ -932,7 +945,7 @@ function ScriptReportsView({mode,payload,requestedScope,onCreate,onEdit,onRemove
   {showPrivate&&<div hidden={view!=='combined'&&!['team','all','overview','design'].includes(mode)}><DynamicPanel extra={ready&&payload.canExport&&packet?.blocks.length?<details className="gb-export"><summary>Xem trước và xuất PowerPoint · Hiệu suất</summary><CompactExport key={stamp+JSON.stringify(packet.blocks.map(b=>[b.title,b.reportPeriod]))} cards={performanceCards(packet.blocks)} period={displayPeriod(period)} scope={scope}/></details>:null} key={'dyn'+scopeStamp} data={{...payload,summaryCharts:view==='combined'&&mode!=='design'}} query={paramsFor('reports',payload.filters)} generalReady={ready} change={packet=>setCustom({scopeStamp,packet})}/></div>}
   {ready&&mode!=='design'&&<Metrics key={stamp} data={headline}/>}
   {ready&&mode!=='design'&&view==='combined'&&<section className="summary-charts115" aria-label="Biểu đồ tổng hợp">
-    {series.length?<Plots series={series} detail={id=>{const c=cards.find(item=>item.region===id||item.id===id);if(c)detail(c);else{setView('details');requestAnimationFrame(()=>reportRoot.current?.querySelector('[data-report-region="'+id+'"]')?.scrollIntoView({block:'start'}))}}}/>:<p className="muted">Chưa có dữ liệu để vẽ biểu đồ cho các mục đã chọn trong kỳ.</p>}
+    {series.length?<Plots series={series} monitor={mGraph} detail={id=>{const c=cards.find(item=>item.region===id||item.id===id);if(c)detail(c);else{setView('details');requestAnimationFrame(()=>reportRoot.current?.querySelector('[data-report-region="'+id+'"]')?.scrollIntoView({block:'start'}))}}}/>:<p className="muted">Chưa có dữ liệu để vẽ biểu đồ cho các mục đã chọn trong kỳ.</p>}
   </section>}
   {error&&<div className="error-box" role="alert">{error}</div>}
   {loading&&<div className="report-loading" role="status">Đang tải báo cáo…</div>}
@@ -960,7 +973,7 @@ function ScriptReportsView({mode,payload,requestedScope,onCreate,onEdit,onRemove
    {pages>1&&<div className="bg-tabs"><button type="button" onClick={()=>setAllTasks(!allTasks)}>{allTasks?'Chia trang':'Hiện tất cả '+taskRows.length+' việc'}</button></div>}
    {pages>1&&!allTasks&&<div className="bg-tabs"><button type="button" disabled={!currentPage} onClick={()=>pageTo(currentPage-1)}>← Trước</button><span>Trang {currentPage+1} / {pages}</span><button type="button" disabled={currentPage+1>=pages} onClick={()=>pageTo(currentPage+1)}>Sau →</button></div>}{noteFor('tasks')}</div>}
 {['checklists', 'routine', 'sudden', 'matrix'].some(show)&&<h3 className="bg-group">Giám sát chuyên môn</h3>}
-{show('checklists')&&<div data-report-region="checklists" style={{display:show('checklists')?undefined:'none'}} className="panel-card"><h3 className="region-heading">Kết quả bảng kiểm giám sát</h3><span className="section-volume">{payload.checks?.length||0} phiếu</span><ReportEvidenceDataTable rows={payload.checks||[]} columns={['date','formCode','formName','person','department','applied','pass','fail','na','rate','percentRank','percentKpi','note','imageName','documentName']} headers={['Ngày','Mã phiếu','Tên phiếu','Nhân viên','Bộ phận','Áp dụng','Đạt','Không đạt','K.A.D','Tỷ lệ %','Xếp loại','KPI phiếu','Ghi chú','Ảnh minh chứng','Tài liệu minh chứng']} module="checklists"/><p className="report-conclusion">Tỷ lệ đạt bình quân: {summary.checklistAvgRate||0}% · Không đạt: {summary.checklistFails||0} · Không áp dụng: {summary.checklistNa||0}</p>{noteFor('checklists')}</div>}
+{show('checklists')&&<div data-report-region="checklists" style={{display:show('checklists')?undefined:'none'}} className="panel-card"><h3 className="region-heading">Kết quả bảng kiểm giám sát</h3><span className="section-volume">{payload.checks?.length||0} phiếu</span>{mGraph}<ReportEvidenceDataTable rows={payload.checks||[]} columns={['date','formCode','formName','person','department','applied','pass','fail','na','rate','percentRank','percentKpi','note','imageName','documentName']} headers={['Ngày','Mã phiếu','Tên phiếu','Nhân viên','Bộ phận','Áp dụng','Đạt','Không đạt','K.A.D','Tỷ lệ %','Xếp loại','KPI phiếu','Ghi chú','Ảnh minh chứng','Tài liệu minh chứng']} module="checklists"/><p className="report-conclusion">Tỷ lệ đạt bình quân: {summary.checklistAvgRate||0}% · Không đạt: {summary.checklistFails||0} · Không áp dụng: {summary.checklistNa||0}</p>{noteFor('checklists')}</div>}
 {show('routine')&&<div data-report-region="routine" style={{display:show('routine')?undefined:'none'}} className="panel-card"><h3 className="region-heading">Phân tích lỗi thường quy</h3><span className="section-volume">{payload.errorStats?.length||0} loại lỗi</span><ReportErrorStatsTable rows={payload.errorStats||[]}/><div className="report-analysis-box"><b>Phân bố lỗi trong kỳ</b>{(payload.routineAnalysis||[]).map((item:string,index:number)=><p key={index}>{item}</p>)}</div>{noteFor('routine')}</div>}
 {show('sudden')&&<div data-report-region="sudden" style={{display:show('sudden')?undefined:'none'}} className="panel-card"><h3 className="region-heading">Lỗi đột xuất và vi phạm</h3><span className="section-volume">{payload.violations?.length||0} vi phạm</span><div className="report-analysis-box"><b>Phân bố lỗi trong kỳ</b>{(payload.suddenAnalysis||[]).map((item:string,index:number)=><p key={index}>{item}</p>)}</div><ReportErrorStatsTable rows={payload.suddenErrorStats||[]}/><ReportViolationEvidenceTable rows={payload.violations||[]}/>{noteFor('sudden')}</div>}
   <div data-report-region="matrix" style={{display:show('matrix')||show('checklists')&&matrices.length?undefined:'none'}} className="panel-card"><div className="toolbar-line"><div><h3 className="region-heading">Ma trận theo từng phiếu giám sát</h3><span className="section-volume">{visibleMatrices.length} mẫu đang xem</span><p className="muted">Tích chọn một hoặc nhiều phiếu để xem đồng thời. Chỉ lấy dữ liệu trong kỳ báo cáo và phạm vi đã lọc.</p></div><strong className="report-matrix-selected-count">{effectiveMatrixCodes.length}/{matrices.length} phiếu đang xem</strong></div>

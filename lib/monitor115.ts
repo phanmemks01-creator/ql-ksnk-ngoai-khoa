@@ -43,7 +43,8 @@ export function monitorBlocks(rows:Row[],c:Choice){
  const list=summarize(rows,c),blocks:import('./team-script').Block[]=[]
  for(let i=0;i<list.length;i+=100){
  const page=list.slice(i,i+100)
- blocks.push({title:'Giám sát · '+metrics[c.metric]+' · '+groups[c.axis as keyof typeof groups],columns:['Nhóm',metrics[c.metric],'Chi tiết'],rows:page.map(r=>[r.label,value(r,c)??'—',r.forms+' phiếu · '+r.pass+'/'+r.total+' đạt · '+r.errors+' chưa đạt']),chart:c.type==='table'?undefined:c.type==='line'?'line':'bar',analysis:metrics[c.metric],action:''})
+ const extra={monitorStyle:c.type}
+ blocks.push({...extra,title:'Giám sát · '+metrics[c.metric]+' · '+groups[c.axis as keyof typeof groups],columns:['Nhóm',metrics[c.metric],'Chi tiết'],rows:page.map(r=>[r.label,value(r,c)??'—',r.forms+' phiếu · '+r.pass+'/'+r.total+' đạt · '+r.errors+' chưa đạt']),chart:c.type==='table'?undefined:c.type==='line'?'line':'bar',analysis:metrics[c.metric],action:''})
  }
  return blocks
 }

@@ -2,11 +2,11 @@
 import {createContext,useState} from 'react'
 import {metrics,types,groups,axes,initial,summarize,value,type Choice,type Point} from '../lib/monitor115'
 export const FormSettings=createContext<(id:string)=>React.ReactNode>(()=>null)
-export function Controls({c,set,matrix=false}:{c:Choice;set:(v:Choice)=>void;matrix?:boolean}){
+export function Controls({c,set,matrix=false,chartOnly=false}:{chartOnly?:boolean;c:Choice;set:(v:Choice)=>void;matrix?:boolean}){
  return <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'10px 0'}}>
  {([['metric','Chỉ số',metrics],['axis','Phân tích theo',matrix?axes:groups],['type','Dạng biểu đồ',types]] as const).map(([k,label,list])=><label key={k} style={{minWidth:0,flex:'1 1 130px',fontSize:13,color:'#234262'}}>{label}
  <select style={{display:'block',width:'100%',height:39,padding:'5px 7px',background:'#f5f9ff',border:'1px solid #ccdced',borderRadius:8,color:'#123254'}} value={c[k]} onChange={e=>set({...c,[k]:e.target.value})}>
- {Object.entries(list).map(([id,s])=><option key={id} value={id}>{s}</option>)}</select></label>)}
+ {Object.entries(list).filter(([id])=>!chartOnly||id!=="table").map(([id,s])=><option key={id} value={id}>{s}</option>)}</select></label>)}
  </div>
 }
 export function Graph({rows,c}:{rows:Point[];c:Choice}){
