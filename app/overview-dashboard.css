@@ -16,3 +16,20 @@
 @container(min-width:1350px){.nk-hub.nk-board .hub-cards[data-review=true]{grid-template-columns:repeat(9,minmax(0,1fr))!important}}
 @container(max-width:710px){.nk-hub.nk-board .hub-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @container(max-width:540px){.nk-hub.nk-board .hub-cards[data-review=true]{grid-template-columns:repeat(2,minmax(0,1fr))!important}.nk-hub.nk-board .hub-cards[data-review=true] button:first-child{grid-column:1/-1}}
+
+.nk-hub.nk-board .hub-cards.flowFive{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+.nk-board .flowMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px;margin:12px 0}
+.nk-board .flowMetrics button,.nk-board .flowClose{background:#528fea11;padding:12px;border:1px solid #759cc743;border-radius:12px;text-align:left;color:inherit;font-size:14px;cursor:pointer}
+.nk-board .flowMetrics button:hover,.nk-board .flowTable tr:hover{background:#5592e71c}
+.nk-board .flowMetrics b{display:block;font-size:23px;margin-top:5px;color:#2274d1}
+.nk-board .flowMetrics button:nth-child(3) b{color:#119068}
+.nk-board .flowMetrics button:nth-child(4) b,.nk-board .flowMetrics button:nth-child(6) b{color:#d33446}
+.nk-board .flowTable{overflow:auto;max-height:380px;margin:12px 0}
+.nk-board .flowTable table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+.nk-board .flowTable :is(th,td){padding:11px;text-align:right;border-bottom:1px solid #82a6c844}
+.nk-board .flowTable :is(th,td):first-child{text-align:left}
+.nk-board .flowTable th{background:#517bc911}
+.nk-board .flowTable button{background:none;border:none;color:#2676d3;font-weight:600;cursor:pointer}
+.nk-board .flowTable progress{width:75px;accent-color:#189670}
+.nk-board .personal115 button small{display:block;margin-top:4px;font-weight:400;opacity:.84}
+@container(max-width:900px){.nk-hub.nk-board .hub-cards.flowFive{grid-template-columns:repeat(2,minmax(0,1fr))!important}.nk-board .flowFive button:last-child{grid-column:1/-1}}
