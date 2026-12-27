@@ -26,9 +26,10 @@ export function WorkProvider({auxiliary,who,children,team=false,legacy=false}:{a
  }
  useEffect(()=>{
   if(auxiliary)return;
-  let active=true,busy=false;
+  let active=true,busy=false,pending=false;
   async function refresh(){
-   if(document.hidden||busy)return;
+   if(document.hidden||!active)return;
+   if(busy){pending=true;return}
    busy=true;
    try{
     const result:Row[]=[];
@@ -49,7 +50,7 @@ export function WorkProvider({auxiliary,who,children,team=false,legacy=false}:{a
      }
     }
     if(active){lastSuccess=Date.now();setRows(result);setError('');setReady(true)}
-   }catch(e){if(active)setError(e instanceof Error?e.message:'Lỗi kết nối')}finally{busy=false}
+   }catch(e){if(active)setError(e instanceof Error?e.message:'Lỗi kết nối')}finally{busy=false;if(active&&pending){pending=false;trigger(new Event("ksnk-live"))}}
   }
   let lastSuccess=0
   void refresh();

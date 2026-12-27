@@ -20,6 +20,11 @@ async function run(req:Request){
  const bad=(error:string)=>json({error},400)
  const conflict=()=>json({error:'Dữ liệu đã thay đổi. Hãy tải lại trước khi sửa.'},409)
  if(b.who!==who)return denied()
+ if(op==='todayMeetings'){
+  const start=Math.floor((Date.now()+25200000)/86400000)*86400000-25200000
+  const rows=result(await client.from('nk_resources').select('title,starts').eq('kind','meeting').is('archived',null).or('owner.eq.'+who+',guests.cs.{'+who+'}').gte('starts',new Date(start).toISOString()).lt('starts',new Date(start+86400000).toISOString()).order('starts'))
+  return json(rows||[])
+ }
  if(op==='upcoming'){
   const rows=result(await client.from('nk_resources').select('title,starts,info').eq('kind','meeting').is('archived',null).or('owner.eq.'+who+',guests.cs.{'+who+'}').gt('starts',new Date().toISOString()).lt('starts',new Date(Date.now()+172800000).toISOString()).order('starts').limit(50))
   return json(rows?.map(x=>({title:x.title,starts:x.starts,info:{alarm:x.info?.alarm,replies:{[who]:x.info?.replies?.[who]}}})))

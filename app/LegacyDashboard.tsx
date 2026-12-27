@@ -47,7 +47,6 @@ import {evidenceUrl} from '../lib/evidence-url';
 import ApprovalPanel from './ApprovalPanel';
 import Operations from './Operations'
 import {dayVN} from '../lib/operations'
-import ChecklistBriefs from './ChecklistBriefs'
 import {checklistBriefs} from '../lib/checklist-brief'
 import ScreenReportExport from './ScreenReportExport';
 import BriefingExport from './BriefingExport';
@@ -781,7 +780,6 @@ function ScriptReportsView({mode,payload,requestedScope,onCreate,onEdit,onRemove
  const show=(name:string)=>!Array.isArray(payload.filters?.reportSection)&&!selected.length||selected.includes(name)||reportGroupOptions(name).some(option=>selected.includes(`${name}:${option.key}`));const showWorkType=(section:string,key:string)=>!Array.isArray(payload.filters?.reportSection)&&!selected.length||selected.includes(section)||selected.includes(`${section}:${key}`);
  const summary=payload.summary||{},hero=payload.reportHero,matrices=(payload.formMatrices||[]) as AnyRecord[];
  const briefs=useMemo(()=>checklistBriefs(payload),[payload])
- const dedicated=selected.length===2&&selected.includes('matrix')&&selected.includes('checklists')
  const [selectedMatrixCodes,setSelectedMatrixCodes]=useState<string[]|null>(null);
  const matrixCodes=matrices.map((matrix,index)=>text(matrix.formCode)||'__form_'+index);
  const effectiveMatrixCodes=selectedMatrixCodes===null
@@ -919,11 +917,9 @@ function ScriptReportsView({mode,payload,requestedScope,onCreate,onEdit,onRemove
   {payload.filters&&mode!=='design'&&view!=='details'&&<div inert={!ready}><Board register={<WorkRegister rows={analysisData.tasks} readonly/>} change={chooseStyle} key={stamp} cards={cards} charts={view==='charts'} period={displayPeriod(period)} scope={scope} save={saveNote} open={detail}/></div>}
   {payload.filters&&<div className="report-content" inert={!ready}>
   {ready&&['overview','improve'].includes(mode)&&<details className="mc-more"><summary>So sánh kỳ, dữ liệu chuyển tiếp và lịch sử giao ban</summary><Operations key={'op'+stamp} data={payload} theme={theme} scope={scope} admin={payload.manageEditions===true} mode={mode} period={displayPeriod(period)} query={paramsFor('reports',payload.filters)} packet={packet}/></details>}
-  {ready&&view==='details'&&dedicated&&<ChecklistBriefs items={briefs} open={i=>{setSelectedMatrixCodes([matrixCodes[i]]);requestAnimationFrame(()=>document.querySelector('[data-report-region="matrix"]')?.scrollIntoView({block:'start'}))}}/>}
   {ready&&mode==='design'&&<Studio admin={payload.manageEditions===true} packet={packet} planRef={planRef} theme={theme} key={stamp} query={paramsFor('reports',payload.filters)} sources={{...drill,overview:{rows:reportRows,fields:['department','taskCount','completedTasks','overdueTasks','checklistCount','violationCount'],labels:['Bộ phận','Tổng giao','Hoàn thành','Quá hạn','Phiếu','Vi phạm']},staff:{rows:recordArray(payload.kpiReport?.rows),fields:['department','position','name'],labels:['Bộ phận','Chức vụ','Nhân viên']},kpi:{rows:recordArray(payload.kpiReport?.rows),fields:['name','department','total'],labels:['Nhân viên','Bộ phận','Điểm KPI']}}} period={displayPeriod(period)} canExport={payload.canExport===true} scope={scope}/>}
   {view==='details'&&show('overview')&&mode!=='design'&&<details className="mc-more"><summary>Tra cứu chỉ số theo bộ phận</summary><ReportOverview summary={summary} progress={progress} showProgress={false} metric={metric} choose={setMetric}>{drill[metric]&&<DataTable rows={drill[metric].rows} columns={drill[metric].fields} headers={drill[metric].labels}/>}</ReportOverview></details>}
   {mode!=='design'&&(view==='details'||exporting)&&<div className="mc-detail"><ReportIndex sections={regions}/><div className="bg-tables">
-  {view==='details'&&!dedicated&&show('checklists')&&<ChecklistBriefs items={briefs} open={i=>{setSelectedMatrixCodes([matrixCodes[i]]);requestAnimationFrame(()=>document.querySelector('[data-report-region="matrix"]')?.scrollIntoView({block:'start'}))}}/>}
 
 {show('overview')&&<div data-report-region="overview" style={{display:show('overview')?undefined:'none'}} className="panel-card"><h3 className="region-heading">Chỉ số tổng quan</h3><span className="section-volume">{reportRows.length} bộ phận</span><DataTable rows={reportRows} columns={['department','taskCount','completedTasks','overdueTasks','violationCount','violationPoints','checklistCount','checklistApplied','checklistPass','checklistFails','checklistNa','checklistRate','planCount','openPlans','issueCount']} headers={['Bộ phận','Tổng CV','Hoàn thành','Quá hạn','Vi phạm','Điểm trừ','Phiếu kiểm','Áp dụng','Đạt','Không đạt','K.A.D','Tỷ lệ %','Kế hoạch','Chưa xong','Tồn tại']}/>{noteFor('overview')}</div>}
 {show('tasks')&&<div data-report-region="tasks" style={{display:show('tasks')?undefined:'none'}} className="panel-card"><h3 className="region-heading">Kết quả thực hiện công việc</h3><span className="section-volume">{analysisData.tasks.length} công việc</span>

@@ -54,7 +54,7 @@ async function handle(req: Request) {
       const cfg=hydrate(latest.config)
       if(cfg.templates.some(t=>t.enabled&&cfg.sources.some(s=>s.id===t.source)))configured.push(team)
     }
-    return reply({depts:configured})
+    return reply({depts:configured,monitorDept:depts.find(d=>/Tổ Giám sát$/iu.test(d.name.trim()))?.name||''})
   }
   if (!q.has('dept') && req.method === 'GET')
     return reply({ depts, admin: u.admin })

@@ -19,6 +19,8 @@ import {
 import { activeDepartment } from '../lib/department-catalog'
 import { sourceMetrics } from '../lib/source-metrics'
 import './dynamic.css'
+import {buildReport} from '../lib/staff-supervision'
+import {TodayOptions,StaffReport} from './Today115'
 import { ScriptEditor } from './TeamScripts'
 import {reportDocument} from '../lib/report-document'
 type Dept = { id: string; name: string }
@@ -51,6 +53,7 @@ async function settingsDirectory(): Promise<{ depts: Dept[] }> {
   }
 }
 function useDirectory(settings = false) {
+  const [monitorDept,monitor]=useState('')
   const [teams, set] = useState<Dept[]>([]),
     [error, fail] = useState('')
   useEffect(() => {
@@ -62,6 +65,7 @@ function useDirectory(settings = false) {
         .then((r) => {
           if (live && ticket === sequence) {
             set(r.depts)
+            monitor('monitorDept' in r?String(r.monitorDept||''):'')
             fail('')
           }
         })
@@ -76,7 +80,7 @@ function useDirectory(settings = false) {
       window.removeEventListener('focus', refresh)
     }
   }, [settings])
-  return { teams, error }
+  return { teams, error, monitorDept }
 }
 export function DynamicSettings({
   initialDept = '',
@@ -135,6 +139,9 @@ export function DynamicSettings({
   return (
     <section className="dyn panel-card simple-settings">
       <h2>Đường link báo cáo theo bộ phận</h2>
+      <TodayOptions/>
+      <p>Tổ Giám sát dùng phiếu nội bộ theo quyền. Nếu dùng Google Sheets thay thế, chọn bảng có một dòng cho mỗi phiếu và dùng hai tệp mẫu bên dưới.</p>
+      <p><a href="/mau-giam-sat/Code.gs" download>Code.gs</a> · <a href="/mau-giam-sat/Index.html" download>Index.html</a></p>
       <select
         aria-label="Bộ phận"
         disabled={busy}
@@ -192,7 +199,7 @@ export function DynamicPanel({
   change: (packet?: Packet) => void
   generalReady?: boolean
 }) {
-  const { teams, error } = useDirectory()
+  const { teams, error,monitorDept } = useDirectory()
   const { department, from, to } = data.filters
   const [opened, set] = useState<string[]>([])
   const [records, keep] = useState<Record<string, Loaded>>({})
@@ -249,8 +256,17 @@ export function DynamicPanel({
     keep(next)
     publish.current(packet)
   }
-  const list = teams.filter((d) => !department || d.name === department)
-  if (!list.length) return error && !/quyền/i.test(error) ? <p role="status">{error}</p> : null
+  const list = teams.filter((d) => (!department || d.name === department)&&!(data.homeOnly&&data.todayOptions?.cssd==='off'&&/Tổ Dụng cụ$/iu.test(d.name.trim())))
+  const builtin=!!monitorDept&&(!department||department===monitorDept)&&generalReady&&Array.isArray(data.checks)&&(data.homeOnly?data.todayOptions?.monitor!=='off':data.summaryCharts)
+  const monitorRows=useMemo(()=>{
+    if(!builtin)return []
+    const norm=(x:unknown)=>String(x||'').trim().replace(/\s+/g,' ').toLowerCase()
+    const members=new Set((data.staff||[]).filter((p:Row)=>norm(p.department)===norm(monitorDept)).map((p:Row)=>norm(p.name)).filter(Boolean))
+    return data.checks.filter((r:Row)=>members.has(norm(r.supervisor))||norm(r.department)===norm(monitorDept)) as Row[]
+  },[builtin,data.staff,data.checks,monitorDept])
+  const monitorItem='monitor-internal/1'
+  const included=!!visibleRecords[monitorItem]?.selected
+  if (!list.length&&!builtin) return error && !/quyền/i.test(error) ? <p role="status">{error}</p> : null
   return (
     <section className="dyn panel-card gb-performance">
       <h3>
@@ -258,10 +274,15 @@ export function DynamicPanel({
         {Object.values(visibleRecords).filter((r) => r.selected).length} mẫu đã chọn</span>
       </h3>
       {extra}
-      {error || (!list.length ? 'Chưa có bộ phận phù hợp.' : '')}
+      {builtin&&<section><StaffReport rows={monitorRows} from={from} to={to} start={data.todayOptions?.monitor==='person'?1:0}/>
+      {data.canExport&&monitorRows.length>0&&<label><input type="checkbox" checked={included} onChange={e=>{
+        const {blocks}=buildReport(monitorRows.map(r=>[r.supervisor,r.person||r.name,Number(r.pass)||0,Number(r.fail)||0]))
+        update(monitorItem,{signature:'monitor-internal',blocks,period:[from,to],selected:e.target.checked})
+      }}/> Ghép số liệu và biểu đồ Tổ Giám sát vào PowerPoint</label>}</section>}
+      {error}
       {list.map((d) => (
         <div key={d.id}>
-          {!data.summaryCharts && !department && list.length>1 && (
+          {!data.homeOnly && !data.summaryCharts && !department && list.length>1 && (
             <button type="button" className="gb-team" aria-expanded={opened.includes(d.id)}
               onClick={() =>
                 set(
@@ -274,7 +295,7 @@ export function DynamicPanel({
               {opened.includes(d.id) ? 'Thu gọn' : 'Mở'} · {d.name}
             </button>
           )}
-          {(data.summaryCharts || department || list.length===1 || opened.includes(d.id)) && (
+          {(data.homeOnly || data.summaryCharts || department || list.length===1 || opened.includes(d.id)) && (
             <Group
               key={revisions[d.id] || 0}
               {...{ d, from, to, data, query, records:visibleRecords, update, generalReady }}
@@ -330,7 +351,9 @@ function Group({
         if (t.kind === 'web')
           return (
             <ProgramView
-              always={!!data.summaryCharts}
+              today={data.homeOnly&&/Tổ Dụng cụ$/iu.test(d.name.trim())?from:''}
+              hourly={data.todayOptions?.cssd==='hour'}
+              always={!!data.summaryCharts||!!data.homeOnly}
               key={id}
               t={t}
               d={d}
@@ -355,14 +378,14 @@ function Group({
 }
 type ProgramResult = Packet & { data?: unknown }
 function ProgramView({
-  always,
+  today,hourly,always,
   t,
   d,
   rev,
   record,
   update,
 }: {
-  always:boolean
+  today:string;hourly:boolean;always:boolean
   t: Item
   d: Dept
   rev: number
@@ -372,7 +395,7 @@ function ProgramView({
   const frame = useRef<HTMLIFrameElement>(null)
   const team = t.legacy || d.id
   const [requestId, retry] = useState(0)
-  const [period, setPeriod] = useState<{ from: string; to: string }>()
+  const [period, setPeriod] = useState<{ from: string; to: string }|undefined>(today?{from:today,to:today}:undefined)
   const [error, fail] = useState('')
   const [busy, loading] = useState(false)
   const [view, show] = useState<{ html: string; packet: ProgramResult }>()
@@ -401,7 +424,10 @@ function ProgramView({
           packet = res.packet
           html = res.html
         } else {
-          const res = await fetch(t.url + '?format=json', {
+          const source=new URL(t.url)
+          source.searchParams.set('format','json')
+          if(today){source.searchParams.set('from',today);source.searchParams.set('to',today)}
+          const res = await fetch(source.href, {
             credentials: 'omit',
             cache: 'no-store',
             signal: AbortSignal.timeout(12000),
@@ -478,10 +504,17 @@ function ProgramView({
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
   }, [t.direct, busy, view])
-  const frameDocument=useMemo(()=>view?.html?reportDocument(view.html,view.packet):undefined,[view])
+  const frameDocument=useMemo(()=>{
+    if(!view?.html)return undefined
+    const init=today&&hourly&&view.packet.from===today&&view.packet.to===today?
+     '<script>window.addEventListener("load",function(){const tab=Array.from(document.querySelectorAll("button,[role=tab]")).find(el=>el.textContent.trim().toLowerCase()==="theo giờ");if(tab)tab.click()},{once:true})</script>':''
+    return reportDocument(view.html+init,view.packet)
+  },[view,today,hourly])
+  const remote=new URL(t.url||'https://script.google.com','https://script.google.com')
+  if(today){remote.searchParams.set('from',today);remote.searchParams.set('to',today);remote.searchParams.set('view',hourly?'hour':'day')}
   return (
     <article className="program-view">
-      <div className="gb-source"><b>{d.name} · {t.name}</b><small>Chọn kỳ trong mẫu này · Độc lập với bộ lọc chung</small></div>
+      {!always&&<div className="gb-source"><b>{d.name} · {t.name}</b><small>Chọn kỳ trong mẫu này · Độc lập với bộ lọc chung</small></div>}
       {busy && <p role="status">Đang tải báo cáo…</p>}
       {!t.direct && (
         <>
@@ -490,7 +523,7 @@ function ProgramView({
             title={d.name}
             sandbox="allow-scripts allow-same-origin allow-forms"
             referrerPolicy="no-referrer"
-            src={t.url}
+            src={today?remote.href:t.url}
           />
           <a href={t.url} target="_blank" rel="noreferrer">
             Mở báo cáo ở thẻ mới ↗

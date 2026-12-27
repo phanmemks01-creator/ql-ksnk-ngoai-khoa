@@ -1,5 +1,6 @@
 'use client'
 import {useState,useEffect,useMemo,useRef} from 'react'
+import {TodayOptions,useTodayOptions} from './Today115'
 import './overview-dashboard.css'
 import dynamic from 'next/dynamic'
 import {motion} from 'framer-motion'
@@ -80,8 +81,28 @@ function Panel({manager,onOpen,sample,alerts}:Props){
   const res=await fetch('/api/modules?module=checklists&checklistMode=headers&from='+day+'&to='+day,{signal,cache:'no-store'})
   const json=await res.json()
   if(!res.ok||json.canViewChecklistHistory===false||!Array.isArray(json.rows))throw Error('Chưa lấy được số phiếu trong quyền hiện tại.')
-  return {rows:json.rows as Record<string,string>[],names:(json.departments||[]).filter((v:unknown)=>typeof v==='string') as string[]}
+  return {staff:(json.staff||[]) as Record<string,string>[],rows:json.rows as Record<string,string>[],names:(json.departments||[]).filter((v:unknown)=>typeof v==='string') as string[]}
  }})
+ const {options}=useTodayOptions()
+ const meetings=useQuery({queryKey:[who,'todayMeetings',day],enabled:!!who&&!sample&&options.meetings,refetchOnWindowFocus:true,queryFn:async({signal})=>{
+  const res=await fetch('/api/resources',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'todayMeetings',who})})
+  if(!res.ok)throw Error('Chưa tải được lịch họp')
+  const rows=await res.json()
+  if(!Array.isArray(rows))throw Error('Lịch họp không hợp lệ')
+  return rows as {title:string;starts:string}[]
+ }})
+ const refreshDaily=daily.refetch,refreshMeetings=meetings.refetch
+ useEffect(()=>{
+  if(sample||!who)return
+  let timer=0
+  function sync(){
+   if(document.hidden||timer)return
+   timer=window.setTimeout(()=>{timer=0;if(document.hidden)return;if(options.meetings)void refreshMeetings();if(team)void refreshDaily()},5000)
+  }
+  window.addEventListener('ksnk-live',sync);document.addEventListener('visibilitychange',sync)
+  return()=>{clearTimeout(timer);window.removeEventListener('ksnk-live',sync);document.removeEventListener('visibilitychange',sync)}
+ },[who,sample,team,options.meetings,refreshMeetings,refreshDaily])
+ const myToday=own.filter(x=>x.kind==='task'&&!/^hủy$/i.test(x.status)&&(due(x)===day||(!ended(x)&&date(x.assigned)===day))).sort((a,b)=>Number(ended(a))-Number(ended(b))||Number(high(b))-Number(high(a)))
  const activeToday=alerts?.filter(x=>date(String(x.date||''))===day)
  const teamNames=[...new Set([...(daily.data?.names||[]),...(daily.data?.rows||[]).map(x=>x.department),...(activeToday||[]).map(x=>String(x.department||'')),...units].filter(Boolean))]
  const moduleKey=extra==='Giám sát'?'checklists':extra==='Vi phạm'?'violations':extra==='KPI'?'kpi':'plans'
@@ -98,7 +119,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  const personal=result.find(x=>feed.code&&x.staffId===feed.code)
  if(!sample&&(feed.error||!feed.ready))return <p role="status">{feed.error||'Đang tải công việc…'}</p>
  return <motion.section className="nk-hub nk-board" initial={{opacity:0}} animate={{opacity:1}} transition={{duration:.16}}>
- <div className="hub-line"><div><small>{manager?'QUẢN LÝ KHOA':team?'PHỤ TRÁCH TỔ':'CÁ NHÂN'} · {fmt(day)}</small><h2>{person===who?'Tổng quan cá nhân':dept?'Tổng quan · '+dept:'Tổng quan công việc'}</h2></div>
+ <div className="hub-line today-hero"><div><small>{manager?'QUẢN LÝ KHOA':team?'PHỤ TRÁCH TỔ':'CÁ NHÂN'} · {fmt(day)}</small><h2>{person===who?'Tổng quan · '+(feed.names[who]||'Cá nhân'):dept?'Tổng quan · '+dept:'Tổng quan công việc'}</h2></div>
  <Button variant="outline" size="icon" aria-label="Đổi chế độ sáng tối" onClick={()=>{localStorage.setItem('nk.mode',dark?'light':'dark');theme(!dark)}}>{dark?<Sun size={18}/>:<Moon size={18}/>}</Button></div>
  <div className="hub-tools">
  <select aria-label="Thời gian" value={period} onChange={e=>{range(e.target.value);select('Tổng công việc')}}>{['Hôm nay','Tuần này','Tháng này','Khoảng ngày','Tất cả'].map(k=><option key={k}>{k}</option>)}</select>
@@ -108,10 +129,19 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <select aria-label="Trạng thái" value={status} onChange={e=>{filter(e.target.value);select(groups[0])}}><option value="">Mọi trạng thái</option>{groups.slice(1,4).map(k=><option key={k}>{k}</option>)}</select>
  </div>
  <p>{invalid?'Vui lòng chọn lại khoảng ngày.':from?'Theo hạn hoàn thành từ '+fmt(from)+' đến '+fmt(to):'Toàn bộ thời gian'} · Sắp đến hạn luôn tính 3 ngày tới, kể cả ngoài kỳ</p>
- {!sample&&team&&<DynamicPanel key={who+'-'+day} data={{homeOnly:true,filters:{department:'',from:day,to:day}}} query={'module=reports&from='+day+'&to='+day} change={()=>{}}/>}
+ {!sample&&<TodayOptions/>}
+ {!sample&&team&&<DynamicPanel key={who+'-'+day} data={{homeOnly:true,checks:daily.data?.rows,staff:daily.data?.staff,todayOptions:options,filters:{department:'',from:day,to:day}}} query={'module=reports&from='+day+'&to='+day} change={()=>{}}/>}
+ {!sample&&(options.work||options.meetings)&&<div className="personal115">
+ {options.work&&<section><h3>Việc của tôi hôm nay <b>{myToday.length}</b></h3>
+ <small>Đến hạn hôm nay hoặc mới giao và còn mở</small>
+ {myToday.map(x=><button key={x.id} onClick={()=>open(x.id)}><span>{x.title}</span><em data-done={ended(x)}>{x.status||'Mới'}</em></button>)}
+ {!myToday.length&&<p>Chưa có việc hôm nay.</p>}</section>}
+ {options.meetings&&<section><h3>Họp hôm nay <b>{meetings.data?.length??'—'}</b></h3><small>{fmt(day)} · Giờ Việt Nam</small>
+ {meetings.isError?<p>Chưa tải được lịch họp.</p>:meetings.isPending?<p>Đang tải lịch họp…</p>:!meetings.data.length?<p>Không có cuộc họp hôm nay.</p>:meetings.data.map((m,i)=><a href="/ngoai-khoa?work=meeting" key={i}><time>{new Date(m.starts).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'})}</time>{m.title}</a>)}
+ <a href="/ngoai-khoa?work=meeting">Mở lịch họp →</a></section>}</div>}
  <div className="hub-cards" data-review={review}>{groups.filter(g=>sets[g]).map(g=><button key={g} style={{'--accent':colors[groups.indexOf(g)]} as React.CSSProperties} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}><span>{g}</span><b>{sets[g].length}</b><ArrowUpRight size={15}/></button>)}</div>
  <div className="hub-tools">{['Quá hạn kỳ trước','Chưa đặt hạn','Nhắc việc','Mới giao'].map(g=><button key={g} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}>{g==='Mới giao'?'Mới giao · 7 ngày':g==='Nhắc việc'?'Nhắc việc cá nhân':g} <b>{sets[g].length}</b></button>)}</div>
- {!sample&&team&&<section className="hub-panel daily115"><h3>Giám sát và cảnh báo hôm nay · {fmt(day)}</h3>
+ {!sample&&team&&options.alerts&&<section className="hub-panel daily115"><h3>Giám sát và cảnh báo hôm nay · {fmt(day)}</h3>
  <p className="daily115-counts"><span><b>{daily.data?.rows.length??'—'}</b> phiếu giám sát</span><span><b>{activeToday?.length??'—'}</b> cảnh báo cần xử lý</span></p>
  {daily.isError&&<p role="status">{daily.error.message}</p>}
  <div className="daily115-teams">{teamNames.map(n=>{

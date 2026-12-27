@@ -1,0 +1,27 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>*{box-sizing:border-box}body{margin:0;font:14px/1.5 Arial;color:#112e50;background:#f1f5fb}header{background:linear-gradient(110deg,#0c2748,#123e6b);color:white;border-radius:14px;padding:18px}small{color:#89ddff;letter-spacing:1px}h2{margin:5px 0 12px;font-size:22px}form,nav,#cards{display:flex;align-items:end;gap:9px;flex-wrap:wrap}input,button{display:block;padding:10px;border:1px solid #d2dfee;background:white;color:#12345a;border-radius:8px;font:inherit}button{cursor:pointer;font-weight:bold}button.active,#cards div:first-child{background:#096add;color:white;border-color:#096add}nav,#cards,section{margin:12px 0}#cards div,section{padding:13px;background:white;border-radius:12px}#cards div{flex:1;min-width:110px}strong{display:block;font-size:23px}section{overflow:auto}table{width:100%;border-collapse:collapse}td,th{text-align:right;padding:8px;border-bottom:1px solid #e5edf8;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{background:#edf4ff}.bar{display:grid;grid-template-columns:32% 1fr 48px;align-items:center;gap:10px;margin:9px 0;overflow-wrap:anywhere}.bar i{background:#1171d9;border-radius:4px;height:14px}h3{margin:0 0 8px}</style>
+<header><small>KSNK 115　 /　 TỔ GIÁM SÁT</small><h2>Hiệu suất giám sát nhân viên</h2>
+<form><label>Từ ngày<input id="from" type="date" required></label><label>Đến ngày<input id="to" type="date" required></label><button class="active">Xem báo cáo</button><button type="button" id="today">Hôm nay</button></form></header>
+<nav><button>Người giám sát</button><button>Nhân viên được đánh giá</button></nav><div id="cards"></div><section id="plot"></section><section id="grid"></section>
+<script>
+const p=window.REPORT_DATA,$=s=>document.querySelector(s),tabs=document.querySelectorAll('nav button')
+function el(parent,tag,txt){const n=document.createElement(tag);n.textContent=txt??'';parent.appendChild(n);return n}
+$('#from').value=p.from;$('#to').value=p.to
+if(p.fixed) $('form').hidden=true
+if(p.fixed) $('form').style.display='none'
+$('form').onsubmit=e=>{e.preventDefault();if($('#from').value>$('#to').value)return alert('Kiểm tra lại kỳ báo cáo');window.KSNK.load($('#from').value,$('#to').value)}
+$('#today').onclick=()=>{const d=new Date(Date.now()+25200000).toISOString().slice(0,10);window.KSNK.load(d,d)}
+function draw(i){
+ tabs.forEach((b,j)=>b.classList.toggle('active',i===j))
+ const rows=p.data.groups[i],sum=k=>rows.reduce((a,r)=>a+r[k],0),a=sum(2),b=sum(3)
+ const cards=$('#cards'),plot=$('#plot'),grid=$('#grid')
+ ;[cards,plot,grid].forEach(x=>x.replaceChildren())
+ ;[['Số phiếu',sum(1)],['Tiêu chí đạt',a],['Không đạt',b],['Tỷ lệ đạt',a+b?(100*a/(a+b)).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':'—']].forEach(([label,n])=>el(el(cards,'div',label),'strong',n))
+ el(plot,'h3','Số phiếu · '+p.from.split('-').reverse().join('/')+' – '+p.to.split('-').reverse().join('/'))
+ if(!rows.length){el(plot,'p','Chưa có phiếu trong kỳ và phạm vi được xem.');return}
+ const max=Math.max(1,...rows.map(r=>r[1])),table=el(grid,'table'),head=el(table,'tr')
+ ;['Họ tên','Số phiếu','Đạt','Không đạt','Tỷ lệ đạt'].forEach(t=>el(head,'th',t))
+ rows.forEach(r=>{let bar=el(plot,'div');bar.className='bar';el(bar,'span',r[0]);el(bar,'i').style.width=100*r[1]/max+'%';el(bar,'b',r[1]);let tr=el(table,'tr');r.forEach(v=>el(tr,'td',v))})
+}
+tabs.forEach((b,i)=>b.onclick=()=>draw(i));draw(p.start||0)
+</script></html>

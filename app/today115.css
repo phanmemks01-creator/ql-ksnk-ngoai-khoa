@@ -1,0 +1,27 @@
+.nk-board .today-hero,.today-options,.personal115>section,.nk-board .daily115{border-radius:16px!important;border:1px solid #c8daed;padding:16px;box-shadow:0 3px 12px #122e5010}
+.nk-board .today-hero{background:linear-gradient(110deg,#0d2747,#123f73);padding:18px 22px!important}
+.nk-board .today-hero h2{color:white!important;margin:4px 0}
+.nk-board .today-hero small{color:#9bdef9!important;letter-spacing:1px}
+.today-options{background:#f5f9ff;color:#143e6c}
+.today-options summary{cursor:pointer;font-weight:700}
+.today-options>div,.today-options label{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.today-options>div{gap:14px}
+.today-options input[type=checkbox]{width:auto!important;min-width:0}
+.today-options select{max-width:100%;background:white;color:#0d3155;border-radius:8px;border:1px solid #c7d8ef;padding:9px}
+.personal115{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.personal115>section,.nk-board .daily115{background:white!important;color:#122e51!important}
+.personal115 h3,.nk-board .daily115 h3{margin:0 0 6px;font-size:17px;color:#103969!important}
+.personal115 h3 b{float:right;background:#dfedfe;color:#0e58b4;padding:2px 10px;border-radius:12px}
+.personal115 small{color:#506c89}
+.personal115 button,.personal115 a{display:flex;align-items:center;gap:10px;color:#193b63!important;background:transparent!important;text-align:left;white-space:normal;width:100%;padding:11px 0;border:0;border-bottom:1px solid #deebf7;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.personal115 em,.personal115 time{font:600 12px/1.4 Arial;background:#e0edff;color:#0e549f;border-radius:7px;padding:5px 8px}
+.personal115 em{margin-left:auto;flex:none;max-width:40%}
+.personal115 em[data-done=true]{background:#d8f5ec;color:#086856}
+.nk-board .daily115-teams details{background:#f5f9ff;border-color:#dce7f6}
+.nk-board .daily115-teams summary{color:#133963!important;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-weight:600}
+.nk-board .daily115-teams summary strong{margin-left:auto;color:#0867ca}
+.nk-board .daily115-teams summary .hot{background:#ffe5de;color:#ab3126;padding:4px 8px;border-radius:8px}
+.staff-report115{width:100%;height:clamp(510px,70vh,790px);border:0;display:block;border-radius:14px}
+.gb-performance .program-view{padding:0!important;background:transparent!important;border:0!important}
+.gb-performance .program-frame{margin:0!important}
+@media(max-width:620px){.staff-report115{height:690px}.today-options select{width:100%}.personal115>section{padding:12px}}
