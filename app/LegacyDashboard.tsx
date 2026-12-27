@@ -65,8 +65,7 @@ import ReportTemplates from './ReportTemplates';
 import PasswordSettings from './PasswordSettings';
 import TeamRecords from './TeamRecords';
 import {teamRecords,TeamModule} from '../lib/team-records';
-import './operation115.css'
-import WorkBoard,{WorkAgenda,WorkArea,WorkMessage,useWorkFeed} from './WorkBoard';
+import WorkBoard,{WorkAgenda,HomeWorkInbox,WorkArea,WorkMessage,useWorkFeed} from './WorkBoard';
 import TaskDeadlineBoard from './TaskDeadlineBoard';
 
 type MainModule='staff'|'tasks'|'reminders'|'violations'|'checklists'|'plans'|'reports'|'kpi'|'alerts'|'settings';
@@ -445,7 +444,11 @@ export default function Home({initialModule=null,admin=false,matrixAccess=false,
   {health&&!(health.ok&&health.supabaseDatabaseReachable)&&<p className="error-box" role="alert">Chưa kết nối được dữ liệu. Hãy kiểm tra kết nối trước khi lưu.</p>}
   {active===null
  ? <WorkCenter key={active||'home'} manager={manager} who={who}
-     home={<Overview key={who} menu={menu} name={creatorName} alertError={homeAlertError||error} alerts={alertReady&&!homeAlertError?activeAlerts:undefined} manager={manager} onOpen={openModule}/>}/>
+     alerts={<>{(homeAlertError||error)&&<p role="alert">{homeAlertError||error}</p>}
+      <button className="alert-bridge" type="button" onClick={()=>openModule('alerts')}><SlidersHorizontal size={17}/> Cảnh báo
+       {!homeAlertError&&!alertReady&&<span>Đang tải…</span>}{!homeAlertError&&alertReady&&<><strong>{activeAlerts.length} cần xử lý</strong><span>{activeAlerts.filter(a=>!a.isRead).length} chưa đọc</span></>}<b> Xem và xử lý →</b>
+      </button>
+      <Overview alerts={alertReady&&!homeAlertError?activeAlerts:undefined} manager={manager} onOpen={openModule}/></>}/>
  : moduleScreen} {editor}</div></div>;
 }
 
@@ -455,11 +458,21 @@ const ALERT_LEVEL_ORDER=['QUÁ HẠN','HỢP ĐỒNG QUÁ HẠN','HẾT HẠN H�
 function alertLevelRank(value:any){const index=ALERT_LEVEL_ORDER.findIndex(item=>sameValue(item,value));return index<0?ALERT_LEVEL_ORDER.length:index;}
 function AlertLevelButtons({levels,value,onChange}:{levels:string[];value:string;onChange:(value:string)=>void}){if(!levels.length)return null;return <div className="home-alert-level-filter" aria-label="Lọc theo mức cảnh báo"><b>Mức cảnh báo:</b><div>{<button type="button" className={!value?'active':''} onClick={()=>onChange('')}>TẤT CẢ</button>}{levels.map(level=><button type="button" key={level} className={sameValue(value,level)?'active':''} onClick={()=>onChange(sameValue(value,level)?'':level)}>{level}</button>)}</div></div>;}
 
-function WorkCenter({manager,who,home}:{manager:boolean;who:string;home:React.ReactNode}){
- const [view,setView]=useState('home')
- return <div className="ks115"><nav aria-label="Trang chủ">{[['home','Tổng quan'],['work','Việc cần xử lý'],['agenda','Lịch công việc']].map(([key,label])=><button key={key} aria-pressed={key===view} onClick={()=>setView(key)}>{label}</button>)}</nav>
- {view==='home'?home:view==='work'?<WorkBoard home manager={manager} who={who}/>:<WorkAgenda/>}</div>
+function WorkCenter({manager,who,alerts}:{manager:boolean;who:string;alerts:React.ReactNode}){
+ const [view,setView]=useState('overview');
+ const views=[['overview','Chỉ số và biểu đồ'],['work','Việc cần xử lý'],['agenda','Lịch công việc']];
+ return <section className="work-center">
+  <header className="work-heading"><div className="page-heading"><h2>Báo cáo tổng quan</h2><span className="today" suppressHydrationWarning><CalendarDays size={16}/>{new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Ho_Chi_Minh'})}</span></div>
+   <nav className="task-view-tabs" aria-label="Nội dung trang chủ">
+    {views.map(([id,label])=><button type="button" key={id} className={view===id?'active':''} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}
+   </nav>
+  </header>
+  {view==='overview'?alerts:view==='work'?<WorkBoard home manager={manager} who={who}/>:<WorkAgenda/>}
+  {view!=='overview'&&<HomeWorkInbox/>}
+ </section>;
 }
+
+
 
 function FilterBar({module,filters,setFilter,departments,staffNames,staff,managerStaff,onReset,onReload}:{module:MainModule;filters:AnyRecord;setFilter:(key:string,value:any)=>void;departments:string[];staffNames:string[];staff:AnyRecord[];managerStaff:AnyRecord[];onReset:()=>void;onReload:()=>void}){
  const dates=['tasks','violations','checklists','plans','reports','kpi'].includes(module);

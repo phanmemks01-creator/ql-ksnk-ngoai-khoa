@@ -23,10 +23,10 @@ export function useTodayOptions(){
 }
 export function TodayOptions(){
  const {options:o,change}=useTodayOptions()
- return <details className="today-options"><summary>Cài đặt hiển thị Tổng quan · Hôm nay</summary>
+ return <details className="today-options"><summary>Cài đặt hiển thị Tổng quan</summary>
  <p>Áp dụng riêng cho tài khoản trên trình duyệt này. Ngày được tính theo giờ Việt Nam.</p>
  <div><label>Tổ Giám sát<select value={o.monitor} onChange={e=>change({monitor:e.target.value})}><option value="supervisor">Người giám sát · Số liệu và biểu đồ</option><option value="person">Nhân viên được đánh giá</option><option value="off">Ẩn trên Tổng quan</option></select></label>
- <label>Tổ Dụng cụ<select value={o.cssd} onChange={e=>change({cssd:e.target.value})}><option value="hour">Hôm nay · Theo giờ</option><option value="day">Hôm nay · Khối lượng</option><option value="off">Ẩn trên Tổng quan</option></select></label>
+ <label>Tổ Dụng cụ<select value={o.cssd==='off'?'off':'hour'} onChange={e=>change({cssd:e.target.value})}><option value="hour">Tháng này · Theo ngày</option><option value="off">Ẩn trên Tổng quan</option></select></label>
  {([['meetings','Họp hôm nay'],['work','Việc của tôi hôm nay'],['alerts','Giám sát và cảnh báo']] as const).map(([k,title])=><label key={k}><input type="checkbox" checked={o[k]} onChange={e=>change({[k]:e.target.checked})}/>{title}</label>)}</div></details>
 }
 export function StaffReport({rows,from,to,start=0}:{rows:Record<string,any>[];from:string;to:string;start?:number}){

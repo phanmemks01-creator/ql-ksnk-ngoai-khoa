@@ -276,8 +276,7 @@ export function DynamicPanel({
   return (
     <section className="dyn panel-card gb-performance">
       <h3>
-        {data.homeOnly?'Báo cáo được cấp quyền':'Hiệu suất và báo cáo riêng'} {!data.homeOnly&&<span>
-        {Object.values(visibleRecords).filter((r) => r.selected).length} mẫu đã chọn</span>}
+        Hiệu suất và báo cáo riêng {data.homeOnly?<span>Tháng này · {from.split('-').reverse().join('/')} – {to.split('-').reverse().join('/')}</span>:<span>{Object.values(visibleRecords).filter((r) => r.selected).length} mẫu đã chọn</span>}
       </h3>
       {extra}
       {builtin&&<section><Monitor title={'Tổ Giám sát · Hiệu suất nhân viên · '+from.split('-').reverse().join('/')+(to!==from?' – '+to.split('-').reverse().join('/'):'')} rows={monitorRows} current={choice} onChange={c=>{setChosen(c);if(included)includeMonitor(c,true)}}/>
@@ -356,8 +355,7 @@ function Group({
         if (t.kind === 'web')
           return (
             <ProgramView
-              today={data.homeOnly&&/Tổ (Dụng cụ|Giám sát)$/iu.test(d.name.trim())?from:''}
-              hourly={data.todayOptions?.cssd==='hour'&&/Tổ Dụng cụ$/iu.test(d.name.trim())}
+              homePeriod={data.homeOnly?{from,to}:undefined}
               always={!!data.summaryCharts||!!data.homeOnly}
               key={id}
               t={t}
@@ -383,14 +381,14 @@ function Group({
 }
 type ProgramResult = Packet & { data?: unknown }
 function ProgramView({
-  today,hourly,always,
+  homePeriod,always,
   t,
   d,
   rev,
   record,
   update,
 }: {
-  today:string;hourly:boolean;always:boolean
+  homePeriod?:{from:string;to:string};always:boolean
   t: Item
   d: Dept
   rev: number
@@ -400,7 +398,7 @@ function ProgramView({
   const frame = useRef<HTMLIFrameElement>(null)
   const team = t.legacy || d.id
   const [requestId, retry] = useState(0)
-  const [period, setPeriod] = useState<{ from: string; to: string }|undefined>(today?{from:today,to:today}:undefined)
+  const [period, setPeriod] = useState<{ from: string; to: string }|undefined>(homePeriod)
   const [error, fail] = useState('')
   const [busy, loading] = useState(false)
   const [view, show] = useState<{ html: string; packet: ProgramResult }>()
@@ -431,7 +429,7 @@ function ProgramView({
         } else {
           const source=new URL(t.url)
           source.searchParams.set('format','json')
-          if(today){source.searchParams.set('from',today);source.searchParams.set('to',today)}
+          if(homePeriod){source.searchParams.set('from',homePeriod.from);source.searchParams.set('to',homePeriod.to);source.searchParams.set('view','day')}
           const res = await fetch(source.href, {
             credentials: 'omit',
             cache: 'no-store',
@@ -444,6 +442,7 @@ function ProgramView({
         if (!live) return
         if (!validReportDates(packet.from, packet.to) || packet.team !== team)
           throw Error('Kiểm tra bộ phận và kỳ do tập lệnh trả về.')
+        if(homePeriod&&(packet.from!==homePeriod.from||packet.to!==homePeriod.to))throw Error('Nguồn báo cáo trả về sai kỳ tháng hiện tại.')
         const blocks =
           Object.hasOwn(packet, 'data') && !packet.blocks?.length
             ? []
@@ -487,7 +486,7 @@ function ProgramView({
     signature,
   ])
   useEffect(() => {
-    if (!t.direct) return
+    if (!t.direct || homePeriod) return
     function receive(e: MessageEvent) {
       if (
         !frame.current ||
@@ -511,12 +510,10 @@ function ProgramView({
   }, [t.direct, busy, view])
   const frameDocument=useMemo(()=>{
     if(!view?.html)return undefined
-    const init=today&&hourly&&view.packet.from===today&&view.packet.to===today?
-     '<script>window.addEventListener("load",function(){const tab=Array.from(document.querySelectorAll("button,[role=tab]")).find(el=>el.textContent.trim().toLowerCase()==="theo giờ");if(tab)tab.click()},{once:true})</script>':''
-    return reportDocument(view.html+init,view.packet)
-  },[view,today,hourly])
+    return reportDocument(view.html,view.packet)
+  },[view])
   const remote=new URL(!t.direct&&t.url?t.url:'https://script.google.com','https://script.google.com')
-  if(today){remote.searchParams.set('from',today);remote.searchParams.set('to',today);remote.searchParams.set('view',hourly?'hour':'day')}
+  if(homePeriod){remote.searchParams.set('from',homePeriod.from);remote.searchParams.set('to',homePeriod.to);remote.searchParams.set('view','day')}
   return (
     <article className="program-view">
       {!always&&<div className="gb-source"><b>{d.name} · {t.name}</b><small>Chọn kỳ trong mẫu này · Độc lập với bộ lọc chung</small></div>}
@@ -528,9 +525,9 @@ function ProgramView({
             title={d.name}
             sandbox="allow-scripts allow-same-origin allow-forms"
             referrerPolicy="no-referrer"
-            src={today?remote.href:t.url}
+            src={homePeriod?remote.href:t.url}
           />
-          <a href={t.url} target="_blank" rel="noreferrer">
+          <a href={homePeriod?remote.href:t.url} target="_blank" rel="noreferrer">
             Mở báo cáo ở thẻ mới ↗
           </a>
         </>
@@ -651,7 +648,7 @@ function ItemView({
   }
   const autoStarted=useRef(false)
   useEffect(()=>{
-    if(!data.summaryCharts||autoStarted.current||record||dirty||busy||!period.from||t.kind==='manual'||t.formula.includes('y'))return
+    if(!(data.homeOnly||data.summaryCharts)||autoStarted.current||record||dirty||busy||!period.from||t.kind==='manual'||t.formula.includes('y'))return
     const timer=window.setTimeout(()=>{autoStarted.current=true;void read()},50)
     return ()=>window.clearTimeout(timer)
   },[data.summaryCharts,record,dirty,busy,period.from,t.kind,t.formula])
