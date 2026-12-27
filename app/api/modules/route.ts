@@ -11,7 +11,7 @@ import {requireManagerEvaluation,evaluationCompletesTask,effectiveTaskCompleted}
 import {NextResponse} from 'next/server';
 import {actor,canOperateLegacy} from '../../../lib/auth';
 import {buildLeavePlanning} from '../../../lib/leave-policy';
-import {featureMatrix,featureScope,inFeatureScope,managedDepartments,managesDepartment} from '../../../lib/feature-permissions';
+import {roleOf,featureMatrix,featureScope,inFeatureScope,managedDepartments,managesDepartment} from '../../../lib/feature-permissions';
 import {supabaseAdmin} from '../../../lib/supabase';
 
 export const runtime='nodejs';
@@ -579,6 +579,25 @@ async function getModule(req:Request){const viewer=await actor();if(!viewer)retu
  // Snapshot belongs exclusively to this request and its verified viewer.
  const permissions=await featureMatrix(viewer)
  const scopeFor=(feature:Parameters<typeof featureScope>[1],action:Parameters<typeof featureScope>[2])=>permissions[feature]?.[action]??'none'
+ if(moduleName==='dashboardMenu'){
+   const scope=scopeFor('staff','view')
+   const members=scope==='none'||scope==='self'?[]:getStaff(await readSheet(S.staff,true))
+     .filter(s=>inFeatureScope(viewer,scope,s.department,s.id,s.name)&&staffEmploymentStatus(s.status)==='Đang làm việc')
+     .map(s=>({id:s.id,name:s.name,department:s.department,contractEndDate:s.contractEndDate}))
+   return NextResponse.json({role:roleOf(viewer),permissions,members,departments:managedDepartments(viewer)},{headers:{'Cache-Control':'private,no-store'}})
+ }
+ function compactHome(data:AnyRecord){
+  const fields:Record<string,string[]>={
+   checklists:['date','department','staffId','person','supervisor','formName','formCode','pass','applied','fail','area','shift'],
+   plans:['content','owner','fromDate','toDate','department','status','type'],
+   kpi:['staffId','name','department','total','ranking'],
+   violations:['date','staffId','department','status','errorName','level']
+  }
+  const keys=fields[moduleName]
+  if(url.searchParams.get('dashboard')!=='1'||!Array.isArray(keys))return data
+  const rows=(data.rows||[]).map((r:AnyRecord)=>Object.fromEntries(keys.map(k=>[k,r[k]])))
+  return {rows,canViewChecklistHistory:data.canViewChecklistHistory}
+ }
  const viewScope=viewFeature?scopeFor(viewFeature,'view'):null;
  if(viewFeature&&viewScope==='none')return NextResponse.json({ok:false,error:'Chưa được cấp quyền xem phân hệ.'},{status:403});
  const fullAccess=viewer.admin||(viewer.legacy_operator&&viewer.work_view)||viewScope==='hospital';
@@ -679,7 +698,7 @@ async function getModule(req:Request){const viewer=await actor();if(!viewer)retu
     safe.total=safe.rows.length;
   }
   if(['tasks','reminders'].includes(moduleName)){await attachWorkDeleteRights(viewer,safe);await attachWorkObservers(viewer,safe,moduleName as 'tasks'|'reminders');}
-  return NextResponse.json({ok:true,module:moduleName,...safe},{headers:{'Cache-Control':'private,no-store'}});
+  return NextResponse.json({ok:true,module:moduleName,...compactHome(safe)},{headers:{'Cache-Control':'private,no-store'}});
  }
  const grantedFilters=parseFilters(url);
  if(viewFeature&&viewScope!=='hospital'&&viewScope!==null){
@@ -724,7 +743,7 @@ async function getModule(req:Request){const viewer=await actor();if(!viewer)retu
   result.canScore=result.canCreateChecklist||result.canEditChecklist;
  }
  if(['tasks','reminders'].includes(moduleName)){await attachWorkDeleteRights(viewer,result);await attachWorkObservers(viewer,result,moduleName as 'tasks'|'reminders');}
- return NextResponse.json({ok:true,module:moduleName,...result},{headers:{'Cache-Control':'private, no-store'}});}catch(error){console.error('[modules:get]',error);return NextResponse.json({ok:false,error:'Không tải được dữ liệu phân hệ',detail:error instanceof Error?error.message:'Lỗi Supabase'},{status:503});}}
+ return NextResponse.json({ok:true,module:moduleName,...compactHome(result)},{headers:{'Cache-Control':'private, no-store'}});}catch(error){console.error('[modules:get]',error);return NextResponse.json({ok:false,error:'Không tải được dữ liệu phân hệ',detail:error instanceof Error?error.message:'Lỗi Supabase'},{status:503});}}
 
 async function observerDirectory(){
  const hr=getStaff(await readSheet(S.staff,true));

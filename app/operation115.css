@@ -1,23 +1,54 @@
-.nk-hub.nk-board .hub-cards.dashActions,.nk-board .dashCounts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:12px}
-.nk-board .dashActions button{text-align:left;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-.nk-board .dashActions svg{position:absolute;bottom:14px;right:12px}
-.nk-board .dashCounts button,.nk-board .dashPrefs,.agendaGroup{padding:14px;border:1px solid #8aaacf55;border-radius:12px;background:#6390da09;color:inherit;text-align:left}
-.nk-board .dashCounts strong{display:block;font-size:24px;margin-top:6px;color:#2777da}
-.nk-board .dashCounts button:nth-child(2) strong{color:#15925d}
-.nk-board .dashCounts button:nth-child(3) strong,.nk-board .dashCounts button:last-child strong{color:#db4848}
-.dashTable{overflow:auto;margin:14px 0}
-.dashTable table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
-.dashTable :is(th,td){text-align:right;padding:12px;border-bottom:1px solid #97aecb48}
-.dashTable :is(th,td):first-child{text-align:left}
-.dashTable th{background:#5589db10}
-.dashTable button,.agendaGroup button{background:transparent;color:inherit;cursor:pointer;border:none;text-align:left}
-.dashTable button{color:#2374d4;font-weight:600}
-.dashTable progress{width:80px;accent-color:#169967}
-.dashTable tbody tr:hover,.agendaGroup button:hover{background:#5686dc12}
-.nk-board .dashOpen{color:white;background:#1665d4;padding:11px 17px;border-radius:10px;border:none;cursor:pointer}
-.dashPrefs summary,.agendaGroup summary{font-weight:600;cursor:pointer}
-.agendaGroup{margin:10px 0}
-.agendaGroup button{display:block;width:100%;padding:12px 6px;border-bottom:1px solid #9bb4d43b}
-.agendaGroup button b{margin-right:12px}
-@container(max-width:850px){.nk-hub.nk-board .hub-cards.dashActions,.nk-board .dashCounts{grid-template-columns:repeat(2,minmax(0,1fr))!important}.dashActions button:last-child,.dashCounts button:last-child{grid-column:1/-1}}
-@media(max-width:780px){.nk-hub.nk-board .hub-cards.dashActions,.nk-board .dashCounts{grid-template-columns:repeat(2,minmax(0,1fr))!important}.dashActions button:last-child,.dashCounts button:last-child{grid-column:1/-1}.nk-board .hub-tools select{max-width:100%}}
+.ks115{--ink:#102c50;--muted:#526989;--blue:#105ec6;--sheet:#fff;--line:#dce6f2;--soft:#edf5ff;container-type:inline-size;min-width:0;color:var(--ink);font-size:14px;line-height:1.5}
+[data-mode=dark] .ks115{--ink:#eff6ff;--muted:#b2c5dc;--blue:#8cc9ff;--sheet:#122842;--line:#31506d;--soft:#203d5e}
+.ks115 :is(button,select,input){font:inherit}
+.ks115 button,.ks115 a{cursor:pointer;color:var(--blue);font-weight:600;text-decoration:none}
+.ks115 button{border:0;border-radius:9px;background:transparent;padding:7px 10px;line-height:1.4}
+.ks115 button:hover{background:var(--soft)}
+.ks115 button:focus-visible{outline:3px solid #63b4ff;outline-offset:2px}
+.ks115>nav,.ks-tools,.ks-line,.ks-head,.ks-jump,.ks-alert{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.ks115>nav{margin:0 0 15px;border-bottom:1px solid var(--line)}
+.ks115>nav button{color:var(--muted);border-radius:0;padding:11px 14px;border-bottom:3px solid transparent}
+.ks115>nav button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+.ks-desk{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.ks-head,.ks-line,.ks-alert{justify-content:space-between}
+.ks115 .ks-head h1{font-size:clamp(21px,3cqw,30px);letter-spacing:-.5px;line-height:1.22;margin:4px 0;color:inherit}
+.ks115 .ks-desk h2{display:flex;gap:7px;align-items:center;letter-spacing:0;font-size:17px;line-height:1.35;margin:6px 0 12px;color:inherit}
+.ks115 .ks-desk small,.ks115 .ks-desk p{color:var(--muted);font-size:13px}
+.ks115 .ks-desk small{display:block}
+.ks115 .ks-desk :is(input:not([type=checkbox]),select),.ks115 .ks-tools button{min-height:39px;border:1px solid var(--line);padding:7px 11px;background:var(--sheet);border-radius:9px;max-width:100%;width:auto;color:inherit}
+.ks115 .ks-tools button[aria-pressed=true],.ks115 .ks-tools button:hover{background:#155bc8;color:#fff;border-color:#155bc8}
+.ks-jump{flex-wrap:nowrap;overflow-x:auto;padding-bottom:5px;scrollbar-width:thin}
+.ks115 .ks-jump button{white-space:nowrap;display:flex;align-items:center;gap:8px;font-size:12px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);padding:10px 12px}
+.ks115 .ks-jump button:hover{border-color:var(--blue);color:var(--blue)}
+.ks115 .ks-alert{padding:12px 17px;background:var(--soft);border-left:4px solid #267ae7;text-align:left}
+.ks-focus,.ks-grid,.ks-stats{display:grid;gap:14px;grid-template-columns:repeat(5,minmax(0,1fr))}
+.ks115 .ks-focus button{position:relative;background:linear-gradient(112deg,var(--a),var(--b));color:#fff;border-radius:15px;padding:15px;text-align:left;box-shadow:0 5px 11px #142c500e;--a:#a51f42;--b:#dc394c}
+.ks115 .ks-focus button:nth-child(2){--a:#134da7;--b:#2475e7}
+.ks115 .ks-focus button:nth-child(3){--a:#5537ae;--b:#7952cd}
+.ks115 .ks-focus button:nth-child(4){--a:#a7440b;--b:#cf6212}
+.ks115 .ks-focus button:nth-child(5){--a:#056476;--b:#008480}
+.ks-focus b,.ks-stats b{display:block;font-size:27px;margin-top:6px}
+.ks-focus svg{position:absolute;right:14px;bottom:17px}
+.ks115 .ks-focus button:hover,.ks115 .ks-focus button[aria-pressed=true]{outline:2px solid #61adff;outline-offset:3px}
+.ks-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.ks-card{min-width:0;padding:clamp(14px,2cqw,24px);background:var(--sheet);border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 16px #14346305;overflow-wrap:anywhere}
+.ks-wide{grid-column:1/-1}
+.ks-list button{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;gap:11px;color:var(--ink);border-top:1px solid var(--line);border-radius:0;padding:12px 3px}
+.ks-list small{font-weight:400;margin-top:3px}
+.ks-list time{white-space:nowrap;font-size:13px}
+.ks115 .ks-red{color:#d23748;font-weight:700}
+.ks-stats{grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:10px;margin:14px 0}
+.ks115 .ks-stats button{background:var(--soft);padding:12px;text-align:left}
+.ks115 .ks-stats button:hover{box-shadow:inset 0 0 0 1px var(--blue)}
+.ks-track{height:10px;border-radius:8px;overflow:hidden;display:flex;margin:10px 0 16px;background:var(--soft)}
+.ks115 .ks-track button{padding:0;border-radius:0}
+.ks-scroll{overflow:auto;max-height:350px;margin:12px 0}
+.ks-scroll table{width:100%;white-space:nowrap;border-collapse:collapse;font-size:13px}
+.ks-scroll :is(td,th){border-bottom:1px solid var(--line);padding:10px;text-align:right}
+.ks-scroll :is(td,th):first-child{text-align:left}
+.ks-scroll th{background:var(--soft);position:sticky;top:0}
+.ks-scroll progress{accent-color:#0b9974;width:65px}
+.ks115 .agendaGroup{margin:10px 0;border:1px solid var(--line);padding:12px;border-radius:10px}
+.agendaGroup summary{cursor:pointer;font-weight:600}
+.agendaGroup button{display:block;width:100%;text-align:left}
+@container(max-width:850px){.ks-grid{grid-template-columns:1fr}.ks-focus{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ks-focus button:last-child{grid-column:1/-1}.ks115>nav{gap:0;flex-wrap:nowrap}.ks115>nav button{font-size:13px;padding:10px 6px;flex:1}.ks-head .ks-tools select{flex:1;min-width:130px}.ks-list time{font-size:12px}}
