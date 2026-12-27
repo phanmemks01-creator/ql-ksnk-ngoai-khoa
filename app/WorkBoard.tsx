@@ -4,7 +4,7 @@ import {createContext,useContext,useEffect,useState} from 'react';
 import {isWorkEnded,workWarningReasons,type WorkWarningType} from '../lib/work-warning-policy';
 
 type Kind='task'|'reminder';
-export type Item={start?:string;dept?:string;priority?:string;assigned?:string;waiting?:boolean;id:string;source_row:number;lead?:string;deadline?:string;kind:Kind;title:string;note?:string;status:string;due:string;latest_message:string;mentioned:boolean;message_time:string;message_sender:string;owner_id:string;performers:string[];observers:string[];received_by?:string[];daily?:boolean;daily_done_today?:boolean};
+export type Item={completedOn?:string;reviewer?:string;reviewerName?:string;needsUpdate?:boolean;start?:string;dept?:string;priority?:string;assigned?:string;waiting?:boolean;id:string;source_row:number;lead?:string;deadline?:string;kind:Kind;title:string;note?:string;status:string;due:string;latest_message:string;mentioned:boolean;message_time:string;message_sender:string;owner_id:string;performers:string[];observers:string[];received_by?:string[];daily?:boolean;daily_done_today?:boolean};
 type Row={item:Item;unread:number};
 export function useWorkFeed(){return useContext(Feed);}
 const labels={task:'Giao việc',reminder:'Nhắc việc'};

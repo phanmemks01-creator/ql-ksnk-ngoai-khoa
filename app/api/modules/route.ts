@@ -590,12 +590,26 @@ async function getModule(req:Request){const viewer=await actor();if(!viewer)retu
   const fields:Record<string,string[]>={
    checklists:['date','department','staffId','person','supervisor','formName','formCode','pass','applied','fail','area','shift'],
    plans:['content','owner','fromDate','toDate','department','status','type'],
-   kpi:['staffId','name','department','total','ranking'],
+   kpi:['staffId','name','department','total','ranking','taskScore','checklistScore','violationScore','taskCount','checkCount','violationCount','rankingColor'],
    violations:['date','staffId','department','status','errorName','level']
   }
   const keys=fields[moduleName]
   if(url.searchParams.get('dashboard')!=='1'||!Array.isArray(keys))return data
   const rows=(data.rows||[]).map((r:AnyRecord)=>Object.fromEntries(keys.map(k=>[k,r[k]])))
+  if(moduleName==='kpi'){
+   const saved=(data.stored||[]).filter((x:AnyRecord)=>x.fromDate===url.searchParams.get('from')&&x.toDate===url.searchParams.get('to')).map((x:AnyRecord)=>({staffId:x.staffId,total:x.total,ranking:x.rank,savedAt:x.savedAt,row:x.row_no}))
+   return {rows,saved}
+  }
+  if(moduleName==='checklists'&&data.canViewChecklistHistory&&url.searchParams.get('topFailures')==='1'){
+   const person=url.searchParams.get('staffCode')
+   const counts=new Map<string,number>()
+   for(const r of (data.details||[])){
+    if(person&&person!==r.staffId||!['khong dat','kem'].includes(norm(r.result)))continue
+    const label=text(r.content||r.detail||r.criterionId||'Chưa phân loại')
+    counts.set(label,(counts.get(label)||0)+1)
+   }
+   return {top:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,5)}
+  }
   return {rows,canViewChecklistHistory:data.canViewChecklistHistory}
  }
  const viewScope=viewFeature?scopeFor(viewFeature,'view'):null;

@@ -445,10 +445,7 @@ export default function Home({initialModule=null,admin=false,matrixAccess=false,
   {active===null
  ? <WorkCenter key={active||'home'} manager={manager} who={who}
      alerts={<>{(homeAlertError||error)&&<p role="alert">{homeAlertError||error}</p>}
-      <button className="alert-bridge" type="button" onClick={()=>openModule('alerts')}><SlidersHorizontal size={17}/> Cảnh báo
-       {!homeAlertError&&!alertReady&&<span>Đang tải…</span>}{!homeAlertError&&alertReady&&<><strong>{activeAlerts.length} cần xử lý</strong><span>{activeAlerts.filter(a=>!a.isRead).length} chưa đọc</span></>}<b> Xem và xử lý →</b>
-      </button>
-      <Overview alerts={alertReady&&!homeAlertError?activeAlerts:undefined} manager={manager} onOpen={openModule}/></>}/>
+      <Overview openAlerts={()=>openModule('alerts')} alerts={alertReady&&!homeAlertError?activeAlerts:undefined} manager={manager} onOpen={openModule}/></>}/>
  : moduleScreen} {editor}</div></div>;
 }
 
@@ -460,9 +457,9 @@ function AlertLevelButtons({levels,value,onChange}:{levels:string[];value:string
 
 function WorkCenter({manager,who,alerts}:{manager:boolean;who:string;alerts:React.ReactNode}){
  const [view,setView]=useState('overview');
- const views=[['overview','Chỉ số và biểu đồ'],['work','Việc cần xử lý'],['agenda','Lịch công việc']];
+ const views=[['overview','Tổng quan'],['work','Việc cần xử lý'],['agenda','Lịch công việc']];
  return <section className="work-center">
-  <header className="work-heading"><div className="page-heading"><h2>Báo cáo tổng quan</h2><span className="today" suppressHydrationWarning><CalendarDays size={16}/>{new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Ho_Chi_Minh'})}</span></div>
+  <header className="work-heading boardNav">
    <nav className="task-view-tabs" aria-label="Nội dung trang chủ">
     {views.map(([id,label])=><button type="button" key={id} className={view===id?'active':''} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}
    </nav>
