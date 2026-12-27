@@ -28,7 +28,7 @@ const high=(x:Item)=>/cao|khẩn|gấp|trọng điểm/i.test(x.priority||'')
 const ended=(x:Item)=>isWorkEnded(x.status||'')
 const phase=(x:Item)=>ended(x)?'Hoàn thành':/^(mới|chưa|chờ nhận)/i.test(x.status||'Mới')?'Chưa thực hiện':'Đang thực hiện'
 const groups=['Tổng công việc','Hoàn thành','Đang thực hiện','Chưa thực hiện','Hôm nay','Sắp đến hạn','Quá hạn','Ưu tiên','Chờ phê duyệt']
-const colors=['#2563eb','#16a34a','#ea580c','#64748b','#0d7984','#b85c07','#dc2626','#ab4209','#7c3aed']
+const colors=['#2563eb','#16a34a','#3984ef','#64748b','#0d7984','#b85c07','#dc2626','#ab4209','#7c3aed']
 type Nav=(key:'checklists'|'violations'|'plans'|'kpi'|'tasks'|'reminders')=>void
 type Props={alerts?:Record<string,any>[];manager:boolean;onOpen:Nav;sample?:Item[]}
 export default function Overview(props:Props){
@@ -100,7 +100,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
   const res=await fetch('/api/modules?module=checklists&checklistMode=headers&department='+encodeURIComponent(dept)+'&from='+month+'&to='+day,{signal,cache:'no-store'})
   const json=await res.json()
   if(!res.ok||json.canViewChecklistHistory===false||!Array.isArray(json.rows))throw Error('Chưa lấy được số phiếu trong quyền hiện tại.')
-  return {staff:(json.staff||[]) as Record<string,string>[],rows:(json.rows as Record<string,string>[]).filter(r=>date(r.date)>=month&&date(r.date)<=day),names:(json.departments||[]).filter((v:unknown)=>typeof v==='string') as string[]}
+  return {forms:(json.forms||[]) as Row115[],staff:(json.staff||[]) as Record<string,string>[],rows:(json.rows as Record<string,string>[]).filter(r=>date(r.date)>=month&&date(r.date)<=day),names:(json.departments||[]).filter((v:unknown)=>typeof v==='string') as string[]}
  }})
 
  const {options}=useTodayOptions()
@@ -170,7 +170,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <div className="hub-line"><h3>Giám sát và vi phạm chuyên môn</h3><small>{fmt(month)} – {fmt(day)} · {person?'Theo người được đánh giá':dept||scopeName}</small></div>
  {!linked?<p>Chưa liên kết mã nhân viên để đối chiếu số liệu.</p>:<>
  <div className="flowMetrics">
- {canCheck&&<><button onClick={()=>setAnalysis(analysis==='checks'?'':'checks')}>Phiếu tháng này<b>{checks?.length??'—'}</b></button>
+ {canCheck&&<><button onClick={()=>setAnalysis(analysis==='checks'?'':'checks')}>Phiếu giám sát · tháng<b>{checks?.length??'—'}</b></button>
  <button onClick={()=>setAnalysis(analysis==='today'?'':'today')}>Phiếu hôm nay<b>{checks?.filter(r=>date(r.date)===day).length??'—'}</b></button>
  <button onClick={()=>setAnalysis(analysis==='checks'?'':'checks')}>Tỷ lệ đạt<b>{sum('applied')?(sum('pass')*100/sum('applied')).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':'—'}</b></button>
  <button onClick={()=>setAnalysis(analysis==='checks'?'':'checks')}>Tiêu chí chưa đạt<b>{checks?sum('fail'):'—'}</b></button></>}
@@ -178,7 +178,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <button onClick={()=>setAnalysis(analysis==='open'?'':'open')}>Còn tồn mọi kỳ<b>{outstanding?.length??'—'}</b></button></>}
  </div>
  {monthly.isError&&<p role="alert">{monthly.error.message}</p>}{violations.isError&&<p role="alert">{violations.error.message}</p>}
- {canCheck&&checks&&['checks','today'].includes(analysis)&&<MonthlyBreakdown key={analysis+dept+person} period={analysis==='today'?'Hôm nay':'Tháng này'} kind="Giám sát" rows={analysis==='today'?checks.filter(r=>date(r.date)===day):checks}/>}
+ {canCheck&&checks&&['checks','today'].includes(analysis)&&(!person&&['hospital','team'].includes(rights?.checklists?.history||'')?<Goals115 key={analysis+dept+who} forms={monthly.data?.forms||[]} rows={checks} day={day} dept={dept} personal={false} initialCycle={analysis==='today'?'Ngày':'Tháng'}/>:<MonthlyBreakdown key={analysis+dept+person} period={analysis==='today'?'Hôm nay':'Tháng này'} kind="Giám sát" rows={analysis==='today'?checks.filter(r=>date(r.date)===day):checks}/>)}
  {can('violations')&&issues&&['issues','open'].includes(analysis)&&<MonthlyBreakdown key={analysis+dept+person} period={analysis==='open'?'Tồn mọi kỳ':'Tháng này'} kind="Vi phạm" rows={analysis==='open'?outstanding||[]:issues.filter(r=>date(r.date)>=month&&date(r.date)<=day)}/>}
  </>}
  <div className="hub-tools">{canCheck&&<button onClick={()=>onOpen('checklists')}>Bảng kiểm giám sát ↗</button>}{can('violations')&&<button onClick={()=>onOpen('violations')}>Lỗi đột xuất / Vi phạm ↗</button>}{analysis&&<button onClick={()=>setAnalysis('')}>Thu gọn</button>}</div>
@@ -186,7 +186,19 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  if(!sample&&access.isError)return <p role="alert">{access.error.message} <button onClick={()=>access.refetch()}>Thử lại</button></p>
  if(!sample&&(feed.error||!feed.ready||access.isPending))return <p role="status">{feed.error||'Đang tải công việc…'}</p>
  return <motion.section className="nk-hub nk-board" initial={{opacity:0}} animate={{opacity:1}} transition={{duration:.16}}>
- <div className="hub-line today-hero"><div><small>{roleName} · {fmt(day)}</small><h2>{person===who?'Tổng quan · '+(feed.names[who]||'Cá nhân'):person?'Tổng quan · '+(feed.names[person]||'Nhân viên'):dept?'Tổng quan · '+dept:'Tổng quan · '+scopeName}</h2></div>
+ <style>{`
+.nk-board .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin:14px 0}
+.nk-board .vrow{display:grid!important;width:100%;box-sizing:border-box;gap:8px;border-radius:14px!important;border:1px solid #91aaca55!important;background:#649af509!important;padding:15px!important;text-align:left;color:inherit!important;font-size:14px;white-space:normal!important}
+.nk-board .vline{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:6px;overflow-wrap:anywhere}
+.nk-board .vline b{font-size:19px;font-variant-numeric:tabular-nums}
+.nk-board .vtrack{display:flex;background:#dbe3ef;border-radius:10px;height:10px;overflow:hidden}
+.nk-board .vtrack i{display:block;height:100%}
+.nk-board .flowQuality summary{cursor:pointer;list-style:none;margin-top:10px}
+.nk-board .flowQuality details[open]>summary .vrow,.nk-board .vrow:hover{background:#4286f51a!important}
+.nk-board .flowMetrics button{background:#2573ed12!important;border-left:4px solid #2573ed!important}
+.nk-board .flowMetrics button:nth-child(3){background:#12976a12!important;border-left-color:#12976a!important}
+.nk-board .flowMetrics button:nth-child(even):not(:nth-child(2)){background:#ed435412!important;border-left-color:#d33446!important}
+`}</style><div className="hub-line today-hero"><div><small>{roleName} · {fmt(day)}</small><h2>{person===who?'Tổng quan · '+(feed.names[who]||'Cá nhân'):person?'Tổng quan · '+(feed.names[person]||'Nhân viên'):dept?'Tổng quan · '+dept:'Tổng quan · '+scopeName}</h2></div>
  <Button variant="outline" size="icon" aria-label="Đổi chế độ sáng tối" onClick={()=>{localStorage.setItem('nk.mode',dark?'light':'dark');theme(!dark)}}>{dark?<Sun size={18}/>:<Moon size={18}/>}</Button></div>
 <div className="hub-tools">
  {team&&<select aria-label="Tổ chuyên môn" value={dept} onChange={e=>{unit(e.target.value);employee('');select('')}}><option value="">Tất cả tổ được xem</option>{units.map(k=><option key={k}>{k}</option>)}</select>}
@@ -238,8 +250,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  </div>
 </div>
 {compare.length>0&&<section className="hub-panel"><h3>{compareTeams?'Tiến độ theo bộ phận':'Tiến độ theo nhân viên'}</h3>
-<div className="flowTable"><table><thead><tr><th>{compareTeams?'Bộ phận':'Nhân viên'}</th><th>Tổng</th><th>Hoàn thành</th><th>Đang làm</th><th>Chưa làm</th><th>Quá hạn hiện tại</th><th>Tiến độ</th></tr></thead>
-<tbody>{compare.map((g,i)=>{const rows=scope.filter(g.match),n=rows.filter(ended).length,l=sets['Quá hạn'].filter(g.match).length;return <tr key={i}><td><button onClick={g.show}>{g.name} ↗</button></td><td>{rows.length}</td><td>{n}</td><td>{rows.filter(x=>phase(x)===groups[2]).length}</td><td>{rows.filter(x=>phase(x)===groups[3]).length}</td><td style={{color:l?'#d03344':undefined}}>{l}</td><td>{rows.length?<><progress value={n} max={rows.length}/> {Math.round(100*n/rows.length)}%</>:'—'}</td></tr>})}</tbody></table></div>
+<div className="vgrid">{compare.map((g,i)=>{const rows=scope.filter(g.match);return <Meter115 key={i} label={g.name+' ↗'} n={rows.filter(ended).length} total={rows.length} doing={rows.filter(x=>phase(x)===groups[2]).length} late={sets['Quá hạn'].filter(g.match).length} click={()=>{g.show();select(groups[0]);reveal()}}/>})}</div><small>🟢 Hoàn thành · 🔵 Đang làm · Xám ⁠· Chưa làm</small><br/>
 <small>Quá hạn tính đến hôm nay, gồm cả kỳ trước.{!compareTeams?' Việc chung được ghi nhận cho từng người tham gia.':''}</small></section>}
 </>}
 {team&&quality}
@@ -250,7 +261,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  {!can('plans')?<p>Chưa có quyền xem kế hoạch.</p>:query.isPending?<p>Đang tải kế hoạch…</p>:query.isError?<p>{query.error.message}</p>:!result.length?<p>Không có kế hoạch trong ngày.</p>:result.map((r,i)=><p key={i}><b>{r.content}</b> · {r.owner} · {r.status} · {fmt(r.toDate)}</p>)}</details></>}
  {extra&&extra!=='Hôm nay'&&(query.isPending?<p>Đang tải…</p>:query.isError?<p role="alert">{query.error.message}</p>:<>
  {extra==='Lịch họp'?<a href="/ngoai-khoa?work=meeting">Mở lịch họp · {result.length} cuộc sắp tới</a>:<button onClick={()=>onOpen(moduleKey)}>{extra==='KPI'?(personal?(feed.names[person]||'Cá nhân')+' · '+personal.total+' điểm · '+personal.ranking:'KPI trong phạm vi được xem'):'Hoàn thành '+result.filter(x=>isWorkEnded(x.status||'')).length+'/'+result.length} ↗</button>}
- {moduleKey!=='plans'?<MonthlyBreakdown kind={extra} key={extra} rows={result}/>:result.map((r,i)=><p key={i}>{extra==='Lịch họp'?new Date(r.starts).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' · '+r.title:r.content+' · '+r.status}</p>)}</>)}</div>}
+ {moduleKey==='plans'&&extra!=='Lịch họp'&&<Meter115 label={'Kế hoạch '+extra.toLowerCase()} n={result.filter(x=>isWorkEnded(x.status||'')).length} total={result.length} doing={result.filter(x=>!isWorkEnded(x.status||'')&&/đang/i.test(x.status)).length} late={result.filter(x=>!isWorkEnded(x.status||'')&&!!date(x.toDate)&&date(x.toDate)<day).length}/>}{moduleKey!=='plans'?<MonthlyBreakdown kind={extra} key={extra} rows={result}/>:result.map((r,i)=><p key={i}>{extra==='Lịch họp'?new Date(r.starts).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' · '+r.title:r.content+' · '+r.status}</p>)}</>)}</div>}
 {!team&&quality}
  {!sample&&<HomeWorkInbox/>}
  {!sample&&team&&can('reports')&&<DynamicPanel key={who+'-'+day+'-'+dept} data={{homeOnly:true,checks:monthly.data?.rows,staff:monthly.data?.staff,todayOptions:options,filters:{department:dept,from:month,to:day}}} query={'module=reports&from='+month+'&to='+day+'&department='+encodeURIComponent(dept)} change={()=>{}}/>}
@@ -263,4 +274,53 @@ function TaskRows({rows,open,grid}:{rows:Item[];open:(id:string)=>void;grid:bool
  useEffect(()=>{if(table.getState().pagination.pageIndex>=table.getPageCount())table.firstPage()},[rows.length,table])
  return <>{grid?<div style={{overflowX:'auto'}}><table><thead><tr>{table.getFlatHeaders().map(h=><th key={h.id}><button onClick={h.column.getToggleSortingHandler()}>{String(h.column.columnDef.header)} ↕</button></th>)}</tr></thead><tbody>{page.map(r=><tr key={r.id}>{r.getVisibleCells().map((c,i)=><td key={c.id}>{i===0?<button onClick={()=>open(r.original.id)}>{r.original.title}</button>:flexRender(c.column.columnDef.cell,c.getContext())}</td>)}</tr>)}</tbody></table></div>:page.map(({original:x})=><button key={x.id} className="hub-row" onClick={()=>open(x.id)}><b>{x.title}</b><span>{x.dept} · {x.status}</span><span><Clock3 size={14}/> {fmt(due(x))}</span></button>)}
  {table.getPageCount()>1&&<div className="hub-tools"><button disabled={!table.getCanPreviousPage()} onClick={()=>table.previousPage()}>Trước</button>{table.getState().pagination.pageIndex+1}/{table.getPageCount()}<button disabled={!table.getCanNextPage()} onClick={()=>table.nextPage()}>Sau</button></div>}</>
+}
+
+type Row115=Record<string,string>
+function bounds115(day:string,cycle:string){
+ const d=new Date(day),m=d.getUTCMonth(),y=d.getUTCFullYear()
+ if(cycle==='Ngày')return [day,day]
+ if(cycle==='Tuần'){const start=shift(day,-((d.getUTCDay()+6)%7));return [start,shift(start,6)]}
+ const size=cycle==='Năm'?12:cycle==='Quý'?3:1,start=m-m%size
+ return [iso(new Date(Date.UTC(y,start,1))),iso(new Date(Date.UTC(y,start+size,0)))]
+}
+function Meter115({label,n,total,late,doing,click,compare=false}:{label:string;n:number;total:number;late?:number;doing?:number;click?:()=>void;compare?:boolean}){
+ const p=total?100*n/total:0,work=doing!==undefined
+ const ink=!total?'#64748b':work?(late?'#c43443':p===100?'#088459':'#2266ce'):p>100?'#06735b':p===100?'#15803d':p>=90?'#2563eb':p>=80?'#b56806':'#bf3542'
+ const max=Math.max(1,total,compare?n:0)
+ const body=<><span className="vline"><strong>{label}</strong><b style={{color:ink}}>{total?p.toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':work?'—':'Chưa thiết lập'}</b></span>
+ <span className="vline"><span>{n}{total?' / '+total:''} {work?'việc hoàn thành':'phiếu'}</span>{work?<span style={{color:late?'#c43443':undefined}}>{late} quá hạn</span>:total>0&&<span>{n>total?'Vượt '+(n-total):n===total?'Đạt chỉ tiêu':'Còn thiếu '+(total-n)}</span>}</span>
+ {compare&&total>0&&<span className="vtrack"><i style={{width:100*total/max+'%',background:'#889ab0'}}/></span>}
+ {!!total&&<span className="vtrack"><i style={{width:Math.min(100,n*100/max)+'%',background:work?'#119568':ink}}/>{work&&<i style={{width:doing*100/max+'%',background:'#3984ef'}}/>}</span>}
+ {work&&<small>Đang làm {doing} · Chưa làm {total-n-doing}</small>}</>
+ return click?<button type="button" className="vrow" onClick={click}>{body}</button>:<div className="vrow">{body}</div>
+}
+function Goals115({forms,rows,day,dept,personal,initialCycle}:{forms:Row115[];rows:Row115[];day:string;dept:string;personal:boolean;initialCycle:string}){
+ const [cycle,set]=useState(initialCycle),[compare,toggle]=useState(false)
+ const [start,end]=bounds115(day,cycle)
+ const more=useQuery({queryKey:['goal115',day,dept,cycle],enabled:start<day.slice(0,7)+'-01',gcTime:0,queryFn:async({signal})=>{
+ const r=await fetch('/api/modules?module=checklists&checklistMode=headers&department='+encodeURIComponent(dept)+'&from='+start+'&to='+day,{signal,cache:'no-store'})
+ const data=await r.json()
+ if(!r.ok||data.canViewChecklistHistory===false||!Array.isArray(data.rows))throw Error('Không tải được kỳ này')
+ return data.rows as Row115[]
+ }})
+ const source=more.isEnabled?more.data:rows
+ if(!source)return <p>{more.isError?'Không tải được phiếu. ':'Đang tải…'}<button onClick={()=>set('Tháng')}>Về tháng này</button></p>
+ const data=source.filter(r=>(!dept||r.department===dept)&&date(r.date)>=start&&date(r.date)<=day)
+ const active=forms.filter(f=>f.department&&(!dept||f.department===dept)&&!/^tạm ng|^ngừng/i.test(f.status||''))
+ const names=[...new Set([...active.map(f=>f.department),...data.map(r=>r.department||'Chưa gắn tổ')])]
+ const teams=names.map(name=>{
+ const list=data.filter(r=>(r.department||'Chưa gắn tổ')===name)
+ const goals=active.filter(f=>f.department===name&&f.cycle===cycle&&+f.quota>0&&(!f.since||f.since<=day)).map(f=>({...f,code:f.code,name:f.name,quota:f.quota,n:list.filter(r=>r.formCode===f.code&&(!f.since||date(r.date)>=f.since)).length}))
+ return {name,list,goals,n:goals.reduce((a,g)=>a+g.n,0),total:goals.reduce((a,g)=>a+Number(g.quota),0)}
+ })
+ const missing=teams.flatMap(t=>t.goals).reduce((a,g)=>a+Math.max(0,Number(g.quota)-g.n),0)
+ return <div><div className="hub-tools">{['Ngày','Tuần','Tháng','Quý','Năm'].map(x=><button key={x} aria-pressed={cycle===x} onClick={()=>set(x)}>{x}</button>)}<button aria-pressed={compare} onClick={()=>toggle(!compare)}>So sánh chỉ tiêu</button></div>
+ <p>{fmt(start)} – {fmt(end)} · Đến {fmt(day)} có <b>{data.length} phiếu</b> · {teams.some(t=>t.total)?'Còn thiếu '+missing+' phiếu theo từng mẫu':'Chưa thiết lập chỉ tiêu kỳ này'}</p>
+ {compare&&<small>Thanh xám là chỉ tiêu, thanh màu là số đã thực hiện.</small>}
+ {teams.map(t=><details key={t.name}><summary><Meter115 label={t.name+' · '+t.list.length+' phiếu ▾'} n={t.total?t.n:t.list.length} total={t.total} compare={compare}/></summary>
+ {t.goals.map(g=><Meter115 key={g.code} label={g.name||g.code} n={g.n} total={Number(g.quota)} compare={compare}/>)}
+ <small>{[...new Set(t.list.map(r=>r.supervisor).filter(Boolean))].join(' · ')}</small>
+ {t.list.length>0&&<MonthlyBreakdown kind="Giám sát" period={cycle} rows={t.list}/>}</details>)}
+ <small>Tỷ lệ chỉ tính mẫu đã giao chỉ tiêu trong kỳ. Phiếu vượt của mẫu này không bù số thiếu của mẫu khác.</small></div>
 }
