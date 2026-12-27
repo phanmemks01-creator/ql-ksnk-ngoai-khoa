@@ -1,6 +1,7 @@
 'use client'
 import {useState,useEffect,useMemo,useRef} from 'react'
 import dynamic from 'next/dynamic'
+const PerformancePanel=dynamic(()=>import('./DynamicReports').then(m=>m.DynamicPanel),{ssr:false})
 import {motion} from 'framer-motion'
 import {Moon,Sun,CalendarDays,ArrowUpRight,ListChecks,ChartColumn,Clock3} from 'lucide-react'
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query'
@@ -88,6 +89,7 @@ function Panel({manager,onOpen,sample}:Props){
  const personal=result.find(x=>feed.code&&x.staffId===feed.code)
  if(!sample&&(feed.error||!feed.ready))return <p role="status">{feed.error||'Đang tải công việc…'}</p>
  return <motion.section className="nk-hub" initial={{opacity:0}} animate={{opacity:1}} transition={{duration:.16}}>
+ {team&&!sample&&<TodaySummary key={who+day} day={day} who={who} onOpen={onOpen}/>}
  <div className="hub-line"><div><small>{manager?'QUẢN LÝ KHOA':team?'PHỤ TRÁCH TỔ':'CÁ NHÂN'} · {fmt(day)}</small><h2>{person===who?'Việc của tôi':'Công việc được phân quyền'}</h2></div>
  <Button variant="outline" size="icon" aria-label="Đổi chế độ sáng tối" onClick={()=>{localStorage.setItem('nk.mode',dark?'light':'dark');theme(!dark)}}>{dark?<Sun size={18}/>:<Moon size={18}/>}</Button></div>
  <div className="hub-tools">
@@ -136,4 +138,36 @@ function TaskRows({rows,open,grid}:{rows:Item[];open:(id:string)=>void;grid:bool
  useEffect(()=>{if(table.getState().pagination.pageIndex>=table.getPageCount())table.firstPage()},[rows.length,table])
  return <>{grid?<div style={{overflowX:'auto'}}><table><thead><tr>{table.getFlatHeaders().map(h=><th key={h.id}><button onClick={h.column.getToggleSortingHandler()}>{String(h.column.columnDef.header)} ↕</button></th>)}</tr></thead><tbody>{page.map(r=><tr key={r.id}>{r.getVisibleCells().map((c,i)=><td key={c.id}>{i===0?<button onClick={()=>open(r.original.id)}>{r.original.title}</button>:flexRender(c.column.columnDef.cell,c.getContext())}</td>)}</tr>)}</tbody></table></div>:page.map(({original:x})=><button key={x.id} className="hub-row" onClick={()=>open(x.id)}><b>{x.title}</b><span>{x.dept} · {x.status}</span><span><Clock3 size={14}/> {fmt(due(x))}</span></button>)}
  {table.getPageCount()>1&&<div className="hub-tools"><button disabled={!table.getCanPreviousPage()} onClick={()=>table.previousPage()}>Trước</button>{table.getState().pagination.pageIndex+1}/{table.getPageCount()}<button disabled={!table.getCanNextPage()} onClick={()=>table.nextPage()}>Sau</button></div>}</>
+}
+
+function TodaySummary({day,who,onOpen}:{day:string;who:string;onOpen:Nav}){
+ const [open,show]=useState(false)
+ const params='&from='+day+'&to='+day
+ function useDaily(mod:string,enabled=true){
+  return useQuery({queryKey:['ksnk-today',who,day,mod],enabled,retry:false,staleTime:120000,queryFn:async({signal})=>{
+   const res=await fetch('/api/modules?module='+mod+params+(mod==='checklists'?'&checklistMode=headers':''),{signal,cache:'no-store'})
+   const data=await res.json()
+   if(!res.ok||!data.ok||data.canViewChecklistHistory===false)throw Error('Không có dữ liệu trong phạm vi truy cập')
+   return data
+  }})
+ }
+ const checks=useDaily('checklists'),alerts=useDaily('alerts'),reports=useDaily('reports',open)
+ const counts=new Map<string,number[]>()
+ ;[checks,alerts].forEach((q,i)=>{
+  for(const r of q.data?.rows||[]){
+   if(r.date!==day)continue
+   const key=r.department||'Chưa phân tổ'
+   const row=counts.get(key)||[0,0]
+   row[i]++
+   counts.set(key,row)
+  }
+ })
+ return <div className="hub-panel">
+ <div className="hub-line"><h3>Giám sát và cảnh báo hôm nay · {fmt(day)}</h3>
+ <div className="hub-tools"><button onClick={()=>onOpen('checklists')}>Mở giám sát</button><button aria-pressed={open} onClick={()=>show(!open)}>Hiệu suất theo tổ</button></div></div>
+ <table style={{width:'100%',textAlign:'left'}}><thead><tr><th>Bộ phận</th><th>Phiếu giám sát</th><th>Cảnh báo trong ngày</th></tr></thead>
+ <tbody>{[...counts].map(([name,v])=><tr key={name}><td>{name}</td><td>{checks.data?v[0]:'—'}</td><td style={{color:v[1]?'#c53232':undefined}}>{alerts.data?v[1]:'—'}</td></tr>)}</tbody>
+ <tfoot><tr><th>Tổng</th>{[checks,alerts].map((q,i)=><th key={i}>{q.isError?'Chưa tải được':q.data?[...counts.values()].reduce((a,v)=>a+v[i],0):'…'}</th>)}</tr></tfoot></table>
+ {open&&(reports.data?.filters?<PerformancePanel data={reports.data} query={'module=reports'+params} change={()=>{}}/>:<p>{reports.isError?'Không tải được báo cáo theo quyền hiện tại.':'Đang tải báo cáo…'}</p>)}
+ </div>
 }

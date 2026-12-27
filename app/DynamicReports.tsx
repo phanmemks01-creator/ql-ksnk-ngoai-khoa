@@ -58,7 +58,7 @@ function useDirectory(settings = false) {
     let sequence = 0
     function refresh() {
       const ticket = ++sequence
-      void (settings ? settingsDirectory() : request())
+      void (settings ? settingsDirectory() : request({configured:'1'}))
         .then((r) => {
           if (live && ticket === sequence) {
             set(r.depts)
@@ -71,9 +71,14 @@ function useDirectory(settings = false) {
     }
     refresh()
     if (settings) window.addEventListener('focus', refresh)
+    window.addEventListener('ksnk:report-saved',refresh)
+    function sync(e:StorageEvent){if(e.key==='ksnk:report-revision')refresh()}
+    window.addEventListener('storage',sync)
     return () => {
       live = false
       window.removeEventListener('focus', refresh)
+      window.removeEventListener('storage',sync)
+      window.removeEventListener('ksnk:report-saved',refresh)
     }
   }, [settings])
   return { teams, error }
@@ -248,6 +253,7 @@ export function DynamicPanel({
     publish.current(packet)
   }
   const list = teams.filter((d) => !department || d.name === department)
+  if(!list.length&&!error)return null
   return (
     <section className="dyn panel-card">
       <h3>

@@ -60,3 +60,19 @@
 .mc-wrap .mc-grid .mc-card:only-child .mc-lines>*{grid-column:1/-1}
 .report-screen .mc-detail .bg-tables .report-inline-table td[data-label="Công việc"]{background:#f1f6fd!important;border-radius:9px}
 .report-screen .mc-detail .bg-tables .report-inline-table td[data-label="Công việc"] .report-row-title{line-height:1.45}
+
+.meeting-toggle,.deck-studio{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
+.meeting-toggle button,.deck-nav button,.deck-studio textarea{padding:8px 12px;border-radius:8px;background:white;color:#123261;border:1px solid #ccdaec}
+.meeting-toggle button[aria-pressed=true],.deck-nav button[aria-pressed=true]{background:#185aca;color:white}
+.meeting-kpi .kpi-summary-grid>div:last-child{background:#7427a1!important}
+.deck-studio{display:grid;grid-template-columns:15% minmax(0,1fr) 22%;align-items:start}
+.deck-nav{max-height:360px;overflow:auto;display:grid;gap:4px}
+.deck-nav button{text-align:left;font-size:12px}
+.mc-wrap .mc-grid{align-items:start}
+.report-inline-table .report-row-title{background:transparent;border:none;text-align:left;cursor:pointer;color:#163d76;white-space:normal}
+.report-inline-table .gb-short .report-row-description,.report-inline-table .gb-short .report-row-evidence,.report-inline-table .gb-short .report-row-meta,.report-inline-table .gb-short td:nth-child(n+6){display:none!important}
+.report-inline-table tr.gb-short{display:grid!important;grid-template-columns:3em 1fr 2fr 1fr 1fr!important;align-items:center;gap:6px;padding:8px!important}
+.report-inline-table tr.gb-short>td{grid-area:auto!important;min-width:0!important;max-width:100%!important;overflow-wrap:anywhere;padding:4px!important}
+.gb-open .report-row-evidence img{height:72px!important;width:85px!important;object-fit:cover}
+.gb-open textarea{field-sizing:content;min-height:64px}
+@media(max-width:950px){.deck-studio{grid-template-columns:1fr}.deck-nav{display:flex;overflow:auto;max-height:90px}.deck-nav button{min-width:130px}.report-inline-table tr.gb-short{grid-template-columns:1fr 1fr!important}.report-inline-table tr.gb-short>td:nth-child(3){grid-column:1/-1!important}}

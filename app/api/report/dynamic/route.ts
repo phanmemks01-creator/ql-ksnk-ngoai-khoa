@@ -44,6 +44,18 @@ async function handle(req: Request) {
     )
     if (data.length < 500) break
   }
+  if (!q.has('dept') && req.method === 'GET' && q.get('configured')==='1'){
+    const active=[]
+    for(let i=0;i<depts.length;i+=5){
+      const part=await Promise.all(depts.slice(i,i+5).map(async d=>{
+        const latest=await versions().select('config').eq('dept',d.id).order('rev',{ascending:false}).limit(1).maybeSingle()
+        if(latest.error) throw Error()
+        return latest.data?.config && hydrate(latest.data.config).templates.some(t=>t.enabled)?d:null
+      }))
+      active.push(...part.filter(Boolean))
+    }
+    return reply({depts:active,admin:u.admin})
+  }
   if (!q.has('dept') && req.method === 'GET')
     return reply({ depts, admin: u.admin })
   const d = depts.find((d) => d.id === q.get('dept'))
