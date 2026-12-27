@@ -47,14 +47,16 @@ async function handle(req: Request) {
   // Only expose enabled departments already in this user's report scope.
   if (q.has('configured') && !q.has('dept') && req.method==='GET'){
     const configured=[]
+    let staffTemplate=false
     for(const team of depts){
       const {data:latest,error}=await versions().select('config').eq('dept',team.id).order('rev',{ascending:false}).limit(1).maybeSingle()
       if(error)throw error
       if(!latest?.config)continue
       const cfg=hydrate(latest.config)
+      if(/Tổ Giám sát$/iu.test(team.name.trim())&&cfg.templates.some(t=>t.enabled&&t.script&&t.code?.includes('function buildReport(data)')&&t.html?.includes('Hiệu suất giám sát nhân viên')))staffTemplate=true
       if(cfg.templates.some(t=>t.enabled&&cfg.sources.some(s=>s.id===t.source)))configured.push(team)
     }
-    return reply({depts:configured,monitorDept:depts.find(d=>/Tổ Giám sát$/iu.test(d.name.trim()))?.name||''})
+    return reply({depts:configured,monitorDept:staffTemplate?'':depts.find(d=>/Tổ Giám sát$/iu.test(d.name.trim()))?.name||''})
   }
   if (!q.has('dept') && req.method === 'GET')
     return reply({ depts, admin: u.admin })

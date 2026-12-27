@@ -256,7 +256,7 @@ export function DynamicPanel({
     keep(next)
     publish.current(packet)
   }
-  const list = teams.filter((d) => (!department || d.name === department)&&!(data.homeOnly&&data.todayOptions?.cssd==='off'&&/Tổ Dụng cụ$/iu.test(d.name.trim())))
+  const list = teams.filter((d) => (!department || d.name === department)&&!(data.homeOnly&&data.todayOptions?.monitor==='off'&&/Tổ Giám sát$/iu.test(d.name.trim()))&&!(data.homeOnly&&data.todayOptions?.cssd==='off'&&/Tổ Dụng cụ$/iu.test(d.name.trim())))
   const builtin=!!monitorDept&&(!department||department===monitorDept)&&generalReady&&Array.isArray(data.checks)&&(data.homeOnly?data.todayOptions?.monitor!=='off':data.summaryCharts)
   const monitorRows=useMemo(()=>{
     if(!builtin)return []
@@ -351,8 +351,8 @@ function Group({
         if (t.kind === 'web')
           return (
             <ProgramView
-              today={data.homeOnly&&/Tổ Dụng cụ$/iu.test(d.name.trim())?from:''}
-              hourly={data.todayOptions?.cssd==='hour'}
+              today={data.homeOnly&&/Tổ (Dụng cụ|Giám sát)$/iu.test(d.name.trim())?from:''}
+              hourly={data.todayOptions?.cssd==='hour'&&/Tổ Dụng cụ$/iu.test(d.name.trim())}
               always={!!data.summaryCharts||!!data.homeOnly}
               key={id}
               t={t}
@@ -452,7 +452,7 @@ function ProgramView({
           blocks: blocks.map((b) => ({ ...b, title: prefix + b.title })),
         })
         if (t.direct) show({ html, packet })
-        if (t.includePpt && !blocks.length)
+        if (t.includePpt && !blocks.length && !Object.hasOwn(packet,'data'))
           fail('Cần dữ liệu bảng để ghép vào PowerPoint.')
       } catch (e) {
         if (live) {
@@ -510,7 +510,7 @@ function ProgramView({
      '<script>window.addEventListener("load",function(){const tab=Array.from(document.querySelectorAll("button,[role=tab]")).find(el=>el.textContent.trim().toLowerCase()==="theo giờ");if(tab)tab.click()},{once:true})</script>':''
     return reportDocument(view.html+init,view.packet)
   },[view,today,hourly])
-  const remote=new URL(t.url||'https://script.google.com','https://script.google.com')
+  const remote=new URL(!t.direct&&t.url?t.url:'https://script.google.com','https://script.google.com')
   if(today){remote.searchParams.set('from',today);remote.searchParams.set('to',today);remote.searchParams.set('view',hourly?'hour':'day')}
   return (
     <article className="program-view">

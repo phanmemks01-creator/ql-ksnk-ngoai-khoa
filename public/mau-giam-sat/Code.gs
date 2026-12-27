@@ -33,5 +33,5 @@ function buildReport(data){
   for(let j=0;j<rows.length;j+=100)list.push({title:(i?'Nhân viên được đánh giá':'Người giám sát')+(j?' · tiếp theo':''),columns:['Họ tên','Số phiếu','Đạt','Không đạt','Tỷ lệ đạt'],rows:rows.slice(j,j+100),chart:'bar',analysis:'Số phiếu trong kỳ: '+data.length,action:'Rà soát tiêu chí chưa đạt.'})
   return list
  })
- return {data:{groups},blocks}
+ return blocks.length?{data:{groups},blocks}:{data:{groups}}
 }
