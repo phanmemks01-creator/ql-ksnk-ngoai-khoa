@@ -908,12 +908,12 @@ function ScriptReportsView({mode,payload,requestedScope,onCreate,onEdit,onRemove
   </header>
   {filterBar}
   {mode!=='design'&&<ViewBar value={view} change={setView}/>}
+  {showPrivate&&<div hidden={view!=='combined'&&!['team','all','overview','design'].includes(mode)}><DynamicPanel extra={ready&&payload.canExport&&packet?.blocks.length?<details className="gb-export"><summary>Xem trước và xuất PowerPoint · Hiệu suất</summary><CompactExport key={stamp+JSON.stringify(packet.blocks.map(b=>[b.title,b.reportPeriod]))} cards={performanceCards(packet.blocks)} period={displayPeriod(period)} scope={scope}/></details>:null} key={'dyn'+scopeStamp} data={payload} query={paramsFor('reports',payload.filters)} generalReady={ready} change={packet=>setCustom({scopeStamp,packet})}/></div>}
   {ready&&mode!=='design'&&<Metrics key={stamp} data={headline}/>}
   {error&&<div className="error-box" role="alert">{error}</div>}
   {loading&&<div className="report-loading" role="status">Đang tải báo cáo…</div>}
   {ready&&!payload.canExport&&<p className="muted">Tài khoản chưa được cấp quyền xuất báo cáo.</p>}
   {payload.filters&&mode!=='design'&&view!=='details'&&<div inert={!ready}><Board register={<WorkRegister rows={analysisData.tasks} readonly/>} change={chooseStyle} key={stamp} cards={cards} charts={view==='charts'} period={displayPeriod(period)} scope={scope} save={saveNote} open={detail}/></div>}
-  {showPrivate&&<div hidden={view!=='combined'&&!['team','all','overview','design'].includes(mode)}><DynamicPanel extra={ready&&payload.canExport&&packet?.blocks.length?<details className="gb-export"><summary>Xem trước và xuất PowerPoint · Hiệu suất</summary><CompactExport key={stamp+JSON.stringify(packet.blocks.map(b=>[b.title,b.reportPeriod]))} cards={performanceCards(packet.blocks)} period={displayPeriod(period)} scope={scope}/></details>:null} key={'dyn'+scopeStamp} data={payload} query={paramsFor('reports',payload.filters)} generalReady={ready} change={packet=>setCustom({scopeStamp,packet})}/></div>}
   {payload.filters&&<div className="report-content" inert={!ready}>
   {ready&&['overview','improve'].includes(mode)&&<details className="mc-more"><summary>So sánh kỳ, dữ liệu chuyển tiếp và lịch sử giao ban</summary><Operations key={'op'+stamp} data={payload} theme={theme} scope={scope} admin={payload.manageEditions===true} mode={mode} period={displayPeriod(period)} query={paramsFor('reports',payload.filters)} packet={packet}/></details>}
   {ready&&view==='details'&&dedicated&&<ChecklistBriefs items={briefs} open={i=>{setSelectedMatrixCodes([matrixCodes[i]]);requestAnimationFrame(()=>document.querySelector('[data-report-region="matrix"]')?.scrollIntoView({block:'start'}))}}/>}

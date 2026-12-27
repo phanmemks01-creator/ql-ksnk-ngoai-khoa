@@ -108,6 +108,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <select aria-label="Trạng thái" value={status} onChange={e=>{filter(e.target.value);select(groups[0])}}><option value="">Mọi trạng thái</option>{groups.slice(1,4).map(k=><option key={k}>{k}</option>)}</select>
  </div>
  <p>{invalid?'Vui lòng chọn lại khoảng ngày.':from?'Theo hạn hoàn thành từ '+fmt(from)+' đến '+fmt(to):'Toàn bộ thời gian'} · Sắp đến hạn luôn tính 3 ngày tới, kể cả ngoài kỳ</p>
+ {!sample&&team&&<DynamicPanel key={who+'-'+day} data={{homeOnly:true,filters:{department:'',from:day,to:day}}} query={'module=reports&from='+day+'&to='+day} change={()=>{}}/>}
  <div className="hub-cards" data-review={review}>{groups.filter(g=>sets[g]).map(g=><button key={g} style={{'--accent':colors[groups.indexOf(g)]} as React.CSSProperties} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}><span>{g}</span><b>{sets[g].length}</b><ArrowUpRight size={15}/></button>)}</div>
  <div className="hub-tools">{['Quá hạn kỳ trước','Chưa đặt hạn','Nhắc việc','Mới giao'].map(g=><button key={g} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}>{g==='Mới giao'?'Mới giao · 7 ngày':g==='Nhắc việc'?'Nhắc việc cá nhân':g} <b>{sets[g].length}</b></button>)}</div>
  {!sample&&team&&<section className="hub-panel daily115"><h3>Giám sát và cảnh báo hôm nay · {fmt(day)}</h3>
@@ -137,7 +138,6 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <details><summary>Chi tiết theo {axis.toLowerCase()}</summary>{bars.map(v=><button key={v.label} onClick={()=>{select(groups[0]);segmentBy(v.label);reveal()}}>{v.label} · {v.done}/{v.pending+v.done}</button>)}</details>
  </div>
 </div>
- {!sample&&team&&<DynamicPanel key={who+'-'+day} data={{homeOnly:true,filters:{department:'',from:day,to:day}}} query={'module=reports&from='+day+'&to='+day} change={()=>{}}/>}
  {!sample&&<div className="hub-panel"><h3><CalendarDays size={18}/> Chuyên môn và kế hoạch</h3><div className="hub-tools">{['Hôm nay','Giám sát','Vi phạm','KPI','Tuần','Tháng','Lịch họp'].map(k=><button key={k} aria-pressed={extra===k} onClick={()=>choose(extra===k?'':k)}>{k==='Hôm nay'?k:['KPI','Vi phạm','Giám sát'].includes(k)?k+' tháng':k==='Lịch họp'?'Lịch họp · 48 giờ':'Kế hoạch '+k.toLowerCase()}</button>)}</div>
  {extra==='Hôm nay'&&<><button type="button" onClick={()=>onOpen('checklists')}>Phiếu hôm nay · {daily.data?.rows.length??'—'} ↗</button>
  <button type="button" onClick={()=>{range('Hôm nay');select('Hôm nay');reveal()}}>Việc đến hạn · {pool.filter(x=>due(x)===day&&!ended(x)).length} ↗</button>
