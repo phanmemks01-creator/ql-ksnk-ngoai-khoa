@@ -69,7 +69,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  const all=sample||feed.rows.map(r=>r.item)
  const assigned=(x:Item,id:string)=>x.performers?.includes(id)||(!x.performers?.length&&x.owner_id===id)
  const own=all.filter(x=>assigned(x,who))
- const reminders=can("reminders")?own.filter(x=>x.kind==='reminder'&&!ended(x)&&!x.daily_done_today&&(!date(x.due)||date(x.due)<=day)):[]
+ const reminders=can("reminders")?own.filter(x=>x.kind==='reminder'&&!ended(x)&&!x.daily_done_today&&(!date(x.due)||date(x.due)<=day||!!date(x.deadline)&&date(x.deadline)<=shift(day,3)||!x.daily&&date(x.due)<=shift(day,3))):[]
  const tasks=all.filter(x=>can('tasks')&&x.kind==='task'&&!/^hủy$/i.test(x.status))
  const units=[...new Set([...tasks.map(x=>x.dept),...members.map(s=>s.department),...managed].filter(Boolean))]
  const memberIds=new Map(Object.entries(feed.codes||{}).map(([id,code])=>[code,id]))
@@ -126,7 +126,18 @@ function Panel({manager,onOpen,sample,alerts}:Props){
 
 
  const moduleKey=extra==='KPI'?'kpi':'plans'
- const query=useQuery({queryKey:[who,extra,day,dept],enabled:!!extra&&!sample&&(extra==='Lịch họp'||can(moduleKey)),queryFn:async({signal})=>{
+ const weekEnd=shift(monday,6)
+ const planQuery=useQuery({queryKey:[who,'focus-plans',day,dept],enabled:!sample&&can('plans'),queryFn:async({signal})=>{
+  const res=await fetch('/api/modules?module=plans&dashboard=1&department='+encodeURIComponent(dept)+'&from='+(monday<month?monday:month)+'&to='+(weekEnd>endMonth?weekEnd:endMonth),{signal,cache:'no-store'})
+  if(!res.ok)throw Error('Chưa lấy được kế hoạch trong quyền hiện tại.')
+  const d=await res.json()
+  if(!Array.isArray(d.rows))throw Error('Thiếu dữ liệu kế hoạch.')
+  return d.rows as Row115[]
+ }})
+ const planRows=planQuery.data?.filter(r=>(!dept||r.department===dept)&&(!person||(!team&&rights?.plans?.view==='self')||!!feed.names[person]&&String(r.owner||'').split(/[,;|\n]/).some(v=>v.trim().toLocaleLowerCase('vi')===feed.names[person].trim().toLocaleLowerCase('vi'))))
+ const overlaps115=(r:Row115,a:string,b:string)=>(!date(r.toDate||r.fromDate)||date(r.toDate||r.fromDate)>=a)&&(!date(r.fromDate)||date(r.fromDate)<=b)
+ const currentPlans=planRows?.filter(r=>r.type==='TUẦN'?overlaps115(r,monday,weekEnd):r.type==='THÁNG'&&overlaps115(r,month,endMonth))
+ const secondary=useQuery({queryKey:[who,extra,day,dept],enabled:(extra==='Lịch họp'||extra==='KPI')&&!sample&&(extra==='Lịch họp'||can(moduleKey)),queryFn:async({signal})=>{
   const week=extra==='Tuần',meeting=extra==='Lịch họp'
   const f=extra==='Hôm nay'?day:week?monday:month,t=extra==='Hôm nay'?day:week?shift(monday,6):endMonth
   const r=await fetch(meeting?'/api/resources':'/api/modules?module=' +moduleKey+'&dashboard=1&department='+encodeURIComponent(dept)+'&from='+f+'&to='+t+(moduleKey!=='plans'||extra==='Hôm nay'?'':'&type='+encodeURIComponent(week?'TUẦN':'THÁNG')),meeting?{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'upcoming',who})}:{signal,cache:'no-store'})
@@ -135,7 +146,9 @@ function Panel({manager,onOpen,sample,alerts}:Props){
 
   return (meeting?d:d.rows) as Record<string,string>[]
  }})
- const result=(query.data||[]).filter(r=>extra==='Lịch họp'||((!dept||r.department===dept)&&(!person||(moduleKey==='plans'?(!team||!!feed.names[person]&&String(r.owner||'').split(/[,;\n]/).some(v=>v.trim()===feed.names[person])):!!feed.codes[person]&&r.staffId===feed.codes[person]))))
+ const usePlans=extra==='Hôm nay'||extra==='Tuần'||extra==='Tháng'
+ const query=usePlans?planQuery:secondary
+ const result=usePlans?(currentPlans||[]).filter(r=>extra==='Hôm nay'?overlaps115(r,day,day):r.type===extra.toUpperCase()):(secondary.data||[]).filter(r=>extra==='Lịch họp'||((!dept||r.department===dept)&&(!person||!!feed.codes[person]&&r.staffId===feed.codes[person])))
  const personal=person?result.find(x=>feed.codes[person]&&x.staffId===feed.codes[person]):undefined 
  const showQuality=!sample
  const reportEnd=to&&to<day?to:day
@@ -226,6 +239,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <select aria-label="Người thực hiện" value={person} onChange={e=>{employee(e.target.value);if(e.target.value===who)unit('');select('')}}><option value={who}>Cá nhân tôi</option>{team&&<option value="">{dept?'Toàn tổ':scopeName}</option>}{team&&roster.map(id=><option key={id} value={id}>{feed.names[id]||'Nhân viên'}</option>)}</select>
  {!sample&&<TodayOptions/>}
 </div>
+{!sample&&<Focus115 key={who+dept+person} day={day} plans={currentPlans} reminders={reminders} canRemind={can('reminders')} canPlan={can('plans')} scope={person?feed.names[person]||'cá nhân':dept||scopeName} failed={planQuery.isError} retry={()=>void planQuery.refetch()} open={open} go={()=>onOpen('plans')}/>}
 {team&&<><h3>Cần xử lý · {fmt(day)}</h3><div className="hub-cards flowFive">{actions.map(tile)}</div></>}
  {!sample&&(options.work||options.meetings)&&<div className="personal115">
  {options.work&&<section><h3>{person===who?'Việc của tôi hôm nay':person?'Việc hôm nay · '+feed.names[person]:'Việc hôm nay · '+(dept||scopeName)} <b>{myToday.length}</b></h3>
@@ -236,7 +250,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  {meetings.isError?<p>Chưa tải được lịch họp.</p>:meetings.isPending?<p>Đang tải lịch họp…</p>:!meetings.data.length?<p>Không có cuộc họp hôm nay.</p>:meetings.data.slice(0,5).map((m,i)=><a href="/ngoai-khoa?work=meeting" key={i}><time>{new Date(m.starts).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'})}</time>{m.title}</a>)}
  <a href="/ngoai-khoa?work=meeting">Mở lịch họp →</a></section>}</div>}
 {!team&&<div className="hub-cards flowFive">{actions.map(tile)}</div>}
- <div className="hub-tools">{['Chưa đặt hạn','Nhắc việc','Mới giao'].filter(k=>k!=='Nhắc việc'||can('reminders')).map(g=><button key={g} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}>{g==='Mới giao'?'Mới giao · 7 ngày':g==='Nhắc việc'?'Nhắc việc của tôi đến hôm nay':g} <b>{sets[g].length}</b></button>)}</div>
+ <div className="hub-tools">{['Chưa đặt hạn','Mới giao'].map(g=><button key={g} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}>{g==='Mới giao'?'Mới giao · 7 ngày':g==='Nhắc việc'?'Nhắc việc của tôi đến hôm nay':g} <b>{sets[g].length}</b></button>)}</div>
 {bucket&&<>
  <div className="hub-panel" ref={listing} style={{scrollMarginTop:90}}><div className="hub-line"><h3><ListChecks size={18}/> {label(bucket)} · {visible.length}</h3><button className="flowClose" onClick={()=>select('')}>Đóng ×</button>
  <div className="hub-tools">{['Danh sách','Bảng','Kanban','Lịch','Tiến độ'].map(k=><button key={k} aria-pressed={view===k} onClick={()=>tab(k)}>{k}</button>)}</div></div>
@@ -280,7 +294,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
 
  {!sample&&<div className="hub-panel"><h3><CalendarDays size={18}/> Kế hoạch, lịch họp và KPI</h3><div className="hub-tools">{['Hôm nay','Tuần','Tháng','Lịch họp','KPI'].filter(k=>k==='Lịch họp'||can(k==='Giám sát'?'checklists':k==='Vi phạm'?'violations':k==='KPI'?'kpi':'plans')).map(k=><button key={k} aria-pressed={extra===k} onClick={()=>choose(extra===k?'':k)}>{k==='Hôm nay'?'Kế hoạch hôm nay':['KPI','Vi phạm','Giám sát'].includes(k)?k+' tháng':k==='Lịch họp'?'Lịch họp · 48 giờ':'Kế hoạch '+k.toLowerCase()}</button>)}</div>
 {extra==='Hôm nay'&&<>
- <details open><summary>Kế hoạch tuần và tháng áp dụng hôm nay · {query.data?.length??'—'}</summary>
+ <details open><summary>Kế hoạch tuần và tháng áp dụng hôm nay · {query.data?result.length:'—'}</summary>
  {!can('plans')?<p>Chưa có quyền xem kế hoạch.</p>:query.isPending?<p>Đang tải kế hoạch…</p>:query.isError?<p>{query.error.message}</p>:!result.length?<p>Không có kế hoạch trong ngày.</p>:result.map((r,i)=><p key={i}><b>{r.content}</b> · {r.owner} · {r.status} · {fmt(r.toDate)}</p>)}</details></>}
  {extra&&extra!=='Hôm nay'&&(query.isPending?<p>Đang tải…</p>:query.isError?<p role="alert">{query.error.message}</p>:<>
  {extra==='Lịch họp'?<a href="/ngoai-khoa?work=meeting">Mở lịch họp · {result.length} cuộc sắp tới</a>:<button onClick={()=>onOpen(moduleKey)}>{extra==='KPI'?(personal?(feed.names[person]||'Cá nhân')+' · '+personal.total+' điểm · '+personal.ranking:'KPI trong phạm vi được xem'):'Hoàn thành '+result.filter(x=>isWorkEnded(x.status||'')).length+'/'+result.length} ↗</button>}
@@ -411,4 +425,47 @@ function QualityBars115({rows,issues,names,period,showChecks,showIssues}:{rows:R
  })}
  {showChecks&&<div className="qnote">n là tổng phiếu. Tỷ lệ đạt = số phiếu từ mức C trở lên / số phiếu đã xếp loại. Màu đỏ dưới 80% · Vàng 80–dưới 90% · Xanh từ 90% · Xám khi chưa có phiếu xếp loại. Bấm tên tổ để xem chi tiết.</div>}
  </div>
+}
+
+function focusCounts115(items:{end:string;done:boolean}[],day:string){
+ const pending=items.filter(x=>!x.done)
+ const late=pending.filter(x=>x.end&&x.end<day).length
+ const today=pending.filter(x=>x.end===day).length
+ const soon=pending.filter(x=>x.end>day&&x.end<=shift(day,3)).length
+ const color=late?'#b83430':today||soon?'#aa6104':pending.length?'#2063bd':items.length?'#148156':'#66768d'
+ return {pending:pending.length,late,today,soon,color}
+}
+function Focus115({day,plans,reminders,canRemind,canPlan,scope,failed,retry,open,go}:{day:string;plans?:Row115[];reminders:Item[];canRemind:boolean;canPlan:boolean;scope:string;failed:boolean;retry:()=>void;open:(id:string)=>void;go:()=>void}){
+ const [chosen,pick]=useState('')
+ if(!canRemind&&!canPlan)return null
+ const cards=['Nhắc việc của tôi','Kế hoạch tuần','Kế hoạch tháng'].map((label,i)=>{
+ const list=i?(plans||[]).filter(r=>r.type===(i===1?'TUẦN':'THÁNG')&&!/^hủy$/i.test(r.status)).map(r=>({id:'',title:r.content,end:date(r.toDate),who:r.owner,done:isWorkEnded(r.status||'')})):reminders.map(r=>({id:r.id,title:r.title,end:date(r.deadline)||(r.daily?day:date(r.due)),who:r.daily?'Nhắc hằng ngày':'',done:false}))
+ return {label,list,i,...focusCounts115(list,day)}
+ }).filter(c=>c.i?canPlan:canRemind)
+ const selected=cards.find(c=>c.label===chosen)
+ return <section className="hub-panel focus115">
+ <style>{`
+ .focus115 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;margin-top:10px}
+ .nk-board .focus115 .fgrid button{display:grid;gap:7px;text-align:left;color:inherit!important;border:1px solid #92afca55!important;border-top:4px solid var(--ink)!important;border-radius:12px!important;background:color-mix(in srgb,var(--ink) 6%,transparent)!important;padding:13px!important;white-space:normal!important;cursor:pointer}
+ .focus115 button[aria-expanded=true]{outline:2px solid var(--ink);outline-offset:1px}
+ .focus115 .fgrid b{color:var(--ink);font-size:22px}
+ .focus115 .fgrid small{font-size:13px}
+ .focus115 .flist{max-height:275px;overflow:auto;margin-top:14px}
+ .focus115 .flist p{border-bottom:1px solid #90a8be42;padding:8px 0;overflow-wrap:anywhere}
+ `}</style>
+ <div className="hub-line"><h3>Nhắc việc và kế hoạch</h3><small>{fmt(day)} · Kế hoạch của {scope}</small></div>
+ <div className="fgrid">{cards.map(c=><button key={c.label} style={{'--ink':c.color} as React.CSSProperties} aria-expanded={chosen===c.label} onClick={()=>pick(chosen===c.label?'':c.label)}>
+ <strong>{c.label} ▾</strong>
+ {c.i&&!plans?<span>{failed?'Chưa tải được kế hoạch':'Đang tải…'}</span>:<>
+ <span><b>{c.pending}</b> {c.i?'còn lại / '+c.list.length:'cần xử lý'}</span>
+ <small>{c.late} quá hạn · {c.today} hôm nay · {c.soon} sắp hạn</small>
+ <span className="vtrack" style={{height:6}}>{[c.late,c.today+c.soon,c.pending-c.late-c.today-c.soon,c.list.length-c.pending].map((n,i)=><i key={i} style={{width:100*n/(c.list.length||1)+'%',background:['#c53c36','#dd961f','#4383dc','#179266'][i]}}/>)}</span>
+ </>}</button>)}</div>
+ <small>Sắp hạn trong 3 ngày tới · Kế hoạch theo tuần và tháng hiện tại.</small>
+ {failed&&<button onClick={retry}>Tải lại kế hoạch</button>}
+ {selected&&(!selected.i||plans)&&<div className="flist">
+ {!selected.pending&&<p>Không còn mục cần xử lý.</p>}
+ {selected.list.filter(x=>!x.done).sort((a,b)=>(a.end||'9999').localeCompare(b.end||'9999')).map((x,i)=><p key={i}><strong style={{color:x.end&&x.end<day?'#c43c38':undefined}}>{fmt(x.end)}</strong> · {x.id?<button onClick={()=>open(x.id)}>{x.title}</button>:x.title} {x.who&&' · '+x.who}</p>)}
+ {!!selected.i&&<button className="flowClose" onClick={go}>Mở Kế hoạch ↗</button>}</div>}
+ </section>
 }
