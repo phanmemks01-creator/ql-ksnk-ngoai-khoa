@@ -177,7 +177,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  const inReport=(r:Row115)=>!!date(r.date)&&date(r.date)>=from&&date(r.date)<=reportEnd
  const reportChecks=(localPeriod?checks:other.data?.filter(matches))?.filter(inReport)
  const reportIssues=issues?.filter(inReport)
- const reportLabel=(from?fmt(from)+' – ':'Đến ')+fmt(reportEnd)
+ const reportLabel=from>day?'Kỳ chưa bắt đầu':(from?fmt(from)+' – ':'Đến ')+fmt(reportEnd)
  const names115=person?[]:dept?[dept]:rights?.checklists?.view==='hospital'&&canCheck?(monthly.data?.names||[]):managed
  const busy115=canCheck&&!reportChecks||can('violations')&&!reportIssues
  const error115=canCheck&&(localPeriod?monthly.isError:other.isError)||can('violations')&&violations.isError
@@ -188,7 +188,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <div className="hub-line"><strong>{canCheck&&('Tổng '+reportChecks?.length+' phiếu ')}{can('violations')&&(' · '+reportIssues?.length+' vi phạm')}</strong><small>Theo ngày giám sát và ngày vi phạm</small></div>
  <QualityBars115 key={reportLabel+dept+person} rows={reportChecks||[]} issues={reportIssues||[]} names={names115} period={reportLabel} showChecks={canCheck} showIssues={can('violations')}/>
  </>}
- <small>Chỉ tiêu và thống kê tháng hiện tại · {fmt(month)} – {fmt(day)}</small>
+ {options.alerts&&<><small>Chỉ tiêu và thống kê tháng hiện tại · {fmt(month)} – {fmt(day)}</small>
  <div className="flowMetrics">
  {canCheck&&<><button onClick={()=>setAnalysis(analysis==='checks'?'':'checks')}>Phiếu giám sát · tháng<b>{checks?.length??'—'}</b></button>
  <button onClick={()=>setAnalysis(analysis==='today'?'':'today')}>Phiếu hôm nay<b>{checks?.filter(r=>date(r.date)===day).length??'—'}</b></button>
@@ -200,6 +200,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  {monthly.isError&&<p role="alert">{monthly.error.message}</p>}{violations.isError&&<p role="alert">{violations.error.message}</p>}
  {canCheck&&checks&&['checks','today'].includes(analysis)&&(!person&&['hospital','team'].includes(rights?.checklists?.history||'')?<Goals115 key={analysis+dept+who} forms={monthly.data?.forms||[]} rows={checks} day={day} dept={dept} personal={false} initialCycle={analysis==='today'?'Ngày':'Tháng'}/>:<MonthlyBreakdown key={analysis+dept+person} period={analysis==='today'?'Hôm nay':'Tháng này'} kind="Giám sát" rows={analysis==='today'?checks.filter(r=>date(r.date)===day):checks}/>)}
  {can('violations')&&issues&&['issues','open'].includes(analysis)&&<MonthlyBreakdown key={analysis+dept+person} period={analysis==='open'?'Tồn mọi kỳ':'Tháng này'} kind="Vi phạm" rows={analysis==='open'?outstanding||[]:issues.filter(r=>date(r.date)>=month&&date(r.date)<=day)}/>}
+ </>}
  </>}
  <div className="hub-tools">{canCheck&&<button onClick={()=>onOpen('checklists')}>Bảng kiểm giám sát ↗</button>}{can('violations')&&<button onClick={()=>onOpen('violations')}>Lỗi đột xuất / Vi phạm ↗</button>}{analysis&&<button onClick={()=>setAnalysis('')}>Thu gọn</button>}</div>
  </section>)
@@ -402,7 +403,7 @@ function QualityBars115({rows,issues,names,period,showChecks,showIssues}:{rows:R
  const color=rate===null?'#8796a6':rate>=90?'#198450':rate>=80?'#cc8308':'#bd3b2a'
  const pending=errors.filter(x=>['Chưa xử lý','Đang xử lý'].includes(x.status)).length
  return <details key={name}><summary>
- <span className="qname">{name} {showChecks&&<em>(n={checks.length})</em>} {showIssues&&<span className={pending?'qalert':''}><small> · {errors.length} vi phạm{pending?' · '+pending+' còn tồn':''}</small></span>}
+ <span className="qname">{name} {showChecks&&<em>(n={checks.length})</em>} {unknown>0&&<small> · {unknown} chưa xếp loại</small>} {showIssues&&<span className={pending?'qalert':''}><small> · {errors.length} vi phạm{pending?' · '+pending+' còn tồn':''}</small></span>}
  {showChecks&&<span className="qtrack"><i style={{width:(rate??0)+'%',background:color}}/></span>}</span>
  <span className="qrate" style={{color}}>{showChecks?(rate===null?'—':pct(rate)):pending+' tồn'}</span></summary>
  <div className="qdetail">{showChecks&&<><strong>{passed} đạt · {failed} chưa đạt · {unknown} chưa xếp loại</strong><p>Tiêu chí đạt {criteria}/{applied} · {applied?pct(100*criteria/applied):'—'}</p>{!!checks.length&&<MonthlyBreakdown kind="Giám sát" rows={checks} period={period}/>}</>}
