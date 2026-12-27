@@ -84,10 +84,10 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  const activeToday=alerts?.filter(x=>date(String(x.date||''))===day)
  const teamNames=[...new Set([...(daily.data?.names||[]),...(daily.data?.rows||[]).map(x=>x.department),...(activeToday||[]).map(x=>String(x.department||'')),...units].filter(Boolean))]
  const moduleKey=extra==='Giám sát'?'checklists':extra==='Vi phạm'?'violations':extra==='KPI'?'kpi':'plans'
- const query=useQuery({queryKey:[who,extra,day],enabled:!!extra&&extra!=='Hôm nay'&&!sample,queryFn:async({signal})=>{
+ const query=useQuery({queryKey:[who,extra,day],enabled:!!extra&&!sample,queryFn:async({signal})=>{
   const week=extra==='Tuần',meeting=extra==='Lịch họp'
-  const f=week?monday:month,t=week?shift(monday,6):endMonth
-  const r=await fetch(meeting?'/api/resources':'/api/modules?module=' +moduleKey+'&from='+f+'&to='+t+(moduleKey==='checklists'?'&checklistMode=headers':moduleKey!=='plans'?'':'&type='+encodeURIComponent(week?'TUẦN':'THÁNG')),meeting?{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'upcoming',who})}:{signal,cache:'no-store'})
+  const f=extra==='Hôm nay'?day:week?monday:month,t=extra==='Hôm nay'?day:week?shift(monday,6):endMonth
+  const r=await fetch(meeting?'/api/resources':'/api/modules?module=' +moduleKey+'&from='+f+'&to='+t+(moduleKey==='checklists'?'&checklistMode=headers':moduleKey!=='plans'||extra==='Hôm nay'?'':'&type='+encodeURIComponent(week?'TUẦN':'THÁNG')),meeting?{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'upcoming',who})}:{signal,cache:'no-store'})
   if(!r.ok)throw Error('Không lấy được dữ liệu trong quyền hiện tại.')
   const d=await r.json()
   if(moduleKey==='checklists'&&d.canViewChecklistHistory===false)throw Error('Tài khoản chưa được cấp quyền xem lịch sử phiếu.')
@@ -141,7 +141,9 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  {extra==='Hôm nay'&&<><button type="button" onClick={()=>onOpen('checklists')}>Phiếu hôm nay · {daily.data?.rows.length??'—'} ↗</button>
  <button type="button" onClick={()=>{range('Hôm nay');select('Hôm nay');reveal()}}>Việc đến hạn · {pool.filter(x=>due(x)===day&&!ended(x)).length} ↗</button>
  {daily.data&&<MonthlyBreakdown period="Hôm nay" kind="Giám sát" rows={daily.data.rows}/>}
- {!team&&daily.isError&&<p>{daily.error.message}</p>}</>}
+ {!team&&daily.isError&&<p>{daily.error.message}</p>}
+ <details open><summary>Kế hoạch tuần và tháng áp dụng hôm nay · {query.data?.length??'—'}</summary>
+ {query.isPending?<p>Đang tải kế hoạch…</p>:query.isError?<p>{query.error.message}</p>:!result.length?<p>Không có kế hoạch trong ngày.</p>:result.map((r,i)=><p key={i}><b>{r.content}</b> · {r.owner} · {r.status} · {fmt(r.toDate)}</p>)}</details></>}
  {extra&&extra!=='Hôm nay'&&(query.isPending?<p>Đang tải…</p>:query.isError?<p role="alert">{query.error.message}</p>:<>
  {extra==='Lịch họp'?<a href="/ngoai-khoa?work=meeting">Mở lịch họp · {result.length} cuộc sắp tới</a>:<button onClick={()=>onOpen(moduleKey)}>{moduleKey==='checklists'?'Mở bảng kiểm':moduleKey==='violations'?'Mở vi phạm':extra==='KPI'?(personal?'Cá nhân · '+personal.total+' điểm · '+personal.ranking:'KPI trong phạm vi được xem'):'Hoàn thành '+result.filter(x=>isWorkEnded(x.status||'')).length+'/'+result.length} ↗</button>}
  {moduleKey!=='plans'?<MonthlyBreakdown kind={extra} key={extra} rows={result}/>:result.map((r,i)=><p key={i}>{extra==='Lịch họp'?new Date(r.starts).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' · '+r.title:r.content+' · '+r.status}</p>)}</>)}</div>}
