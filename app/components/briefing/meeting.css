@@ -4,8 +4,6 @@
 .mc-brand>b{display:grid;place-items:center;flex:none;border:2px solid #bd2f38;color:#bd2f38;border-radius:50%;width:42px;height:42px;font-size:16px}
 .mc-brand>div:last-child{margin-left:auto;text-align:right}
 .mc-brand small,.mc-item small{display:block;color:#556987;margin-top:4px;line-height:1.45}
-.mc-wrap .mc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
-@media(min-width:1500px){.mc-wrap .mc-grid{grid-template-columns:repeat(auto-fit,minmax(31%,1fr))}}
 .mc-wrap .mc-card{background:#fff;border:1px solid #cddbeb;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;box-shadow:0 3px 12px #1d407109}
 .mc-wrap .mc-card>header{background:#2e5592;padding:12px 15px;min-height:54px;color:white}
 .mc-wrap .mc-card>header h4{color:white;margin:0;font-size:16px;line-height:1.35;font-weight:750}
@@ -48,7 +46,6 @@
 .report-screen .bg-tables .report-row-description{line-height:1.6;color:#394961;margin-top:6px}
 .report-screen .bg-tables :is(.period-work,.report-next-week-table) :is(textarea,select){border:1px solid #cddcf0!important;border-radius:7px!important;background:#f7faff!important}
 .report-screen .report-filter{border-radius:14px!important;background:#fff!important;box-shadow:0 3px 12px #1b3f7108}
-@media(max-width:660px){.mc-wrap .mc-brand{flex-wrap:wrap;padding:10px 10px 16px;font-size:12px}.mc-brand>div:last-child{text-align:left;margin:0}.mc-brand>b{display:none}.mc-wrap .mc-grid{grid-template-columns:1fr}}
 .mc-ring{position:relative;width:132px;margin:18px auto 8px;aspect-ratio:1;display:grid;place-items:center;border-radius:50%}
 .mc-ring strong{width:76%;height:76%;border-radius:50%;background:white;display:grid;place-items:center;text-align:center;font-size:23px;color:#143b73}
 .mc-wrap .mc-counts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
@@ -56,7 +53,75 @@
 .mc-counts b{font-size:22px}
 .mc-wrap .mc-card:only-child{max-width:100%}
 .mc-wrap .mc-card .mc-note button{white-space:nowrap}
-.mc-wrap .mc-grid .mc-card:only-child .mc-lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px}
-.mc-wrap .mc-grid .mc-card:only-child .mc-lines>*{grid-column:1/-1}
 .report-screen .mc-detail .bg-tables .report-inline-table td[data-label="Công việc"]{background:#f1f6fd!important;border-radius:9px}
 .report-screen .mc-detail .bg-tables .report-inline-table td[data-label="Công việc"] .report-row-title{line-height:1.45}
+
+.mc-wrap .mc-grid{display:flex;flex-direction:column;background:white;border-radius:12px}
+.mc-wrap .mc-grid .mc-card{display:block;border:none;border-bottom:1px solid #d5e1ee;border-radius:0;box-shadow:none;padding:18px clamp(12px,2vw,28px)}
+.mc-wrap .mc-grid .mc-card>header{background:none;color:#1a407c;padding:0;min-height:34px}
+.mc-wrap .mc-grid .mc-card>header h4{color:#1a407c;font-size:clamp(17px,1.45vw,21px)}
+.mc-wrap .mc-grid .mc-card>header b{color:#195085;background:none;padding:0;font-size:20px}
+.mc-wrap .mc-card>p,.mc-wrap .mc-lines,.mc-wrap .mc-card h5{padding-inline:0}
+.mc-wrap .mc-card>p{margin:4px 0 8px}
+.mc-wrap .mc-note{border-radius:8px;border-left:3px solid #3d75b8;padding:10px 14px}
+.report-screen .mc-note button:not(.mc-primary){background:white;border:1px solid #bbd0ea;border-radius:6px;padding:5px 10px}
+.mc-wrap .mc-grid .mc-go{margin:9px 0 0}
+.mc-note>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mc-wrap .mc-grid .mc-item{border-radius:0;border-left:0;border-top:1px solid #e5ebf3;background:transparent;margin:0;padding:12px 4px}
+.mc-wrap .mc-grid .mc-alert{background:#fff5f3;border-left:3px solid #bc3832;padding-left:12px;margin:6px 0}
+.mc-wrap .mc-grid .mc-timeline:before{display:none}
+.mc-wrap .mc-grid .mc-slice{display:inline-flex;flex-wrap:wrap;margin:12px 24px 10px 0}
+.mc-wrap .mc-grid .mc-track{height:10px}
+@media(min-width:740px){
+ .mc-wrap .mc-grid .mc-item{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px;align-items:center}
+ .mc-wrap .mc-grid .mc-item small{text-align:right;margin:0;font-size:13px}
+ .mc-wrap .mc-lines .mc-bar{display:grid;grid-template-columns:minmax(180px,31%) 1fr minmax(68px,auto);gap:18px;align-items:center}
+ .mc-wrap .mc-lines .mc-bar b{grid-column:3;text-align:right}
+ .mc-wrap .mc-lines .mc-bar i{grid-row:1;grid-column:2}
+ .mc-wrap .mc-grid .mc-bar :is(i,em){height:12px}
+ .mc-wrap .mc-overview .mc-lines{display:flex;align-items:center;gap:28px}
+ .mc-wrap .mc-overview .mc-counts{flex:1;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+}
+@media(max-width:739px){.mc-wrap .mc-brand{flex-wrap:wrap;padding:10px 10px 16px;font-size:12px}.mc-brand>div:last-child{text-align:left;margin:0}.mc-brand>b{display:none}}
+
+/* Tổng quan theo phạm vi của tài khoản */
+.nk-hub .daily115{grid-column:1/-1;border-top:4px solid #1968d7}
+.daily115>div{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));align-items:start}
+.daily115 details{border:1px solid #cfdef2;border-radius:14px;background:#f6faff;padding:14px;color:#17375c;overflow-wrap:anywhere}
+.daily115 summary,.mc-proof summary,.report-matrix-body summary{cursor:pointer;font-weight:650;color:#174679}
+.daily115 summary strong{display:block;font-size:22px;margin:7px 0;color:#1463c7}
+.daily115 summary span{color:#106f58;font-size:13px}
+.daily115 summary .hot{color:#b42838;background:#ffe6e6;border-radius:6px;padding:4px 8px}
+.mc-picker{display:flex;flex-wrap:wrap;gap:4px;background:#edf3fc;border-radius:10px;padding:4px;margin:12px 0;width:fit-content;max-width:100%}
+.report-screen .mc-picker button{font-size:14px;min-height:40px;border-radius:8px;border:0;background:transparent;color:#214875;padding:8px 14px;cursor:pointer}
+.report-screen .mc-picker button[aria-pressed=true]{background:#145ab9;color:white}
+.report-screen .mc-detail .bg-tables>[data-report-region]{scroll-margin-top:172px;min-width:0;max-width:100%}
+.report-screen .mc-detail .bg-tables .table-wrap{max-height:none!important;overflow:auto;max-width:100%}
+.report-screen .mc-detail .bg-tables .table-wrap:has(.period-work,.report-next-week-table){overflow:visible!important}
+.report-screen .mc-detail .bg-tables table.period-work,.report-screen .mc-detail .bg-tables table.period-work tbody{display:block!important;min-width:0!important;width:100%!important;max-height:none!important}
+.report-screen .mc-detail .bg-tables table.period-work thead{display:none!important}
+.report-screen .mc-detail .bg-tables table.period-work tbody tr{position:relative!important;display:grid!important;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:"job person state" "job date approve" "feedback feedback feedback"!important;align-items:start!important;gap:6px!important;margin:14px 0!important;padding:12px!important;height:auto!important;max-height:none!important;overflow:visible!important}
+.report-screen .mc-detail .bg-tables table.period-work tbody tr td[data-label]{position:static!important;grid-area:var(--place)!important;width:auto!important;min-width:0!important;max-width:100%!important;max-height:none!important;height:auto!important;overflow:visible!important;display:block!important;white-space:normal!important;overflow-wrap:anywhere!important}
+.period-work td[data-label="Công việc"]{--place:job}
+.period-work td[data-label="Người phụ trách"]{--place:person}
+.period-work td[data-label="Trạng thái"]{--place:state}
+.period-work td[data-label="Thời hạn"]{--place:date}
+.period-work td[data-label="Đánh giá và kết quả"]{--place:feedback}
+.period-work td[data-label="Phê duyệt"]{--place:approve}
+.report-screen .mc-detail .bg-tables table.period-work tbody tr td[data-label="STT"]{display:none!important}
+.report-screen .mc-detail .bg-tables table.period-work td[data-label]:before{display:block!important;content:attr(data-label)!important;position:static!important;font-size:12px;color:#536984;margin-bottom:6px}
+.report-screen .mc-detail .period-work :is(.report-row-title,.report-row-description,.report-row-evidence,.report-row-evidence>div){max-height:none!important;overflow:visible!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;display:block!important}
+.report-screen .mc-detail .mc-proof{margin-top:10px;font-size:13px}
+.report-screen .mc-detail .mc-proof img{max-width:100%!important;object-fit:contain}
+.report-screen .mc-detail .period-work :is(select,textarea){width:100%!important;max-width:100%!important;min-width:0!important}
+.report-screen .mc-detail .period-work textarea{field-sizing:content;min-height:68px!important;resize:vertical}
+.report-screen .mc-detail .report-kpi-bars{display:grid!important;gap:10px;padding:15px 0}
+.report-screen .mc-detail .report-kpi-bar-row{display:grid!important;grid-template-columns:minmax(0,30%) 1fr auto;gap:12px;align-items:center;overflow-wrap:anywhere}
+.report-screen .mc-detail .report-kpi-bar-row>div{background:#e4edf9;border-radius:6px;height:13px}
+.report-screen .mc-detail .report-kpi-bar-row i{display:block;height:100%;border-radius:6px}
+@media(max-width:1050px){
+.report-screen .mc-detail .bg-tables table.period-work tbody tr{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-areas:"job job" "person date" "state approve" "feedback feedback"!important}}
+@media(max-width:630px){
+.report-screen .mc-detail .bg-tables table.period-work tbody tr{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"job" "person" "date" "state" "approve" "feedback"!important}
+.mc-wrap .mc-card>header{flex-wrap:wrap}
+.report-screen .mc-detail .report-evaluation-cell{display:block!important}}

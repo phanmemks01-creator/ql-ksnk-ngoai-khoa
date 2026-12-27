@@ -14,7 +14,7 @@
 .report-screen .bg-tabs input{padding:9px;border:1px solid #cfdced;border-radius:9px;max-width:100%}
 .report-screen .bg-group{font-size:18px;color:#12355b;margin:14px 0 2px;border-left:4px solid #0d9488;padding-left:10px}
 .report-screen .report-filter[data-fold=true] :is(.r-fields,.r-period){display:none!important}
-.report-screen[data-view=charts] :is(.bg-tables,.op-center>details,.op-summary,.detail-nav),.report-screen[data-view=details] :is(.op-grid,.op-grid+button,.report-kpi-bars,.brief-counts,.metric-list,.op-summary){display:none!important}
+.report-screen[data-view=charts] :is(.bg-tables,.op-center>details,.op-summary,.detail-nav),.report-screen[data-view=details] :is(.op-grid,.op-grid+button,.metric-list,.op-summary){display:none!important}
 .report-screen .bg-tables{display:grid;gap:14px;min-width:0}
 .report-screen .bg-tables>.panel-card{min-width:0}
 .report-screen .bg-tables th{position:sticky;top:0;z-index:1}

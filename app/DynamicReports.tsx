@@ -58,7 +58,7 @@ function useDirectory(settings = false) {
     let sequence = 0
     function refresh() {
       const ticket = ++sequence
-      void (settings ? settingsDirectory() : request())
+      void (settings ? settingsDirectory() : request({configured:'1'}))
         .then((r) => {
           if (live && ticket === sequence) {
             set(r.depts)
@@ -248,6 +248,7 @@ export function DynamicPanel({
     publish.current(packet)
   }
   const list = teams.filter((d) => !department || d.name === department)
+  if (!list.length) return error && !/quyền/i.test(error) ? <p role="status">{error}</p> : null
   return (
     <section className="dyn panel-card">
       <h3>
@@ -654,7 +655,14 @@ function ItemView({
                 ? rows.filter((v: Row) => v.reportDone).length
                 : rows.length
           }
-          a = metric(data)
+          if(data.homeOnly){
+            const now = new URLSearchParams(query)
+            now.set('department',d.name)
+            const current = await fetch('/api/modules?'+now,{cache:'no-store'})
+            const json=await current.json()
+            if(!current.ok||!json.ok||json.filters?.department!==d.name||json.filters?.person)throw Error('Không đọc được dữ liệu của tổ.')
+            a=metric(json)
+          }else a = metric(data)
           const q = new URLSearchParams(query)
           q.set('from', period.from)
           q.set('to', period.to)

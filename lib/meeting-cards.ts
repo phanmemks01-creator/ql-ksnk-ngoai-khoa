@@ -2,7 +2,13 @@ import {aggregate,type Mark} from './matrix'
 import type {Finding} from './report-actions'
 type Row=Record<string,any>
 export type Item={label:string;detail:string;ratio?:number;color?:string;alert?:boolean}
-export type Card={id:string;code:string;title:string;badge:string;color?:string;summary:string;mix?:Item[];completion?:number;items:Item[];note:string;original:string;saved?:Row;region:string;empty?:boolean}
+export type Card={id:string;code:string;title:string;badge:string;color?:string;summary:string;mix?:Item[];completion?:number;items:Item[];note:string;original:string;saved?:Row;region:string;empty?:boolean;layout?:Layout;rows?:Item[]}
+export type Layout='bars'|'table'|'both'
+export function displayCard(c:Card,layout:Layout):Card{
+ if(!c.rows)return c
+ const detail=c.rows.map(r=>({...r,ratio:undefined}))
+ return {...c,layout,items:layout==='bars'?c.items:layout==='table'?detail:[...c.items,...detail]}
+}
 const pct=(v:number)=>v.toLocaleString('vi-VN',{maximumFractionDigits:1})+'%'
 const tone=(rate:number)=>rate<80?'BC3D31':rate<90?'C57604':'198155'
 const day=(v:string)=>String(v||'').replace(/(\d{4})-(\d\d)-(\d\d)/g,'$3/$2/$1')
@@ -31,11 +37,11 @@ export function makeCards(data:Row,findings:Finding[],forms:Row[],upcoming:strin
     const rate=total?.total?100*total.pass/total.total:null
     const title=m.formName||m.formCode||'Phiếu giám sát'
     const code=m.formCode||'__FORM__'+title
-    const items:Item[]=groups.slice(0,5).map(x=>({label:x.name+' (n='+x.total+')',detail:pct(100*x.pass/x.total),ratio:x.pass/x.total,color:tone(100*x.pass/x.total)}))
-    for(const x of issues.slice(0,3))items.push({label:x.label,detail:'Chưa đạt '+pct(100*x.errors/x.total)+' · '+x.errors+'/'+x.total,alert:true})
+    const items:Item[]=groups.map(x=>({label:x.name+' (n='+x.total+')',detail:pct(100*x.pass/x.total),ratio:x.pass/x.total,color:tone(100*x.pass/x.total)}))
+    for(const x of issues)items.push({label:x.label,detail:'Chưa đạt '+pct(100*x.errors/x.total)+' · '+x.errors+'/'+x.total,alert:true})
     include({id:'form-'+code,code,region:'matrix',title,badge:rate===null?'—':pct(rate),color:rate===null?'536A85':tone(rate),
-     summary:(m.formCount??total?.forms??0)+' phiếu · '+(total?.pass??0)+'/'+(total?.total??0)+' tiêu chí đạt · '+(total?.errors??0)+' chưa đạt'+(groups.length>5?' · 5/'+groups.length+' khu vực có tỷ lệ thấp nhất':''),
-     items,original:rate===null?'Chưa đủ dữ liệu đánh giá.':issues.length?'Ưu tiên rà soát '+issues[0].label+'.':'Không ghi nhận tiêu chí chưa đạt.',empty:!marks.length&&!m.formCount})
+     summary:(m.formCount??total?.forms??0)+' phiếu · '+(total?.pass??0)+'/'+(total?.total??0)+' tiêu chí đạt · '+(total?.errors??0)+' chưa đạt'+' · '+groups.length+' khu vực',
+     items,rows:[...groups.map(x=>({label:x.name,detail:x.pass+'/'+x.total+' đạt · '+pct(100*x.pass/x.total)})),...aggregate(marks,'criterion').map(x=>({label:'Tiêu chí · '+x.label,detail:x.total?x.pass+'/'+x.total+' đạt · '+x.errors+' lỗi':'Chưa đánh giá',alert:!!x.errors}))],original:rate===null?'Chưa đủ dữ liệu đánh giá.':issues.length?'Ưu tiên rà soát '+issues[0].label+'.':'Không ghi nhận tiêu chí chưa đạt.',empty:!marks.length&&!m.formCount})
    }
    if(!forms.length&&id==='checklists'){
     include({id,code:'__CHECKS__',region:id,title:finding.title,badge:String(data.checks?.length||0),summary:finding.result,items:[],original:finding.action})
@@ -43,6 +49,7 @@ export function makeCards(data:Row,findings:Finding[],forms:Row[],upcoming:strin
    continue
   }
   const rows=by[id]||[], s=data.summary||{}
+  let details:Item[]|undefined
   let items:Item[]=[],badge=String(rows.length),summary=finding.result
   if(id==='overview'){
    badge=s.taskTotal?pct(100*s.taskDone/s.taskTotal):'—'
@@ -52,13 +59,14 @@ export function makeCards(data:Row,findings:Finding[],forms:Row[],upcoming:strin
    const scored=rows.filter(r=>r.total!=null&&r.total!==''&&Number.isFinite(Number(r.total)))
    const max=Math.max(100,...scored.map(r=>Number(r.total)))
    summary=scored.length?'Bình quân '+(Number(data.kpiReport?.summary?.averageScore??0)).toLocaleString('vi-VN')+' điểm · '+scored.length+' nhân viên':'Chưa có điểm'
+   details=rows.map(r=>({label:[r.name,r.staffId].filter(Boolean).join(' · '),detail:'Gốc '+(r.base??'—')+' · Giao việc '+(r.taskScore??0)+' · Bảng kiểm '+(r.checklistScore??0)+' · Vi phạm '+(r.violationScore??0)+' · KPI '+(r.total??'—')+' '+(r.ranking||'')}))
    items=scored.map(r=>({label:r.name||r.staffId||'Chưa ghi tên',detail:String(r.total),ratio:Math.max(0,Number(r.total))/max,color:/^#[a-f0-9]{6}$/i.test(r.rankingColor)?r.rankingColor.slice(1):'2563EB'}))
   }else{
    const priority=(r:Row)=>r.reportOverdue?0:r.carry?1:r.reportDone?3:2
    const sorted=[...rows].sort((a,b)=>priority(a)-priority(b)||text(a.endDate||a.toDate||a.deadline||'9999').localeCompare(text(b.endDate||b.toDate||b.deadline||'9999')))
    if(id==='routine')sorted.sort((a,b)=>b.count-a.count)
-   items=sorted.slice(0,4).map(r=>({label:text(r.title||r.content||r.issue||r.errorName||r.description)||'Chưa ghi nội dung',detail:[r.assignee||r.owner||r.person,day(r.endDate||r.toDate||r.deadline||r.date),r.carry?'Chuyển tiếp':r.status,id==='routine'?r.count+' lượt':''].filter(Boolean).join(' · '),alert:!!r.reportOverdue}))
-   if(rows.length>4)summary+=' · Hiển thị 4/'+rows.length+' nội dung'
+   items=sorted.map(r=>({label:text(r.title||r.content||r.issue||r.errorName||r.description)||'Chưa ghi nội dung',detail:[r.assignee||r.owner||r.person,day(r.endDate||r.toDate||r.deadline||r.date),r.carry?'Chuyển tiếp':'',r.status,id==='routine'?r.count+' lượt':''].filter(Boolean).join(' · '),alert:!!r.reportOverdue}))
+
   }
   const mix:Item[]=[]
   if(['tasks','weekly','monthly','next-week','incidents','issues'].includes(id)){
@@ -77,10 +85,10 @@ export function makeCards(data:Row,findings:Finding[],forms:Row[],upcoming:strin
    const counts=new Map<string,number>()
    for(const r of rows){const label=text(r.errorName)||'Chưa phân loại';counts.set(label,(counts.get(label)||0)+(id==='routine'?Number(r.count||0):1))}
    const max=Math.max(1,...counts.values())
-   items=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([label,n])=>({label,detail:n+' lượt',ratio:n/max,color:'BE4338'}))
-   summary=counts.size+' loại lỗi'+(counts.size>6?' · 6 nhóm nhiều nhất':'')
+   items=[...counts].sort((a,b)=>b[1]-a[1]).map(([label,n])=>({label,detail:n+' lượt',ratio:n/max,color:'BE4338'}))
+   summary=counts.size+' loại lỗi'
   }
-  include({id,region:id,completion:id==="overview"&&s.taskTotal?s.taskDone/s.taskTotal:undefined,mix,code:codes[id]||'__GB_'+id+'__',title:id==='next-week'?upcoming:finding.title,summary,badge,items,original:finding.action,empty:!rows.length&&id!=='overview'})
+  include({id,rows:details,region:id,completion:id==="overview"&&s.taskTotal?s.taskDone/s.taskTotal:undefined,mix,code:codes[id]||'__GB_'+id+'__',title:id==='next-week'?upcoming:finding.title,summary,badge,items,original:finding.action,empty:!rows.length&&id!=='overview'})
  }
  return cards
 }

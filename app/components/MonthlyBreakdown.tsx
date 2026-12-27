@@ -16,14 +16,14 @@ export function breakdown(kind:string,rows:Row[]){
  }
  return [...groups].map(([key,g])=>({...g,key})).sort((a,b)=>b.count-a.count)
 }
-export default function MonthlyBreakdown({kind,rows}:{kind:string;rows:Row[]}){
+export default function MonthlyBreakdown({kind,rows,period='Tháng hiện tại'}:{kind:string;rows:Row[];period?:string}){
  const [selected,select]=useState('')
  const checks=kind==='Giám sát',kpi=kind==='KPI'
  const data=kpi?rows.map((r,i)=>({key:String(r.staffId||i),label:String(r.name||r.staffId||'Nhân viên'),count:Number(r.total)||0,items:[r],pass:0,valid:0})):breakdown(kind,rows)
  const max=data.reduce((v,g)=>Math.max(v,g.count),kpi?100:1)
  const detail=data.find(g=>g.key===selected)
- return <section className="month-bars" aria-label={kind+' trong tháng'}>
-  <p>Tháng hiện tại · Phạm vi được cấp quyền · {rows.length} {checks?'phiếu':kpi?'nhân viên':'vi phạm'}</p>
+ return <section className="month-bars" aria-label={kind+' · '+period}>
+  <p>{period} · Phạm vi được cấp quyền · {rows.length} {checks?'phiếu':kpi?'nhân viên':'vi phạm'}</p>
   {!rows.length&&<p>Chưa có dữ liệu trong phạm vi này.</p>}
   {data.map(g=>{
    const percent=checks?(g.valid?100*g.pass/g.valid:null):100*g.count/max

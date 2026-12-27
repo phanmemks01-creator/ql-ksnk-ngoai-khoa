@@ -44,6 +44,18 @@ async function handle(req: Request) {
     )
     if (data.length < 500) break
   }
+  // Only expose enabled departments already in this user's report scope.
+  if (q.has('configured') && !q.has('dept') && req.method==='GET'){
+    const configured=[]
+    for(const team of depts){
+      const {data:latest,error}=await versions().select('config').eq('dept',team.id).order('rev',{ascending:false}).limit(1).maybeSingle()
+      if(error)throw error
+      if(!latest?.config)continue
+      const cfg=hydrate(latest.config)
+      if(cfg.templates.some(t=>t.enabled&&cfg.sources.some(s=>s.id===t.source)))configured.push(team)
+    }
+    return reply({depts:configured})
+  }
   if (!q.has('dept') && req.method === 'GET')
     return reply({ depts, admin: u.admin })
   const d = depts.find((d) => d.id === q.get('dept'))

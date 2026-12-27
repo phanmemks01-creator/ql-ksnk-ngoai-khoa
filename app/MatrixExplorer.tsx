@@ -9,7 +9,7 @@ const charts={table:'Bảng chi tiết',stack:'Thanh chồng 100%',bar:'Cột nh
 const fmt=(n:number|null)=>n===null?'—':n.toLocaleString('vi-VN',{maximumFractionDigits:1})+'%'
 export default function MatrixExplorer({marks,form,code,filters,canExport}:{marks:Mark[];form:string;code:string;filters:Record<string,string>;canExport:boolean}){
  const chartRef=useRef<HTMLDivElement>(null)
- const [scale,setScale]=useState(defaults),[dim,setDim]=useState<Dimension>('criterion'),[kind,setKind]=useState('stack'),[limit,setLimit]=useState(10),[mode,setMode]=useState<'count'|'rate'>('rate'),[selected,select]=useState<string|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
+ const [scale,setScale]=useState(defaults),[dim,setDim]=useState<Dimension>('criterion'),[kind,setKind]=useState('stack'),[limit,setLimit]=useState(0),[mode,setMode]=useState<'count'|'rate'>('rate'),[selected,select]=useState<string|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
  useEffect(()=>{let active=true;fetch('/api/settings/matrix').then(async r=>{const v=await r.json();if(!r.ok)throw Error(v.error);if(active){setScale({...defaults,...v.scale});setDim(v.scale.mode)}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[])
  const dimension=kind==='line'||kind==='area'?'day':dim
  const rows=useMemo(()=>ranked(marks,dimension,kind,limit),[marks,dimension,kind,limit])

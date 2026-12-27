@@ -6,6 +6,7 @@ import {Moon,Sun,CalendarDays,ArrowUpRight,ListChecks,ChartColumn,Clock3} from '
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query'
 import {useReactTable,getCoreRowModel,getPaginationRowModel,getSortedRowModel,flexRender,type ColumnDef} from '@tanstack/react-table'
 import {PieChart,Pie,Cell,ResponsiveContainer,BarChart,Bar,XAxis,YAxis,Tooltip} from 'recharts'
+import {DynamicPanel} from './DynamicReports'
 import MonthlyBreakdown from './components/MonthlyBreakdown'
 import {Button} from './components/ui/button'
 import {useWorkFeed,type Item} from './WorkBoard'
@@ -27,12 +28,12 @@ const phase=(x:Item)=>ended(x)?'Hoàn thành':/^(mới|chưa|chờ nhận)/i.tes
 const groups=['Tổng công việc','Hoàn thành','Đang thực hiện','Chưa thực hiện','Hôm nay','Sắp đến hạn','Quá hạn','Ưu tiên','Chờ phê duyệt']
 const colors=['#2563eb','#16a34a','#ea580c','#64748b','#0d7984','#b85c07','#dc2626','#ab4209','#7c3aed']
 type Nav=(key:'checklists'|'violations'|'plans'|'kpi'|'tasks'|'reminders')=>void
-type Props={manager:boolean;onOpen:Nav;sample?:Item[]}
+type Props={alerts?:Record<string,any>[];manager:boolean;onOpen:Nav;sample?:Item[]}
 export default function Overview(props:Props){
  const [client]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:false,staleTime:60000,refetchOnWindowFocus:false}}}))
  return <QueryClientProvider client={client}><Panel {...props}/></QueryClientProvider>
 }
-function Panel({manager,onOpen,sample}:Props){
+function Panel({manager,onOpen,sample,alerts}:Props){
  const feed=useWorkFeed(),who=sample?'demo':feed.who
  const [day,today]=useState(vnDay),[dark,theme]=useState(false)
  useEffect(()=>{
@@ -44,7 +45,7 @@ function Panel({manager,onOpen,sample}:Props){
  useEffect(()=>{document.documentElement.dataset.mode=dark?'dark':'light'},[dark])
  const monday=shift(day,-((new Date(day).getUTCDay()+6)%7)),month=day.slice(0,7)+'-01'
  const endMonth=shift(shift(month,32).slice(0,7)+'-01',-1)
- const [period,range]=useState('Tuần này'),[dept,unit]=useState(''),[person,employee]=useState(who),[status,filter]=useState(''),[bucket,pick]=useState('Hôm nay'),[view,tab]=useState('Danh sách'),[extra,choose]=useState(''),[detail,inspect]=useState(''),[segment,segmentBy]=useState(''),[custom,dates]=useState([monday,shift(monday,6)])
+ const [period,range]=useState('Hôm nay'),[dept,unit]=useState(''),[person,employee]=useState(who),[status,filter]=useState(''),[bucket,pick]=useState('Hôm nay'),[view,tab]=useState('Danh sách'),[extra,choose]=useState('Hôm nay'),[detail,inspect]=useState(''),[segment,segmentBy]=useState(''),[custom,dates]=useState([monday,shift(monday,6)])
  const [from,to]=period==='Hôm nay'?[day,day]:period==='Tuần này'?[monday,shift(monday,6)]:period==='Tháng này'?[month,endMonth]:period==='Khoảng ngày'?custom:['','']
  const invalid=period==='Khoảng ngày'&&(!from||!to||from>to)
  const team=manager||feed.team,review=feed.review||!!sample
@@ -74,8 +75,16 @@ function Panel({manager,onOpen,sample}:Props){
  const select=(key:string)=>{pick(key);segmentBy('');tab('Danh sách');inspect('')}
  const visible=useMemo(()=>chosen.filter(x=>!segment||dimension(x)===segment).sort((a,b)=>bucket==='Mới giao'?0:(due(a)||'9999').localeCompare(due(b)||'9999')),[chosen,segment,axis,bucket])
  const open=(id:string)=>sample?inspect(sample.find(x=>x.id===id)?.title||''):feed.open(id)
+ const daily=useQuery({queryKey:[who,'daily-checks',day],enabled:!sample&&(team||extra==='Hôm nay'),queryFn:async({signal})=>{
+  const res=await fetch('/api/modules?module=checklists&checklistMode=headers&from='+day+'&to='+day,{signal,cache:'no-store'})
+  const json=await res.json()
+  if(!res.ok||json.canViewChecklistHistory===false||!Array.isArray(json.rows))throw Error('Chưa lấy được số phiếu trong quyền hiện tại.')
+  return {rows:json.rows as Record<string,string>[],names:(json.departments||[]).filter((v:unknown)=>typeof v==='string') as string[]}
+ }})
+ const activeToday=alerts?.filter(x=>date(String(x.date||''))===day)
+ const teamNames=[...new Set([...(daily.data?.names||[]),...(daily.data?.rows||[]).map(x=>x.department),...(activeToday||[]).map(x=>String(x.department||'')),...units].filter(Boolean))]
  const moduleKey=extra==='Giám sát'?'checklists':extra==='Vi phạm'?'violations':extra==='KPI'?'kpi':'plans'
- const query=useQuery({queryKey:[who,extra,day],enabled:!!extra&&!sample,queryFn:async({signal})=>{
+ const query=useQuery({queryKey:[who,extra,day],enabled:!!extra&&extra!=='Hôm nay'&&!sample,queryFn:async({signal})=>{
   const week=extra==='Tuần',meeting=extra==='Lịch họp'
   const f=week?monday:month,t=week?shift(monday,6):endMonth
   const r=await fetch(meeting?'/api/resources':'/api/modules?module=' +moduleKey+'&from='+f+'&to='+t+(moduleKey==='checklists'?'&checklistMode=headers':moduleKey!=='plans'?'':'&type='+encodeURIComponent(week?'TUẦN':'THÁNG')),meeting?{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'upcoming',who})}:{signal,cache:'no-store'})
@@ -88,6 +97,16 @@ function Panel({manager,onOpen,sample}:Props){
  const personal=result.find(x=>feed.code&&x.staffId===feed.code)
  if(!sample&&(feed.error||!feed.ready))return <p role="status">{feed.error||'Đang tải công việc…'}</p>
  return <motion.section className="nk-hub" initial={{opacity:0}} animate={{opacity:1}} transition={{duration:.16}}>
+ {!sample&&team&&<section className="hub-panel daily115"><h3>Giám sát và cảnh báo hôm nay · {fmt(day)}</h3>
+ <p>{daily.data?.rows.length??'—'} phiếu giám sát · {activeToday?.length??'—'} cảnh báo cần xử lý có ngày hôm nay</p>
+ {daily.isError&&<p role="status">{daily.error.message}</p>}
+ <div>{teamNames.map(n=>{
+ const nc=daily.data?.rows.filter(x=>x.department===n).length
+ const na=activeToday?.filter(x=>x.department===n)
+ return <details key={n}><summary>{n}<strong>{nc??'—'} phiếu</strong><span className={na?.length?'hot':''}>{na?.length??'—'} cảnh báo</span></summary>
+ {na?.map((x,i)=><p key={i}>{x.title} · {x.level}</p>)}
+ {daily.data&&<MonthlyBreakdown period="Hôm nay" kind="Giám sát" rows={daily.data.rows.filter(x=>x.department===n)}/>}</details>
+ })}</div></section>}
  <div className="hub-line"><div><small>{manager?'QUẢN LÝ KHOA':team?'PHỤ TRÁCH TỔ':'CÁ NHÂN'} · {fmt(day)}</small><h2>{person===who?'Việc của tôi':'Công việc được phân quyền'}</h2></div>
  <Button variant="outline" size="icon" aria-label="Đổi chế độ sáng tối" onClick={()=>{localStorage.setItem('nk.mode',dark?'light':'dark');theme(!dark)}}>{dark?<Sun size={18}/>:<Moon size={18}/>}</Button></div>
  <div className="hub-tools">
@@ -117,8 +136,13 @@ function Panel({manager,onOpen,sample}:Props){
  <details><summary>Chi tiết theo {axis.toLowerCase()}</summary>{bars.map(v=><button key={v.label} onClick={()=>{select(groups[0]);segmentBy(v.label);reveal()}}>{v.label} · {v.done}/{v.pending+v.done}</button>)}</details>
  </div>
 </div>
- {!sample&&<div className="hub-panel"><h3><CalendarDays size={18}/> Chuyên môn và kế hoạch</h3><div className="hub-tools">{['Giám sát','Vi phạm','KPI','Tuần','Tháng','Lịch họp'].map(k=><button key={k} aria-pressed={extra===k} onClick={()=>choose(extra===k?'':k)}>{['KPI','Vi phạm','Giám sát'].includes(k)?k+' tháng':k==='Lịch họp'?'Lịch họp · 48 giờ':'Kế hoạch '+k.toLowerCase()}</button>)}</div>
- {extra&&(query.isPending?<p>Đang tải…</p>:query.isError?<p role="alert">{query.error.message}</p>:<>
+ {!sample&&team&&<DynamicPanel key={who+'-'+day} data={{homeOnly:true,filters:{department:'',from:day,to:day}}} query={'module=reports&from='+day+'&to='+day} change={()=>{}}/>}
+ {!sample&&<div className="hub-panel"><h3><CalendarDays size={18}/> Chuyên môn và kế hoạch</h3><div className="hub-tools">{['Hôm nay','Giám sát','Vi phạm','KPI','Tuần','Tháng','Lịch họp'].map(k=><button key={k} aria-pressed={extra===k} onClick={()=>choose(extra===k?'':k)}>{k==='Hôm nay'?k:['KPI','Vi phạm','Giám sát'].includes(k)?k+' tháng':k==='Lịch họp'?'Lịch họp · 48 giờ':'Kế hoạch '+k.toLowerCase()}</button>)}</div>
+ {extra==='Hôm nay'&&<><button type="button" onClick={()=>onOpen('checklists')}>Phiếu hôm nay · {daily.data?.rows.length??'—'} ↗</button>
+ <button type="button" onClick={()=>{range('Hôm nay');select('Hôm nay');reveal()}}>Việc đến hạn · {pool.filter(x=>due(x)===day&&!ended(x)).length} ↗</button>
+ {daily.data&&<MonthlyBreakdown period="Hôm nay" kind="Giám sát" rows={daily.data.rows}/>}
+ {!team&&daily.isError&&<p>{daily.error.message}</p>}</>}
+ {extra&&extra!=='Hôm nay'&&(query.isPending?<p>Đang tải…</p>:query.isError?<p role="alert">{query.error.message}</p>:<>
  {extra==='Lịch họp'?<a href="/ngoai-khoa?work=meeting">Mở lịch họp · {result.length} cuộc sắp tới</a>:<button onClick={()=>onOpen(moduleKey)}>{moduleKey==='checklists'?'Mở bảng kiểm':moduleKey==='violations'?'Mở vi phạm':extra==='KPI'?(personal?'Cá nhân · '+personal.total+' điểm · '+personal.ranking:'KPI trong phạm vi được xem'):'Hoàn thành '+result.filter(x=>isWorkEnded(x.status||'')).length+'/'+result.length} ↗</button>}
  {moduleKey!=='plans'?<MonthlyBreakdown kind={extra} key={extra} rows={result}/>:result.map((r,i)=><p key={i}>{extra==='Lịch họp'?new Date(r.starts).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' · '+r.title:r.content+' · '+r.status}</p>)}</>)}</div>}
  <div className="hub-panel" ref={listing} style={{scrollMarginTop:90}}><div className="hub-line"><h3><ListChecks size={18}/> {bucket} · {visible.length}</h3>

@@ -1,7 +1,7 @@
 'use client'
 import {useState} from 'react'
 import {ArrowRight,Download,PencilLine,ChevronLeft,ChevronRight} from 'lucide-react'
-import type {Card} from '../../../lib/meeting-cards'
+import type {Card,Layout} from '../../../lib/meeting-cards'
 import {pagesOf,drawDeck} from '../../../lib/meeting-deck'
 import './meeting.css'
 
@@ -14,36 +14,42 @@ export function Note({card,save}:{card:Card;save:Save}){
   try{if(await save(card,draft.trim()))edit(null);else warn(true)}catch{warn(true)}finally{lock(false)}
  }
  return <footer className="mc-note"><div><strong>Kết luận</strong>
- {draft===null&&<button type="button" onClick={()=>edit(card.note)}><PencilLine size={14}/>{card.saved?'Sửa':'Chỉnh sửa gợi ý'}</button>}</div>
+ {draft===null&&<button type="button" onClick={()=>edit(card.note)}><PencilLine size={14}/>Sửa kết luận</button>}</div>
  {draft===null?<p>{card.note}</p>:<>
  <textarea aria-label={'Kết luận '+card.title} rows={4} value={draft} disabled={busy} onChange={e=>edit(e.target.value)}/>
  <div><button type="button" disabled={busy} onClick={()=>{edit(null);warn(false)}}>Hủy</button><button className="mc-primary" type="button" disabled={busy||!draft.trim()} onClick={submit}>{busy?'Đang lưu…':'Lưu kết luận'}</button></div>
  {error&&<small role="alert">Chưa lưu được. Hãy kiểm tra quyền và thử lại.</small>}</>}
  </footer>
 }
-function Panel({card,save,open,charts}:{charts?:boolean;card:Card;save?:Save;open?:(c:Card)=>void}){
- return <article className="mc-card"><header><h4>{card.title}</h4><b style={{background:'#'+(card.color||'18447F')}}>{card.badge}</b></header>
+export function StylePicker({card,change}:{card:Card;change:(id:string,v:Layout)=>void}){
+ return <div className="mc-picker" role="group" aria-label={'Hiển thị '+card.title}>{([['bars','Biểu đồ thanh'],['table','Chi tiết'],['both','Cả hai']] as const).map(([k,label])=><button key={k} type="button" aria-pressed={card.layout===k} onClick={()=>change(card.id,k)}>{label}</button>)}</div>
+}
+function Panel({card,save,open,charts,change}:{change?:(id:string,v:Layout)=>void;charts?:boolean;card:Card;save?:Save;open?:(c:Card)=>void}){
+ return <article className={card.id==='overview'?'mc-card mc-overview':'mc-card'}><header><h4>{card.title}</h4><b style={{color:'#'+(card.color||'18447F')}}>{card.badge}</b></header>
  <p>{card.summary}</p>
+ {change&&card.rows&&<StylePicker card={card} change={change}/>}
  {card.region==='matrix'&&card.items.some(a=>a.ratio!=null)&&<h5>Tỷ lệ đạt theo khu vực</h5>}
  <div className="mc-lines">
  {card.completion!=null&&<div className="mc-ring" style={{background:'conic-gradient(#197f60 '+100*card.completion+'%,#e5ebf5 0)'}}><strong>{card.badge}</strong></div>}
  {card.id==='overview'&&<div className="mc-counts">{card.items.map(a=><div key={a.label}><span>{a.label}</span><b style={{color:'#'+a.color}}>{a.detail}</b></div>)}</div>}
  {!!card.mix?.length&&<><div className="mc-track">{card.mix.map(m=><span key={m.label} style={{flex:m.ratio,background:'#'+m.color}}/>)}</div>{card.mix.map(m=><div key={m.label} className="mc-slice"><i style={{background:'#'+m.color}}/>{m.label}<b>{m.detail}</b></div>)}</>}
  {(card.id==="overview"||charts&&card.mix?.length?[]:card.items).map((a,i)=><div key={i}>
- {card.region==='matrix'&&a.alert&&!card.items[i-1]?.alert&&<h5>Tiêu chí chưa đạt nhiều nhất</h5>}
+ {card.region==='matrix'&&card.layout!=='table'&&a.alert&&a.detail.startsWith('Chưa đạt')&&!card.items[i-1]?.alert&&<h5>Tiêu chí chưa đạt · theo số lỗi</h5>}
+ {card.rows&&a.ratio==null&&!a.detail.startsWith('Chưa đạt')&&(!i||card.items[i-1].ratio!=null||card.items[i-1].detail.startsWith('Chưa đạt'))&&<h5>Chi tiết · {card.rows.length} dòng</h5>}
  {a.ratio!=null?<div className="mc-bar"><span>{a.label}</span><b style={{color:'#'+a.color}}>{a.detail}</b><i><em style={{width:a.ratio*100+'%',background:'#'+a.color}}/></i></div>:
  <div className={'mc-item'+(card.mix?.length?' mc-timeline':'')+(a.alert?' mc-alert':'')}><strong>{a.label}</strong><small>{a.detail}</small></div>}
  </div>)}</div>
- {open&&<button className="mc-go" type="button" onClick={()=>open(card)}>Xem chi tiết <ArrowRight size={14}/></button>}
+ 
  {save?<Note card={card} save={save}/>:card.note&&<footer className="mc-note"><strong>Kết luận</strong><p>{card.note}</p></footer>}
+ {open&&<button className="mc-go" type="button" onClick={()=>open(card)}>Xem chi tiết <ArrowRight size={14}/></button>}
  </article>
 }
-export function Board({cards,save,open,period,scope,charts}:{charts:boolean;cards:Card[];save:Save;open:(c:Card)=>void;period:string;scope:string}){
+export function Board({cards,save,open,period,scope,charts,change}:{change?:(id:string,v:Layout)=>void;charts:boolean;cards:Card[];save:Save;open:(c:Card)=>void;period:string;scope:string}){
  const [empty,expand]=useState(false)
  const visible=cards.filter(c=>empty||!c.empty||c.saved)
  return <section className="mc-wrap">
  <div className="mc-brand"><b>115</b><div><strong>BỆNH VIỆN NGOẠI KHOA 115 NGHỆ AN</strong><small>Khoa Kiểm soát nhiễm khuẩn</small></div><div><strong>{scope}</strong><small>{period}</small></div></div>
- <div className="mc-grid">{visible.map(card=><Panel key={card.id} card={card} charts={charts} save={save} open={open}/>)}</div>
+ <div className="mc-grid">{visible.map(card=><Panel key={card.id} change={change} card={card} charts={charts} save={save} open={open}/>)}</div>
  {!visible.length&&<p>Chưa có số liệu cho nội dung đã chọn.</p>}
  {cards.some(c=>c.empty&&!c.saved)&&<button type="button" onClick={()=>expand(!empty)}>{empty?'Ẩn mục trống':'Hiện mục chưa có số liệu'}</button>}
  </section>
@@ -59,8 +65,8 @@ export function CompactExport({cards,period,scope}:{cards:Card[];period:string;s
   catch{warn('Không tạo được PowerPoint. Hãy thử lại.')}finally{lock(false)}
  }
  return <section className="mc-wrap mc-export">
- <div className="mc-tools"><strong>{selected.length} mục · {pages.length} trang trình chiếu</strong><button className="mc-primary" type="button" disabled={!pages.length||busy} onClick={download}><Download size={16}/>{busy?'Đang tạo…':'Tải PowerPoint gọn'}</button></div>
- <p>Dùng kết luận đã lưu. Bản tóm tắt ưu tiên 4 đầu việc mỗi mục, 5 khu vực có tỷ lệ thấp nhất và 3 tiêu chí chưa đạt nhiều nhất mỗi phiếu. Mở xuất nâng cao để lấy bảng và minh chứng.</p>
+ <div className="mc-tools"><strong>{selected.length} mục · {pages.length} trang trình chiếu</strong><button className="mc-primary" type="button" disabled={!pages.length||busy} onClick={download}><Download size={16}/>{busy?'Đang tạo…':'Tải PowerPoint theo lựa chọn'}</button></div>
+ <p>Giữ cách hiển thị KPI và từng phiếu đã chọn cùng kết luận đã lưu. Danh sách tự chia trang. Dùng xuất nâng cao nếu cần ảnh minh chứng và báo cáo riêng.</p>
  <details><summary>Chọn mục đưa vào PowerPoint</summary>{cards.map(c=><label key={c.id}><input type="checkbox" disabled={busy} checked={!skip.includes(c.id)} onChange={()=>{set(skip.includes(c.id)?skip.filter(x=>x!==c.id):[...skip,c.id]);go(0)}}/>{c.title}</label>)}</details>
  {pages.length>0&&<><div className="mc-tools"><button type="button" disabled={!index} onClick={()=>go(index-1)}><ChevronLeft size={16}/>Trước</button>Trang {index+1} / {pages.length}<button type="button" disabled={index+1===pages.length} onClick={()=>go(index+1)}>Sau<ChevronRight size={16}/></button></div>
  <div className="mc-grid">{pages[index].map((card,i)=><Panel key={i} card={card}/>)}</div></>}
