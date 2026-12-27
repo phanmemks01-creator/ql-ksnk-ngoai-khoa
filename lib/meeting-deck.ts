@@ -18,7 +18,15 @@ export function pagesOf(cards:Card[],columns=2){
  const pages:Card[][]=[]
  let pending:Card[]=[]
  const flush=()=>{if(pending.length)pages.push(pending);pending=[]}
- for(const c of cards){
+ for(const source of cards){
+  const c={...source}
+  if(c.image){
+   flush()
+   const fit=c.note.length<90 && !c.items.length
+   pages.push([{...c,summary:c.image.caption||c.summary,items:[],note:fit?c.note:''}])
+   if(fit)continue
+   delete c.image
+  }
   const wide=columns===1||c.items.length>5||c.note.length>135||c.items.some(i=>i.label.length+i.detail.length>70)||c.id==='kpi'
   const n=wide?96:columns===3?28:44
   const rows:Item[]=[]
@@ -47,7 +55,7 @@ export function pagesOf(cards:Card[],columns=2){
  flush()
  return pages
 }
-export type Piece={x:number;y:number;w:number;h:number;bg?:string;text?:string;size?:number;color?:string;bold?:boolean}
+export type Piece={x:number;y:number;w:number;h:number;src?:string;bg?:string;text?:string;size?:number;color?:string;bold?:boolean}
 export function layout(cards:Card[],scope:string,period:string,count:string){
  const out:Piece[]=[]
  function box(x:number,y:number,w:number,h:number,bg:string){out.push({x,y,w,h,bg})}
@@ -64,6 +72,12 @@ export function layout(cards:Card[],scope:string,period:string,count:string){
   box(x,52,w,36,'235AA4')
   label(c.title+'   ·   '+c.badge,x+8,53,w-16,34,s,'FFFFFF',true)
   label(c.summary,x+6,89,w-12,42,s-1,'476482')
+  if(c.image){
+   const h=Math.min(c.note?321:380,w/c.image.aspect)
+   out.push({x:x+(w-h*c.image.aspect)/2,y:132,w:h*c.image.aspect,h,src:c.image.src})
+   if(c.note)label(c.note,x+5,460,w-10,62,14)
+   return
+  }
   const step=Math.min(46,(392-(c.note?24+22*c.note.split('\n').length:0))/Math.max(1,c.items.length))
   let y=132
   c.items.forEach((r,i)=>{
@@ -86,7 +100,8 @@ export function drawDeck(ppt:Pptx,pages:Card[][],scope:string,period:string){
   const slide=ppt.addSlide()
   for(const p of layout(cards,scope,period,(i+1)+'/'+pages.length)){
    const pos={x:p.x/72,y:p.y/72,w:p.w/72,h:p.h/72}
-   if(p.bg)slide.addShape(ppt.ShapeType.rect,{...pos,fill:{color:p.bg},line:{transparency:100}})
+   if(p.src)slide.addImage({...pos,data:p.src})
+   else if(p.bg)slide.addShape(ppt.ShapeType.rect,{...pos,fill:{color:p.bg},line:{transparency:100}})
    else slide.addText(p.text||'',{...pos,fontFace:'Arial',fontSize:p.size,color:p.color,bold:p.bold,fit:'shrink',margin:0,valign:'middle',paraSpaceAfter:0})
   }
  })

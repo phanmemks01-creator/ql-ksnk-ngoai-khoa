@@ -2,7 +2,7 @@ import {aggregate,type Mark} from './matrix'
 import type {Finding} from './report-actions'
 type Row=Record<string,any>
 export type Item={label:string;detail:string;ratio?:number;color?:string;alert?:boolean}
-export type Card={mode?:string;id:string;code:string;title:string;badge:string;color?:string;summary:string;mix?:Item[];completion?:number;items:Item[];note:string;original:string;saved?:Row;region:string;empty?:boolean}
+export type Card={image?:{src:string;aspect:number;caption:string};id:string;code:string;title:string;badge:string;color?:string;summary:string;mix?:Item[];completion?:number;items:Item[];note:string;original:string;saved?:Row;region:string;empty?:boolean}
 const pct=(v:number)=>v.toLocaleString('vi-VN',{maximumFractionDigits:1})+'%'
 const tone=(rate:number)=>rate<80?'BC3D31':rate<90?'C57604':'198155'
 const day=(v:string)=>String(v||'').replace(/(\d{4})-(\d\d)-(\d\d)/g,'$3/$2/$1')

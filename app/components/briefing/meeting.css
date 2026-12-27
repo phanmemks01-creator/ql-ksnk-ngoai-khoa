@@ -76,3 +76,9 @@
 .gb-open .report-row-evidence img{height:72px!important;width:85px!important;object-fit:cover}
 .gb-open textarea{field-sizing:content;min-height:64px}
 @media(max-width:950px){.deck-studio{grid-template-columns:1fr}.deck-nav{display:flex;overflow:auto;max-height:90px}.deck-nav button{min-width:130px}.report-inline-table tr.gb-short{grid-template-columns:1fr 1fr!important}.report-inline-table tr.gb-short>td:nth-child(3){grid-column:1/-1!important}}
+
+.kpi-dashboard .kpi-summary-grid>div:last-child{background:#7427a1!important}
+.mc-export .deck-studio label{display:grid;min-width:0}
+.deck-studio textarea{resize:vertical;field-sizing:content}
+.report-inline-table tr.gb-short>td:nth-child(6),.report-inline-table tr.gb-short>td:nth-child(7){display:none!important}
+@media print{.report-inline-table tr.gb-short>td:nth-child(n+6),.report-inline-table .gb-short .report-row-description,.report-inline-table .gb-short .report-row-evidence{display:block!important}}
