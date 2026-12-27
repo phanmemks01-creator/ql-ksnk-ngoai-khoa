@@ -1,4 +1,5 @@
 'use client'
+import {Monitor} from '../Monitor115'
 import {useState} from 'react'
 type Row=Record<string,string|number>
 export function breakdown(kind:string,rows:Row[]){
@@ -19,6 +20,7 @@ export function breakdown(kind:string,rows:Row[]){
 export default function MonthlyBreakdown({kind,rows,period='Tháng hiện tại'}:{kind:string;rows:Row[];period?:string}){
  const [selected,select]=useState('')
  const checks=kind==='Giám sát',kpi=kind==='KPI'
+ if(checks)return <Monitor rows={rows} title={'Giám sát · '+period+' · '+rows.length+' phiếu'}/>
  const data=kpi?rows.map((r,i)=>({key:String(r.staffId||i),label:String(r.name||r.staffId||'Nhân viên'),count:Number(r.total)||0,items:[r],pass:0,valid:0})):breakdown(kind,rows)
  const max=data.reduce((v,g)=>Math.max(v,g.count),kpi?100:1)
  const detail=data.find(g=>g.key===selected)

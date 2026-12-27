@@ -19,8 +19,9 @@ import {
 import { activeDepartment } from '../lib/department-catalog'
 import { sourceMetrics } from '../lib/source-metrics'
 import './dynamic.css'
-import {buildReport} from '../lib/staff-supervision'
-import {TodayOptions,StaffReport} from './Today115'
+import {initial,monitorBlocks,type Choice} from '../lib/monitor115'
+import {Monitor} from './Monitor115'
+import {TodayOptions} from './Today115'
 import { ScriptEditor } from './TeamScripts'
 import {reportDocument} from '../lib/report-document'
 type Dept = { id: string; name: string }
@@ -264,6 +265,11 @@ export function DynamicPanel({
     const members=new Set((data.staff||[]).filter((p:Row)=>norm(p.department)===norm(monitorDept)).map((p:Row)=>norm(p.name)).filter(Boolean))
     return data.checks.filter((r:Row)=>members.has(norm(r.supervisor))||norm(r.department)===norm(monitorDept)) as Row[]
   },[builtin,data.staff,data.checks,monitorDept])
+  const [chosen,setChosen]=useState<Choice>()
+  const choice=chosen||{...initial,axis:data.todayOptions?.monitor==='person'?'staff':'supervisor'}
+  function includeMonitor(c:Choice,selected:boolean){
+    update(monitorItem,{signature:'monitor-internal',blocks:monitorBlocks(monitorRows,c),period:[from,to],selected})
+  }
   const monitorItem='monitor-internal/1'
   const included=!!visibleRecords[monitorItem]?.selected
   if (!list.length&&!builtin) return error && !/quyền/i.test(error) ? <p role="status">{error}</p> : null
@@ -274,10 +280,9 @@ export function DynamicPanel({
         {Object.values(visibleRecords).filter((r) => r.selected).length} mẫu đã chọn</span>
       </h3>
       {extra}
-      {builtin&&<section><StaffReport rows={monitorRows} from={from} to={to} start={data.todayOptions?.monitor==='person'?1:0}/>
+      {builtin&&<section><Monitor title={'Tổ Giám sát · Hiệu suất nhân viên · '+from.split('-').reverse().join('/')+(to!==from?' – '+to.split('-').reverse().join('/'):'')} rows={monitorRows} current={choice} onChange={c=>{setChosen(c);if(included)includeMonitor(c,true)}}/>
       {data.canExport&&monitorRows.length>0&&<label><input type="checkbox" checked={included} onChange={e=>{
-        const {blocks}=buildReport(monitorRows.map(r=>[r.supervisor,r.person||r.name,Number(r.pass)||0,Number(r.fail)||0]))
-        update(monitorItem,{signature:'monitor-internal',blocks,period:[from,to],selected:e.target.checked})
+        includeMonitor(choice,e.target.checked)
       }}/> Ghép số liệu và biểu đồ Tổ Giám sát vào PowerPoint</label>}</section>}
       {error}
       {list.map((d) => (

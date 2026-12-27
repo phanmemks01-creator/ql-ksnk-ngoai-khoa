@@ -1,6 +1,7 @@
 'use client'
 import {Metrics} from './Metrics'
-import {useState} from 'react'
+import {FormSettings} from '../../Monitor115'
+import {useContext,useState} from 'react'
 import {ArrowRight,Download,PencilLine,ChevronLeft,ChevronRight} from 'lucide-react'
 import type {Card,Layout} from '../../../lib/meeting-cards'
 import {pagesOf,drawDeck} from '../../../lib/meeting-deck'
@@ -23,20 +24,21 @@ export function Note({card,save}:{card:Card;save:Save}){
  </footer>
 }
 export function StylePicker({card,change}:{card:Card;change:(id:string,v:Layout)=>void}){
- return <div className="mc-picker" role="group" aria-label={'Hiển thị '+card.title}>{([['bars','Biểu đồ thanh'],['table','Chi tiết'],['both','Cả hai']] as const).map(([k,label])=><button key={k} type="button" aria-pressed={card.layout===k} onClick={()=>change(card.id,k)}>{label}</button>)}</div>
+ return <div className="mc-picker" role="group" aria-label={'Hiển thị '+card.title}>{([['bars','Biểu đồ'],['table','Chi tiết'],['both','Cả hai']] as const).map(([k,label])=><button key={k} type="button" aria-pressed={card.layout===k} onClick={()=>change(card.id,k)}>{label}</button>)}</div>
 }
 function Panel({card,save,open,charts,change}:{change?:(id:string,v:Layout)=>void;charts?:boolean;card:Card;save?:Save;open?:(c:Card)=>void}){
+ const settings=useContext(FormSettings)
  return <article className={card.id==='overview'?'mc-card mc-overview':'mc-card'}><header><h4>{card.title}</h4><b style={{color:'#'+(card.color||'18447F')}}>{card.badge}</b></header>
  {card.headline&&<Metrics data={card.headline}/>}<p>{card.period&&<b>{card.period} · </b>}{card.summary}</p>
  {change&&card.rows&&<StylePicker card={card} change={change}/>}
- {card.region==='matrix'&&card.items.some(a=>a.ratio!=null)&&<h5>Tỷ lệ đạt theo khu vực</h5>}
+ {card.region==='matrix'&&settings(card.id)}
  <div className="mc-lines">
  {card.completion!=null&&<div className="mc-ring" style={{background:'conic-gradient(#197f60 '+100*card.completion+'%,#e5ebf5 0)'}}><strong>{card.badge}</strong></div>}
  {card.id==='overview'&&<div className="mc-counts">{card.items.map(a=><div key={a.label}><span>{a.label}</span><b style={{color:'#'+a.color}}>{a.detail}</b></div>)}</div>}
  {!!card.mix?.length&&<><div className="mc-track">{card.mix.map(m=><span key={m.label} style={{flex:m.ratio,background:'#'+m.color}}/>)}</div>{card.mix.map(m=><div key={m.label} className="mc-slice"><i style={{background:'#'+m.color}}/>{m.label}<b>{m.detail}</b></div>)}</>}
  {(card.id==="overview"||charts&&card.mix?.length?[]:card.items).map((a,i)=><div key={i}>
  {card.region==='matrix'&&card.layout!=='table'&&a.alert&&a.detail.startsWith('Chưa đạt')&&!card.items[i-1]?.alert&&<h5>Tiêu chí chưa đạt · theo số lỗi</h5>}
- {card.rows&&a.ratio==null&&!a.detail.startsWith('Chưa đạt')&&(!i||card.items[i-1].ratio!=null||card.items[i-1].detail.startsWith('Chưa đạt'))&&<h5>Chi tiết · {card.rows.length} dòng</h5>}
+ {card.region!=='matrix'&&card.rows&&a.ratio==null&&!a.detail.startsWith('Chưa đạt')&&(!i||card.items[i-1].ratio!=null||card.items[i-1].detail.startsWith('Chưa đạt'))&&<h5>Chi tiết · {card.rows.length} dòng</h5>}
  {a.ratio!=null?<div className="mc-bar"><span>{a.label}</span><b style={{color:'#'+a.color}}>{a.detail}</b><i><em style={{width:a.ratio*100+'%',background:'#'+a.color}}/></i></div>:
  <div className={'mc-item'+(card.mix?.length?' mc-timeline':'')+(a.alert?' mc-alert':'')}><strong>{a.label}</strong><small>{a.detail}</small></div>}
  </div>)}</div>
