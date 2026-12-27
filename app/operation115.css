@@ -1,0 +1,23 @@
+.nk-hub.nk-board .hub-cards.dashActions,.nk-board .dashCounts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:12px}
+.nk-board .dashActions button{text-align:left;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.nk-board .dashActions svg{position:absolute;bottom:14px;right:12px}
+.nk-board .dashCounts button,.nk-board .dashPrefs,.agendaGroup{padding:14px;border:1px solid #8aaacf55;border-radius:12px;background:#6390da09;color:inherit;text-align:left}
+.nk-board .dashCounts strong{display:block;font-size:24px;margin-top:6px;color:#2777da}
+.nk-board .dashCounts button:nth-child(2) strong{color:#15925d}
+.nk-board .dashCounts button:nth-child(3) strong,.nk-board .dashCounts button:last-child strong{color:#db4848}
+.dashTable{overflow:auto;margin:14px 0}
+.dashTable table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+.dashTable :is(th,td){text-align:right;padding:12px;border-bottom:1px solid #97aecb48}
+.dashTable :is(th,td):first-child{text-align:left}
+.dashTable th{background:#5589db10}
+.dashTable button,.agendaGroup button{background:transparent;color:inherit;cursor:pointer;border:none;text-align:left}
+.dashTable button{color:#2374d4;font-weight:600}
+.dashTable progress{width:80px;accent-color:#169967}
+.dashTable tbody tr:hover,.agendaGroup button:hover{background:#5686dc12}
+.nk-board .dashOpen{color:white;background:#1665d4;padding:11px 17px;border-radius:10px;border:none;cursor:pointer}
+.dashPrefs summary,.agendaGroup summary{font-weight:600;cursor:pointer}
+.agendaGroup{margin:10px 0}
+.agendaGroup button{display:block;width:100%;padding:12px 6px;border-bottom:1px solid #9bb4d43b}
+.agendaGroup button b{margin-right:12px}
+@container(max-width:850px){.nk-hub.nk-board .hub-cards.dashActions,.nk-board .dashCounts{grid-template-columns:repeat(2,minmax(0,1fr))!important}.dashActions button:last-child,.dashCounts button:last-child{grid-column:1/-1}}
+@media(max-width:780px){.nk-hub.nk-board .hub-cards.dashActions,.nk-board .dashCounts{grid-template-columns:repeat(2,minmax(0,1fr))!important}.dashActions button:last-child,.dashCounts button:last-child{grid-column:1/-1}.nk-board .hub-tools select{max-width:100%}}

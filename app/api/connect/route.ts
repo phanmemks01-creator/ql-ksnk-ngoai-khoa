@@ -170,7 +170,7 @@ async function dispatch(req:Request){
  return page.map(row=>{
   const source=sources.get(Number(row.item.source_row));
   return {...row,item:{...row.item,...byId.get(String(row.item.id)),...(kind==='task'&&source&&effectiveTaskCompleted(source)?{status:'Hoàn thành'}:{}),dept:source?.['Bộ phận']||source?.['Thuộc bộ phận']||'',
-   priority:source?.['Mức độ ưu tiên']||source?.['Mức ưu tiên']||'',
+   start:source?.['Ngày bắt đầu']||'',priority:source?.['Mức độ ưu tiên']||source?.['Mức ưu tiên']||'',
    assigned:source?.['Ngày giao việc']||source?.['Ngày phân công']||source?.['Ngày tạo công việc']||source?.['Ngày tạo']||source?.['Thời gian tạo']||source?.['Created At']||source?.created_at||source?.['Ngày giao']||source?.['Ngày bắt đầu']||'',
    waiting:['chờ phê duyệt','chờ quản lý phản hồi','chờ quản lý phê duyệt'].includes(String(source?.['Trạng thái phê duyệt']||source?.['Trạng thái xin ý kiến']||'').trim().toLowerCase()),
    lead:source?.['Phụ trách chính']||'',deadline:source?.['Hạn hoàn thành']||''}};

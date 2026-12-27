@@ -276,8 +276,8 @@ export function DynamicPanel({
   return (
     <section className="dyn panel-card gb-performance">
       <h3>
-        Hiệu suất và báo cáo riêng <span>
-        {Object.values(visibleRecords).filter((r) => r.selected).length} mẫu đã chọn</span>
+        {data.homeOnly?'Báo cáo được cấp quyền':'Hiệu suất và báo cáo riêng'} {!data.homeOnly&&<span>
+        {Object.values(visibleRecords).filter((r) => r.selected).length} mẫu đã chọn</span>}
       </h3>
       {extra}
       {builtin&&<section><Monitor title={'Tổ Giám sát · Hiệu suất nhân viên · '+from.split('-').reverse().join('/')+(to!==from?' – '+to.split('-').reverse().join('/'):'')} rows={monitorRows} current={choice} onChange={c=>{setChosen(c);if(included)includeMonitor(c,true)}}/>
