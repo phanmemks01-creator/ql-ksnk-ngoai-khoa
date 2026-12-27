@@ -62,7 +62,8 @@ export function Board({register,cards,save,open,period,scope,charts,change}:{reg
 }
 export function CompactExport({cards,period,scope}:{cards:Card[];period:string;scope:string}){
  const [skip,set]=useState(()=>cards.filter(c=>c.empty&&!c.saved).map(c=>c.id)),[page,go]=useState(0),[busy,lock]=useState(false),[error,warn]=useState('')
- const selected=cards.filter(c=>!skip.includes(c.id)),pages=pagesOf(selected)
+ const [tables,withTables]=useState(true),[notes,setNotes]=useState<Record<string,string>>({})
+ const selected=cards.filter(c=>!skip.includes(c.id)).map(c=>({...c,items:c.plot&&!tables?[]:c.items,note:notes[c.id]??c.note})),pages=pagesOf(selected)
  const index=Math.min(page,pages.length-1)
  async function download(){
   lock(true);warn('')
@@ -73,9 +74,11 @@ export function CompactExport({cards,period,scope}:{cards:Card[];period:string;s
  return <section className="mc-wrap mc-export">
  <div className="mc-tools"><strong>{selected.length} mục · {pages.length} trang trình chiếu</strong><button className="mc-primary" type="button" disabled={!pages.length||busy} onClick={download}><Download size={16}/>{busy?'Đang tạo…':'Tải PowerPoint theo lựa chọn'}</button></div>
  <p>Giữ cách hiển thị KPI và từng phiếu đã chọn cùng kết luận đã lưu. Danh sách tự chia trang. Các mẫu hiệu suất đã chọn được đưa vào bản xuất. Dùng xuất nâng cao nếu cần ảnh minh chứng.</p>
+ {cards.some(c=>c.plot)&&<label><input type="checkbox" checked={tables} onChange={e=>{withTables(e.target.checked);go(0)}}/>Kèm bảng chi tiết của biểu đồ hiệu suất</label>}
  <details><summary>Chọn mục đưa vào PowerPoint</summary>{cards.map(c=><label key={c.id}><input type="checkbox" disabled={busy} checked={!skip.includes(c.id)} onChange={()=>{set(skip.includes(c.id)?skip.filter(x=>x!==c.id):[...skip,c.id]);go(0)}}/>{c.title}</label>)}</details>
  {pages.length>0&&<><div className="mc-tools"><button type="button" disabled={!index} onClick={()=>go(index-1)}><ChevronLeft size={16}/>Trước</button>Trang {index+1} / {pages.length}<button type="button" disabled={index+1===pages.length} onClick={()=>go(index+1)}>Sau<ChevronRight size={16}/></button></div>
  <div className="mc-grid">{pages[index].map((card,i)=>card.plot?<PlotPreview key={i} card={card}/>:<Panel key={i} card={card}/>)}</div></>}
+ {selected.some(c=>c.region==='performance')&&<details><summary>Kết luận và kiến nghị cho bản xuất hiệu suất</summary>{selected.filter(c=>c.region==='performance').map(c=><div key={c.id}><strong>{c.title}</strong><textarea rows={3} style={{width:'100%',resize:'vertical'}} aria-label={'Nhận xét '+c.title} value={c.note} onChange={e=>setNotes({...notes,[c.id]:e.target.value})}/></div>)}</details>}
  {error&&<p role="alert">{error}</p>}
  </section>
 }
@@ -87,7 +90,7 @@ export function PlotPreview({card}:{card:Card}){
  const min=Math.min(0,...values,threshold??0),max=Math.max(0,...values,threshold??0)
  const y=(n:number)=>255-(n-min)*212/(max-min||1)
  const w=720/values.length
- return <div className="gb-plot"><strong>{card.title}</strong><small>{card.period} · {plot.name}{threshold!=null?' · Định mức '+threshold:''}</small>
+ return <div className="gb-plot"><strong>{card.title}</strong>{card.note&&<p>{card.note}</p>}<small>{card.period} · {plot.name}{threshold!=null?' · Định mức '+threshold:''}</small>
  <svg viewBox="0 0 720 300" role="img" aria-label={card.title}>
  <path d={'M0 '+y(0)+'h720'} stroke="#aebdd4"/>
  {plot.type==='line'&&<polyline fill="none" stroke="#1166cc" strokeWidth={2} points={values.map((n,i)=>[(i+.5)*w,y(n)].join(',')).join(' ')}/>}

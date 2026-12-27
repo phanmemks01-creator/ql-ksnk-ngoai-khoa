@@ -35,10 +35,11 @@ export function pagesOf(cards:Card[]){
   if(c.plot){
    const plot=c.plot
    for(let i=0;i<plot.values.length;i+=31){
-    pages.push([{...c,items:[],note:'',title:c.title+(i?' · tiếp theo':''),plot:{...plot,labels:plot.labels.slice(i,i+31),values:plot.values.slice(i,i+31)}}])
+    pages.push([{...c,items:[],note:!c.items.length&&c.note.length<=114?c.note:'',title:c.title+(i?' · tiếp theo':''),plot:{...plot,labels:plot.labels.slice(i,i+31),values:plot.values.slice(i,i+31)}}])
    }
    free=0
    delete c.plot
+   if(!c.items.length&&c.note.length<=114)continue
   }
   if(c.period)free=0
   const notes=split(c.note.replace(/\s+/g,' '),620)
@@ -94,7 +95,7 @@ export function drawDeck(ppt:Pptx,pages:Card[][],scope:string,period:string){
     const lo=Math.min(0,...values,threshold??0),hi=Math.max(0,...values,threshold??0)
     const Y=(v:number)=>6.40-4.05*(v-lo)/(hi-lo||1)
     const X=(i:number)=>.5+(i+.5)*unit
-    label(name,.42,1.65,8,.32,14,blue,true)
+    label(c.note||name,.42,1.62,8.4,.43,c.note?11:14,blue,true)
     box(.5,Y(0),12.3,.012,'9DB0CA')
     values.forEach((v,i)=>{
      if(type==='bar'){
