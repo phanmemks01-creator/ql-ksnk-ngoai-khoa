@@ -26,7 +26,7 @@ export function StylePicker({card,change}:{card:Card;change:(id:string,v:Layout)
 }
 function Panel({card,save,open,charts,change}:{change?:(id:string,v:Layout)=>void;charts?:boolean;card:Card;save?:Save;open?:(c:Card)=>void}){
  return <article className={card.id==='overview'?'mc-card mc-overview':'mc-card'}><header><h4>{card.title}</h4><b style={{color:'#'+(card.color||'18447F')}}>{card.badge}</b></header>
- <p>{card.summary}</p>
+ <p>{card.period&&<b>{card.period} · </b>}{card.summary}</p>
  {change&&card.rows&&<StylePicker card={card} change={change}/>}
  {card.region==='matrix'&&card.items.some(a=>a.ratio!=null)&&<h5>Tỷ lệ đạt theo khu vực</h5>}
  <div className="mc-lines">
@@ -44,12 +44,18 @@ function Panel({card,save,open,charts,change}:{change?:(id:string,v:Layout)=>voi
  {open&&<button className="mc-go" type="button" onClick={()=>open(card)}>Xem chi tiết <ArrowRight size={14}/></button>}
  </article>
 }
-export function Board({cards,save,open,period,scope,charts,change}:{change?:(id:string,v:Layout)=>void;charts:boolean;cards:Card[];save:Save;open:(c:Card)=>void;period:string;scope:string}){
+export function Board({register,cards,save,open,period,scope,charts,change}:{register:React.ReactNode;change?:(id:string,v:Layout)=>void;charts:boolean;cards:Card[];save:Save;open:(c:Card)=>void;period:string;scope:string}){
  const [empty,expand]=useState(false)
+ const overview=cards.find(c=>c.id==='overview'),tasks=cards.find(c=>c.id==='tasks')
+ const checks=overview?.items.find(x=>x.label==='Phiếu giám sát')
  const visible=cards.filter(c=>empty||!c.empty||c.saved)
  return <section className="mc-wrap">
  <div className="mc-brand"><b>115</b><div><strong>BỆNH VIỆN NGOẠI KHOA 115 NGHỆ AN</strong><small>Khoa Kiểm soát nhiễm khuẩn</small></div><div><strong>{scope}</strong><small>{period}</small></div></div>
- <div className="mc-grid">{visible.map(card=><Panel key={card.id} change={change} card={card} charts={charts} save={save} open={open}/>)}</div>
+ {overview&&<div className="gb-metrics">
+ <button type="button" onClick={()=>open(overview)}><b>Hoàn thành</b><strong>{overview.badge}</strong><small>{overview.summary}</small></button>
+ {tasks&&<button type="button" onClick={()=>open(tasks)}><b>Tiến độ</b><div className="mc-track">{tasks.mix?.map(a=><span key={a.label} style={{flex:a.ratio,background:'#'+a.color}}/>)}</div><small>{tasks.mix?.map(a=>a.detail.split(' · ')[0]+' '+a.label.toLowerCase()).join(' · ')||'Chưa phát sinh'}</small></button>}
+ {checks&&<div><b>Giám sát</b><strong>{checks.detail} phiếu</strong><small>{overview.items.filter(a=>a!==checks).map(a=>a.label+' '+a.detail).join(' · ')}</small></div>}</div>}
+ <div className="mc-grid">{visible.map(card=>card.id==='overview'?<Note key={card.id} card={card} save={save}/>:card.id==='tasks'&&!charts?<article className="mc-card" key={card.id}>{register}<Note card={card} save={save}/><button className="mc-go" type="button" onClick={()=>open(card)}>Xem chi tiết và cập nhật →</button></article>:<Panel key={card.id} change={change} card={card} charts={charts} save={save} open={open}/>)}</div>
  {!visible.length&&<p>Chưa có số liệu cho nội dung đã chọn.</p>}
  {cards.some(c=>c.empty&&!c.saved)&&<button type="button" onClick={()=>expand(!empty)}>{empty?'Ẩn mục trống':'Hiện mục chưa có số liệu'}</button>}
  </section>
@@ -66,10 +72,28 @@ export function CompactExport({cards,period,scope}:{cards:Card[];period:string;s
  }
  return <section className="mc-wrap mc-export">
  <div className="mc-tools"><strong>{selected.length} mục · {pages.length} trang trình chiếu</strong><button className="mc-primary" type="button" disabled={!pages.length||busy} onClick={download}><Download size={16}/>{busy?'Đang tạo…':'Tải PowerPoint theo lựa chọn'}</button></div>
- <p>Giữ cách hiển thị KPI và từng phiếu đã chọn cùng kết luận đã lưu. Danh sách tự chia trang. Dùng xuất nâng cao nếu cần ảnh minh chứng và báo cáo riêng.</p>
+ <p>Giữ cách hiển thị KPI và từng phiếu đã chọn cùng kết luận đã lưu. Danh sách tự chia trang. Các mẫu hiệu suất đã chọn được đưa vào bản xuất. Dùng xuất nâng cao nếu cần ảnh minh chứng.</p>
  <details><summary>Chọn mục đưa vào PowerPoint</summary>{cards.map(c=><label key={c.id}><input type="checkbox" disabled={busy} checked={!skip.includes(c.id)} onChange={()=>{set(skip.includes(c.id)?skip.filter(x=>x!==c.id):[...skip,c.id]);go(0)}}/>{c.title}</label>)}</details>
  {pages.length>0&&<><div className="mc-tools"><button type="button" disabled={!index} onClick={()=>go(index-1)}><ChevronLeft size={16}/>Trước</button>Trang {index+1} / {pages.length}<button type="button" disabled={index+1===pages.length} onClick={()=>go(index+1)}>Sau<ChevronRight size={16}/></button></div>
- <div className="mc-grid">{pages[index].map((card,i)=><Panel key={i} card={card}/>)}</div></>}
+ <div className="mc-grid">{pages[index].map((card,i)=>card.plot?<PlotPreview key={i} card={card}/>:<Panel key={i} card={card}/>)}</div></>}
  {error&&<p role="alert">{error}</p>}
  </section>
+}
+
+export function PlotPreview({card}:{card:Card}){
+ const plot=card.plot
+ if(!plot)return null
+ const {labels,values,threshold}=plot
+ const min=Math.min(0,...values,threshold??0),max=Math.max(0,...values,threshold??0)
+ const y=(n:number)=>255-(n-min)*212/(max-min||1)
+ const w=720/values.length
+ return <div className="gb-plot"><strong>{card.title}</strong><small>{card.period} · {plot.name}{threshold!=null?' · Định mức '+threshold:''}</small>
+ <svg viewBox="0 0 720 300" role="img" aria-label={card.title}>
+ <path d={'M0 '+y(0)+'h720'} stroke="#aebdd4"/>
+ {plot.type==='line'&&<polyline fill="none" stroke="#1166cc" strokeWidth={2} points={values.map((n,i)=>[(i+.5)*w,y(n)].join(',')).join(' ')}/>}
+ {values.map((n,i)=><g key={i}><title>{labels[i]} · {n}</title>
+ {plot.type==='line'?<circle cx={(i+.5)*w} cy={y(n)} r={3} fill="#1166cc"/>:<rect x={(i+.18)*w} y={Math.min(y(n),y(0))} width={w*.64} height={Math.abs(y(n)-y(0))} fill="#1166dd" rx="2"/>}
+ <text textAnchor="middle" x={(i+.5)*w} y={y(n)+(n<0?13:-6)} fontSize={11}>{n}</text>
+ {i%Math.max(1,Math.ceil(values.length/10))===0&&<text x={(i+.5)*w} textAnchor="middle" y={284} fontSize={10}>{labels[i].slice(0,10)}</text>}</g>)}
+ {threshold!=null&&<path d={'M0 '+y(threshold)+'h720'} stroke="#e88319" strokeWidth="2" strokeDasharray="6 4"/>}</svg></div>
 }

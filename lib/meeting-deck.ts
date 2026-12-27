@@ -30,7 +30,17 @@ export function pagesOf(cards:Card[]){
   pages[pages.length-1].push(c)
   free-=size
  }
- for(const c of cards){
+ for(const source of cards){
+  const c={...source}
+  if(c.plot){
+   const plot=c.plot
+   for(let i=0;i<plot.values.length;i+=31){
+    pages.push([{...c,items:[],note:'',title:c.title+(i?' · tiếp theo':''),plot:{...plot,labels:plot.labels.slice(i,i+31),values:plot.values.slice(i,i+31)}}])
+   }
+   free=0
+   delete c.plot
+  }
+  if(c.period)free=0
   const notes=split(c.note.replace(/\s+/g,' '),620)
   const items=c.items.flatMap(item=>{
    const labels=split(item.label,item.ratio==null?180:72),details=split(item.detail,item.ratio==null?108:18)
@@ -47,6 +57,7 @@ export function pagesOf(cards:Card[]){
    put(part)
    index++
   }while(items.length||notes.length)
+  if(c.period)free=0
  }
  return pages
 }
@@ -65,7 +76,7 @@ export function drawDeck(ppt:Pptx,pages:Card[][],scope:string,period:string){
   label('KHOA KIỂM SOÁT NHIỄM KHUẨN',.75,.36,3.6,.2,9,grey)
   label(cards.every(c=>c.region==='matrix')?'GIÁM SÁT CHUYÊN MÔN':'BÁO CÁO GIAO BAN',4.44,.09,4.6,.47,19,navy,true,'center')
   label(scope,9.1,.09,3.96,.25,11,navy,true,'right')
-  label(period+'    ·    '+(p+1)+'/'+pages.length,9.1,.36,3.96,.22,10,grey,false,'right')
+  label((cards[0]?.period||period)+'    ·    '+(p+1)+'/'+pages.length,9.1,.36,3.96,.22,10,grey,false,'right')
   for(const y of [.66,7.43]){box(0,y,4.5,.055,navy);box(4.5,y,2.4,.055,red);box(6.9,y,6.433,.055,'F09D27')}
   // Sections flow vertically. Extra space goes to the content, never to blank columns.
   const spare=Math.max(0,room-cards.reduce((n,c)=>n+height(c),0))
@@ -77,6 +88,30 @@ export function drawDeck(ppt:Pptx,pages:Card[][],scope:string,period:string){
    label(c.badge,11.5,y,1.48,.42,18,c.color||blue,true,'right')
    label(c.summary,.35,y+.43,12.6,.29,12,grey)
    y+=.77
+   if(c.plot){
+    const {labels,values,name,type,threshold}=c.plot
+    const unit=12.3/values.length
+    const lo=Math.min(0,...values,threshold??0),hi=Math.max(0,...values,threshold??0)
+    const Y=(v:number)=>6.40-4.05*(v-lo)/(hi-lo||1)
+    const X=(i:number)=>.5+(i+.5)*unit
+    label(name,.42,1.65,8,.32,14,blue,true)
+    box(.5,Y(0),12.3,.012,'9DB0CA')
+    values.forEach((v,i)=>{
+     if(type==='bar'){
+      if(v!==0)box(X(i)-unit*.32,Math.min(Y(0),Y(v)),unit*.64,Math.abs(Y(0)-Y(v)),'1566D9')
+     }else{
+      if(i)slide.addShape(ppt.ShapeType.line,{x:X(i-1),y:Math.min(Y(v),Y(values[i-1])),w:unit,h:Math.abs(Y(v)-Y(values[i-1])),flipV:Y(v)<Y(values[i-1]),line:{color:'1566D9',width:2}})
+      box(X(i)-.035,Y(v)-.035,.07,.07,'1566D9')
+     }
+     label(v.toLocaleString('vi-VN'),X(i)-unit/2,Y(v)-(v<0?0:.26),unit,.24,11,navy,true,'center')
+     label(labels[i],X(i)-unit/2,6.72,unit,.52,10,grey,false,'center')
+    })
+    if(threshold!=null){
+     for(let i=0;i<61;i++)box(.5+.2*i,Y(threshold),.12,.02,'E18516')
+     label('Định mức: '+threshold,9,1.65,3.7,.32,13,'BA5900',true,'right')
+    }
+    continue
+   }
    if(c.mix?.length){
     let start=.36
     for(const m of c.mix){

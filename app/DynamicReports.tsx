@@ -180,11 +180,13 @@ type Item = Template & {
   origin: string
 }
 export function DynamicPanel({
+  extra,
   data,
   query,
   change,
   generalReady = true,
 }: {
+  extra?: React.ReactNode
   data: Row
   query: string
   change: (packet?: Packet) => void
@@ -250,16 +252,17 @@ export function DynamicPanel({
   const list = teams.filter((d) => !department || d.name === department)
   if (!list.length) return error && !/quyền/i.test(error) ? <p role="status">{error}</p> : null
   return (
-    <section className="dyn panel-card">
+    <section className="dyn panel-card gb-performance">
       <h3>
-        Hiệu suất và báo cáo riêng ·{' '}
-        {Object.values(visibleRecords).filter((r) => r.selected).length} mẫu đã chọn
+        Hiệu suất và báo cáo riêng <span>
+        {Object.values(visibleRecords).filter((r) => r.selected).length} mẫu đã chọn</span>
       </h3>
+      {extra}
       {error || (!list.length ? 'Chưa có bộ phận phù hợp.' : '')}
       {list.map((d) => (
         <div key={d.id}>
-          {!department && (
-            <button
+          {!department && list.length>1 && (
+            <button type="button" className="gb-team" aria-expanded={opened.includes(d.id)}
               onClick={() =>
                 set(
                   opened.includes(d.id)
@@ -271,7 +274,7 @@ export function DynamicPanel({
               {opened.includes(d.id) ? 'Thu gọn' : 'Mở'} · {d.name}
             </button>
           )}
-          {(department || opened.includes(d.id)) && (
+          {(department || list.length===1 || opened.includes(d.id)) && (
             <Group
               key={revisions[d.id] || 0}
               {...{ d, from, to, data, query, records:visibleRecords, update, generalReady }}
@@ -475,7 +478,7 @@ function ProgramView({
   const frameDocument=useMemo(()=>view?.html?reportDocument(view.html,view.packet):undefined,[view])
   return (
     <article className="program-view">
-      <p className="muted">Kỳ báo cáo riêng được điều khiển trong mẫu này, độc lập với bộ lọc chung.</p>
+      <div className="gb-source"><b>{d.name} · {t.name}</b><small>Chọn kỳ trong mẫu này · Độc lập với bộ lọc chung</small></div>
       {busy && <p role="status">Đang tải báo cáo…</p>}
       {!t.direct && (
         <>
@@ -883,7 +886,7 @@ function Trend({ b, color }: { b: Block; color: string }) {
   return (
     <svg
       viewBox="0 0 320 90"
-      style={{ maxWidth: 480, width: '100%' }}
+      style={{ maxWidth: 960, width: '100%' }}
       aria-label={b.title}
     >
       <path d={'M10 ' + y(0) + 'h300'} stroke="#829db2" />
