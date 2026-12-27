@@ -96,11 +96,13 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  const select=(key:string)=>{pick(key);segmentBy('');tab('Danh sách');inspect('')}
  const visible=useMemo(()=>chosen.filter(x=>!segment||dimension(x)===segment).sort((a,b)=>bucket==='Mới giao'?0:(due(a)||'9999').localeCompare(due(b)||'9999')),[chosen,segment,axis,bucket])
  const open=(id:string)=>sample?inspect(sample.find(x=>x.id===id)?.title||''):feed.open(id)
+ const scope115=(key:string)=>!dept&&role==='deputy'&&rights?.[key]?.view==='team'&&managed.length>1?[...new Set(managed)]:[dept]
  const monthly=useQuery({queryKey:[who,'month-checks',month,day,dept],enabled:!sample&&can('checklists')&&can('checklists','history'),queryFn:async({signal})=>{
-  const res=await fetch('/api/modules?module=checklists&checklistMode=headers&department='+encodeURIComponent(dept)+'&from='+month+'&to='+day,{signal,cache:'no-store'})
-  const json=await res.json()
-  if(!res.ok||json.canViewChecklistHistory===false||!Array.isArray(json.rows))throw Error('Chưa lấy được số phiếu trong quyền hiện tại.')
-  return {forms:(json.forms||[]) as Row115[],staff:(json.staff||[]) as Record<string,string>[],rows:(json.rows as Record<string,string>[]).filter(r=>date(r.date)>=month&&date(r.date)<=day),names:(json.departments||[]).filter((v:unknown)=>typeof v==='string') as string[]}
+  const data=await scoped115('checklists',scope115('checklists'),{checklistMode:'headers',from:month,to:day},signal)
+  return {...data,rows:data.rows.filter(r=>date(r.date)>=month&&date(r.date)<=day)}
+
+
+
  }})
 
  const {options}=useTodayOptions()
@@ -128,17 +130,18 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  const moduleKey=extra==='KPI'?'kpi':'plans'
  const weekEnd=shift(monday,6)
  const planQuery=useQuery({queryKey:[who,'focus-plans',day,dept],enabled:!sample&&can('plans'),queryFn:async({signal})=>{
-  const res=await fetch('/api/modules?module=plans&dashboard=1&department='+encodeURIComponent(dept)+'&from='+(monday<month?monday:month)+'&to='+(weekEnd>endMonth?weekEnd:endMonth),{signal,cache:'no-store'})
-  if(!res.ok)throw Error('Chưa lấy được kế hoạch trong quyền hiện tại.')
-  const d=await res.json()
-  if(!Array.isArray(d.rows))throw Error('Thiếu dữ liệu kế hoạch.')
-  return d.rows as Row115[]
+  return (await scoped115('plans',scope115('plans'),{dashboard:'1',from:monday<month?monday:month,to:weekEnd>endMonth?weekEnd:endMonth},signal)).rows
+
+
+
+
  }})
  const planRows=planQuery.data?.filter(r=>(!dept||r.department===dept)&&(!person||(!team&&rights?.plans?.view==='self')||!!feed.names[person]&&String(r.owner||'').split(/[,;|\n]/).some(v=>v.trim().toLocaleLowerCase('vi')===feed.names[person].trim().toLocaleLowerCase('vi'))))
  const overlaps115=(r:Row115,a:string,b:string)=>(!date(r.toDate||r.fromDate)||date(r.toDate||r.fromDate)>=a)&&(!date(r.fromDate)||date(r.fromDate)<=b)
  const currentPlans=planRows?.filter(r=>r.type==='TUẦN'?overlaps115(r,monday,weekEnd):r.type==='THÁNG'&&overlaps115(r,month,endMonth))
  const secondary=useQuery({queryKey:[who,extra,day,dept],enabled:(extra==='Lịch họp'||extra==='KPI')&&!sample&&(extra==='Lịch họp'||can(moduleKey)),queryFn:async({signal})=>{
   const week=extra==='Tuần',meeting=extra==='Lịch họp'
+  if(extra==='KPI')return (await scoped115('kpi',scope115('kpi'),{dashboard:'1',from:month,to:endMonth},signal)).rows
   const f=extra==='Hôm nay'?day:week?monday:month,t=extra==='Hôm nay'?day:week?shift(monday,6):endMonth
   const r=await fetch(meeting?'/api/resources':'/api/modules?module=' +moduleKey+'&dashboard=1&department='+encodeURIComponent(dept)+'&from='+f+'&to='+t+(moduleKey!=='plans'||extra==='Hôm nay'?'':'&type='+encodeURIComponent(week?'TUẦN':'THÁNG')),meeting?{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'upcoming',who})}:{signal,cache:'no-store'})
   if(!r.ok)throw Error('Không lấy được dữ liệu trong quyền hiện tại.')
@@ -154,17 +157,17 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  const reportEnd=to&&to<day?to:day
  const localPeriod=!!from&&from>=month
  const other=useQuery({queryKey:[who,'quality-period',dept,from,reportEnd],enabled:!sample&&!invalid&&!localPeriod&&can('checklists')&&can('checklists','history'),gcTime:60000,queryFn:async({signal})=>{
-  const res=await fetch('/api/modules?module=checklists&checklistMode=headers&department='+encodeURIComponent(dept)+'&from='+from+'&to='+reportEnd,{signal,cache:'no-store'})
-  const json=await res.json()
-  if(!res.ok||json.canViewChecklistHistory===false||!Array.isArray(json.rows))throw Error('Không tải được phiếu trong kỳ.')
-  return json.rows as Row115[]
+  return (await scoped115('checklists',scope115('checklists'),{checklistMode:'headers',from,to:reportEnd},signal)).rows
+
+
+
  }})
  const violations=useQuery({queryKey:[who,'open-violations',day,dept],enabled:showQuality&&can('violations'),queryFn:async({signal})=>{
-  const res=await fetch('/api/modules?module=violations&dashboard=1&to='+day+'&department='+encodeURIComponent(dept),{signal,cache:'no-store'})
-  if(!res.ok)throw Error('Chưa tải được vi phạm.')
-  const data=await res.json()
-  if(!Array.isArray(data.rows))throw Error('Thiếu dữ liệu vi phạm.')
-  return data.rows as Record<string,string>[]
+  return (await scoped115('violations',scope115('violations'),{dashboard:'1',to:day},signal)).rows
+
+
+
+
  }})
  const [analysis,setAnalysis]=useState('')
  useEffect(()=>{
@@ -176,7 +179,8 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  const linked=!person||!!feed.codes?.[person]
  const matches=(r:Record<string,string>)=>(!dept||r.department===dept)&&(!person||linked&&r.staffId===feed.codes[person])
  const checks=monthly.data?.rows.filter(matches)
- const issues=violations.data?.filter(matches)
+ const memberNames=new Map(members.map(m=>[m.id,m.name]))
+ const issues=violations.data?.filter(matches).map((r):Row115=>({...r,person:memberNames.get(r.staffId)||r.person||''}))
  const outstanding=issues?.filter(r=>['Chưa xử lý','Đang xử lý'].includes(r.status))
  const sum=(key:string)=>checks?.reduce((v,r)=>v+(Number(r[key])||0),0)||0
  const canCheck=can('checklists')&&can('checklists','history')
@@ -198,22 +202,23 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <div className="hub-line"><h3>Giám sát và vi phạm chuyên môn</h3><small>{invalid?'Kỳ chưa hợp lệ':reportLabel} · {person?'Theo người được đánh giá':dept||scopeName}</small></div>
  {!linked?<p>Chưa liên kết mã nhân viên để đối chiếu số liệu.</p>:<>
  {invalid?<p>Vui lòng chọn lại ngày báo cáo.</p>:error115?<p role="alert">Chưa tải được dữ liệu trong kỳ. <button onClick={()=>{if(canCheck)void (localPeriod?monthly:other).refetch();if(can('violations'))void violations.refetch()}}>Thử lại</button></p>:busy115?<p>Đang tải số liệu theo tổ…</p>:<>
- <div className="hub-line"><strong>{canCheck&&('Tổng '+reportChecks?.length+' phiếu ')}{can('violations')&&(' · '+reportIssues?.length+' vi phạm')}</strong><small>Theo ngày giám sát và ngày vi phạm</small></div>
+ <Quick115 backlog={outstanding||[]} key={reportLabel+dept+person} rows={reportChecks||[]} issues={reportIssues||[]} showChecks={canCheck} showIssues={can('violations')}/>
  <QualityBars115 key={reportLabel+dept+person} rows={reportChecks||[]} issues={reportIssues||[]} names={names115} period={reportLabel} showChecks={canCheck} showIssues={can('violations')}/>
  </>}
- {options.alerts&&<><small>Chỉ tiêu và thống kê tháng hiện tại · {fmt(month)} – {fmt(day)}</small>
+ {options.alerts&&<details className="extra115"><summary>Chỉ tiêu phiếu và thống kê bổ sung · Tháng hiện tại · {fmt(month)} – {fmt(day)}</summary>
  <div className="flowMetrics">
  {canCheck&&<><button onClick={()=>setAnalysis(analysis==='checks'?'':'checks')}>Phiếu giám sát · tháng<b>{checks?.length??'—'}</b></button>
  <button onClick={()=>setAnalysis(analysis==='today'?'':'today')}>Phiếu hôm nay<b>{checks?.filter(r=>date(r.date)===day).length??'—'}</b></button>
  <button onClick={()=>setAnalysis(analysis==='checks'?'':'checks')}>Tỷ lệ tiêu chí đạt<b>{sum('applied')?(sum('pass')*100/sum('applied')).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':'—'}</b></button>
- <button onClick={()=>setAnalysis(analysis==='checks'?'':'checks')}>Tiêu chí chưa đạt<b>{checks?sum('fail'):'—'}</b></button></>}
+ <button onClick={()=>setAnalysis(analysis==='faults'?'':'faults')}>Tiêu chí chưa đạt<b>{checks?sum('fail'):'—'}</b></button></>}
  {can('violations')&&<><button onClick={()=>setAnalysis(analysis==='issues'?'':'issues')}>Vi phạm tháng này<b>{issues?.filter(r=>date(r.date)>=month&&date(r.date)<=day).length??'—'}</b></button>
  <button onClick={()=>setAnalysis(analysis==='open'?'':'open')}>Còn tồn mọi kỳ<b>{outstanding?.length??'—'}</b></button></>}
  </div>
  {monthly.isError&&<p role="alert">{monthly.error.message}</p>}{violations.isError&&<p role="alert">{violations.error.message}</p>}
- {canCheck&&checks&&['checks','today'].includes(analysis)&&(!person&&['hospital','team'].includes(rights?.checklists?.history||'')?<Goals115 key={analysis+dept+who} forms={monthly.data?.forms||[]} rows={checks} day={day} dept={dept} personal={false} initialCycle={analysis==='today'?'Ngày':'Tháng'}/>:<MonthlyBreakdown key={analysis+dept+person} period={analysis==='today'?'Hôm nay':'Tháng này'} kind="Giám sát" rows={analysis==='today'?checks.filter(r=>date(r.date)===day):checks}/>)}
- {can('violations')&&issues&&['issues','open'].includes(analysis)&&<MonthlyBreakdown key={analysis+dept+person} period={analysis==='open'?'Tồn mọi kỳ':'Tháng này'} kind="Vi phạm" rows={analysis==='open'?outstanding||[]:issues.filter(r=>date(r.date)>=month&&date(r.date)<=day)}/>}
- </>}
+ {canCheck&&checks&&analysis==='faults'&&<Records115 items={checks.filter(r=>Number(r.fail)>0)} checks/>}
+ {canCheck&&checks&&['checks','today'].includes(analysis)&&(!person&&['hospital','team'].includes(rights?.checklists?.history||'')?<Goals115 scopes={scope115('checklists')} key={analysis+dept+who} forms={monthly.data?.forms||[]} rows={checks} day={day} dept={dept} personal={false} initialCycle={analysis==='today'?'Ngày':'Tháng'}/>:<MonthlyBreakdown key={analysis+dept+person} period={analysis==='today'?'Hôm nay':'Tháng này'} kind="Giám sát" rows={analysis==='today'?checks.filter(r=>date(r.date)===day):checks}/>)}
+ {can('violations')&&issues&&['issues','open'].includes(analysis)&&<><Records115 checks={false} key={analysis} items={analysis==='open'?outstanding||[]:issues.filter(r=>date(r.date)>=month&&date(r.date)<=day)}/><MonthlyBreakdown key={analysis+dept+person} period={analysis==='open'?'Tồn mọi kỳ':'Tháng này'} kind="Vi phạm" rows={analysis==='open'?outstanding||[]:issues.filter(r=>date(r.date)>=month&&date(r.date)<=day)}/></>}
+ </details>}
  </>}
  <div className="hub-tools">{canCheck&&<button onClick={()=>onOpen('checklists')}>Bảng kiểm giám sát ↗</button>}{can('violations')&&<button onClick={()=>onOpen('violations')}>Lỗi đột xuất / Vi phạm ↗</button>}{analysis&&<button onClick={()=>setAnalysis('')}>Thu gọn</button>}</div>
  </section>)
@@ -239,18 +244,26 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  <select aria-label="Người thực hiện" value={person} onChange={e=>{employee(e.target.value);if(e.target.value===who)unit('');select('')}}><option value={who}>Cá nhân tôi</option>{team&&<option value="">{dept?'Toàn tổ':scopeName}</option>}{team&&roster.map(id=><option key={id} value={id}>{feed.names[id]||'Nhân viên'}</option>)}</select>
  {!sample&&<TodayOptions/>}
 </div>
+<div className="hub-line"><h3>Kỳ báo cáo</h3>
+ <div className="hub-tools">
+ <select aria-label="Thời gian" value={period} onChange={e=>{range(e.target.value);setAnalysis('');select('')}}>{['Hôm nay','Tuần này','Tháng này','Khoảng ngày','Tất cả'].map(k=><option key={k}>{k}</option>)}</select>
+ {period==='Khoảng ngày'&&custom.map((v,i)=><input type="date" aria-label={i?'Đến ngày':'Từ ngày'} key={i} value={v} onChange={e=>{dates(custom.map((a,j)=>j===i?e.target.value:a));select('')}}/>)}
+ <select aria-label="Trạng thái" value={status} onChange={e=>{filter(e.target.value);select('')}}><option value="">Mọi trạng thái</option>{groups.slice(1,4).map(k=><option key={k}>{k}</option>)}</select>
+</div></div>
+{!invalid&&(<div className="hub-cards">{groups.slice(0,4).map(tile)}</div>)}
 {!sample&&<Focus115 key={who+dept+person} day={day} plans={currentPlans} reminders={reminders} canRemind={can('reminders')} canPlan={can('plans')} scope={person?feed.names[person]||'cá nhân':dept||scopeName} failed={planQuery.isError} retry={()=>void planQuery.refetch()} open={open} go={()=>onOpen('plans')}/>}
 {team&&<><h3>Cần xử lý · {fmt(day)}</h3><div className="hub-cards flowFive">{actions.map(tile)}</div></>}
- {!sample&&(options.work||options.meetings)&&<div className="personal115">
- {options.work&&<section><h3>{person===who?'Việc của tôi hôm nay':person?'Việc hôm nay · '+feed.names[person]:'Việc hôm nay · '+(dept||scopeName)} <b>{myToday.length}</b></h3>
- <small>Quá hạn, đến hạn, mới giao hoặc đang thực hiện trong ngày</small>
- {myToday.slice(0,5).map(x=><button key={x.id} onClick={()=>open(x.id)}><span>{x.title}<small>{[team&&!person?x.dept:'',team&&!person?x.performers?.map(id=>feed.names[id]).filter(Boolean).join(', '):'',fmt(due(x))].filter(Boolean).join(' · ')}</small></span><em data-done={ended(x)}>{x.status||'Mới'}</em></button>)}
- {myToday.length>5&&<button onClick={()=>{select('Việc cần làm');reveal()}}>Xem tất cả {myToday.length} việc →</button>}{!myToday.length&&<p>Chưa có việc hôm nay.</p>}</section>}
- {options.meetings&&<section><h3>Họp hôm nay <b>{meetings.data?.length??'—'}</b></h3><small>{fmt(day)} · Giờ Việt Nam</small>
- {meetings.isError?<p>Chưa tải được lịch họp.</p>:meetings.isPending?<p>Đang tải lịch họp…</p>:!meetings.data.length?<p>Không có cuộc họp hôm nay.</p>:meetings.data.slice(0,5).map((m,i)=><a href="/ngoai-khoa?work=meeting" key={i}><time>{new Date(m.starts).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'})}</time>{m.title}</a>)}
- <a href="/ngoai-khoa?work=meeting">Mở lịch họp →</a></section>}</div>}
+
+
+
+
+
+
+
+
 {!team&&<div className="hub-cards flowFive">{actions.map(tile)}</div>}
  <div className="hub-tools">{['Chưa đặt hạn','Mới giao'].map(g=><button key={g} aria-pressed={bucket===g} onClick={()=>{select(g);reveal()}}>{g==='Mới giao'?'Mới giao · 7 ngày':g==='Nhắc việc'?'Nhắc việc của tôi đến hôm nay':g} <b>{sets[g].length}</b></button>)}</div>
+{quality}
 {bucket&&<>
  <div className="hub-panel" ref={listing} style={{scrollMarginTop:90}}><div className="hub-line"><h3><ListChecks size={18}/> {label(bucket)} · {visible.length}</h3><button className="flowClose" onClick={()=>select('')}>Đóng ×</button>
  <div className="hub-tools">{['Danh sách','Bảng','Kanban','Lịch','Tiến độ'].map(k=><button key={k} aria-pressed={view===k} onClick={()=>tab(k)}>{k}</button>)}</div></div>
@@ -259,16 +272,23 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  {!visible.length?<p>Không có công việc trong nhóm này.</p>:view==='Lịch'?<><Calendar start={due(visible.find(x=>due(x))||visible[0])||day} events={visible.filter(due).map(x=>({id:x.id,title:x.title,date:due(x)}))} open={open}/><p>{visible.filter(x=>!due(x)).length} việc chưa đặt hạn</p></>:view==='Kanban'||view==='Tiến độ'?<div className={view==='Kanban'?'hub-board':'hub-progress'}>{groups.slice(1,4).map(g=>{const items=visible.filter(x=>phase(x)===g);return <div key={g}><strong>{g} · {items.length}</strong><progress value={items.length} max={visible.length}/>{items.map(x=><button key={x.id} onClick={()=>open(x.id)}>{x.title}<small>{fmt(due(x))}</small></button>)}</div>})}</div>:<TaskRows key={bucket+view+segment+period+dept+person+status+from+to} rows={visible} open={open} grid={view==='Bảng'}/>}
  </div>
 </>}
-<div className="hub-line"><h3>Kỳ báo cáo</h3>
- <div className="hub-tools">
- <select aria-label="Thời gian" value={period} onChange={e=>{range(e.target.value);setAnalysis('');select('')}}>{['Hôm nay','Tuần này','Tháng này','Khoảng ngày','Tất cả'].map(k=><option key={k}>{k}</option>)}</select>
- {period==='Khoảng ngày'&&custom.map((v,i)=><input type="date" aria-label={i?'Đến ngày':'Từ ngày'} key={i} value={v} onChange={e=>{dates(custom.map((a,j)=>j===i?e.target.value:a));select('')}}/>)}
- <select aria-label="Trạng thái" value={status} onChange={e=>{filter(e.target.value);select('')}}><option value="">Mọi trạng thái</option>{groups.slice(1,4).map(k=><option key={k}>{k}</option>)}</select>
-</div></div>
-{quality}
+ {!sample&&(options.work||options.meetings)&&<div className="personal115">
+ {options.work&&<section><h3>{person===who?'Việc của tôi hôm nay':person?'Việc hôm nay · '+feed.names[person]:'Việc hôm nay · '+(dept||scopeName)} <b>{myToday.length}</b></h3>
+ <small>Quá hạn, đến hạn, mới giao hoặc đang thực hiện trong ngày</small>
+ {myToday.slice(0,5).map(x=><button key={x.id} onClick={()=>open(x.id)}><span>{x.title}<small>{[team&&!person?x.dept:'',team&&!person?x.performers?.map(id=>feed.names[id]).filter(Boolean).join(', '):'',fmt(due(x))].filter(Boolean).join(' · ')}</small></span><em data-done={ended(x)}>{x.status||'Mới'}</em></button>)}
+ {myToday.length>5&&<button onClick={()=>{select('Việc cần làm');reveal()}}>Xem tất cả {myToday.length} việc →</button>}{!myToday.length&&<p>Chưa có việc hôm nay.</p>}</section>}
+ {options.meetings&&<section><h3>Họp hôm nay <b>{meetings.data?.length??'—'}</b></h3><small>{fmt(day)} · Giờ Việt Nam</small>
+ {meetings.isError?<p>Chưa tải được lịch họp.</p>:meetings.isPending?<p>Đang tải lịch họp…</p>:!meetings.data.length?<p>Không có cuộc họp hôm nay.</p>:meetings.data.slice(0,5).map((m,i)=><a href="/ngoai-khoa?work=meeting" key={i}><time>{new Date(m.starts).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'})}</time>{m.title}</a>)}
+ <a href="/ngoai-khoa?work=meeting">Mở lịch họp →</a></section>}</div>}
+
+
+
+
+
+
  <h3>Tiến độ công việc</h3>
  <small>{invalid?'Vui lòng chọn lại khoảng ngày.':from?'Theo hạn hoàn thành từ '+fmt(from)+' đến '+fmt(to):'Toàn bộ thời gian, gồm việc chưa đặt hạn'}</small>
-{!invalid&&<><div className="hub-cards">{groups.slice(0,4).map(tile)}</div>
+{!invalid&&<>
  <div className="insights-grid">
  <section className="hub-panel">
   <h3><ChartColumn size={18}/> Cơ cấu công việc</h3>
@@ -298,7 +318,7 @@ function Panel({manager,onOpen,sample,alerts}:Props){
  {!can('plans')?<p>Chưa có quyền xem kế hoạch.</p>:query.isPending?<p>Đang tải kế hoạch…</p>:query.isError?<p>{query.error.message}</p>:!result.length?<p>Không có kế hoạch trong ngày.</p>:result.map((r,i)=><p key={i}><b>{r.content}</b> · {r.owner} · {r.status} · {fmt(r.toDate)}</p>)}</details></>}
  {extra&&extra!=='Hôm nay'&&(query.isPending?<p>Đang tải…</p>:query.isError?<p role="alert">{query.error.message}</p>:<>
  {extra==='Lịch họp'?<a href="/ngoai-khoa?work=meeting">Mở lịch họp · {result.length} cuộc sắp tới</a>:<button onClick={()=>onOpen(moduleKey)}>{extra==='KPI'?(personal?(feed.names[person]||'Cá nhân')+' · '+personal.total+' điểm · '+personal.ranking:'KPI trong phạm vi được xem'):'Hoàn thành '+result.filter(x=>isWorkEnded(x.status||'')).length+'/'+result.length} ↗</button>}
- {moduleKey==='plans'&&extra!=='Lịch họp'&&<Meter115 label={'Kế hoạch '+extra.toLowerCase()} n={result.filter(x=>isWorkEnded(x.status||'')).length} total={result.length} doing={result.filter(x=>!isWorkEnded(x.status||'')&&/đang/i.test(x.status)).length} late={result.filter(x=>!isWorkEnded(x.status||'')&&!!date(x.toDate)&&date(x.toDate)<day).length}/>}{moduleKey!=='plans'?<MonthlyBreakdown kind={extra} key={extra} rows={result}/>:result.map((r,i)=><p key={i}>{extra==='Lịch họp'?new Date(r.starts).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' · '+r.title:r.content+' · '+r.status}</p>)}</>)}</div>}
+ {moduleKey==='plans'&&extra!=='Lịch họp'&&<Meter115 label={'Kế hoạch '+extra.toLowerCase()} n={result.filter(x=>isWorkEnded(x.status||'')).length} total={result.length} doing={result.filter(x=>!isWorkEnded(x.status||'')&&/đang/i.test(x.status)).length} late={result.filter(x=>!isWorkEnded(x.status||'')&&!!date(x.toDate)&&date(x.toDate)<day).length}/>}{moduleKey!=='plans'?<KpiOverview115 rows={result}/>:result.map((r,i)=><p key={i}>{extra==='Lịch họp'?new Date(r.starts).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' · '+r.title:r.content+' · '+r.status}</p>)}</>)}</div>}
 
  {!sample&&<HomeWorkInbox/>}
  {!sample&&team&&can('reports')&&<DynamicPanel key={who+'-'+day+'-'+dept} data={{homeOnly:true,checks:monthly.data?.rows,staff:monthly.data?.staff,todayOptions:options,filters:{department:dept,from:month,to:day}}} query={'module=reports&from='+month+'&to='+day+'&department='+encodeURIComponent(dept)} change={()=>{}}/>}
@@ -332,14 +352,14 @@ function Meter115({label,n,total,late,doing,click,compare=false}:{label:string;n
  {work&&<small>Đang làm {doing} · Chưa làm {total-n-doing}</small>}</>
  return click?<button type="button" className="vrow" onClick={click}>{body}</button>:<div className="vrow">{body}</div>
 }
-function Goals115({forms,rows,day,dept,personal,initialCycle}:{forms:Row115[];rows:Row115[];day:string;dept:string;personal:boolean;initialCycle:string}){
+function Goals115({scopes,forms,rows,day,dept,personal,initialCycle}:{scopes:string[];forms:Row115[];rows:Row115[];day:string;dept:string;personal:boolean;initialCycle:string}){
  const [cycle,set]=useState(initialCycle),[compare,toggle]=useState(false)
  const [start,end]=bounds115(day,cycle)
  const more=useQuery({queryKey:['goal115',day,dept,cycle],enabled:start<day.slice(0,7)+'-01',gcTime:0,queryFn:async({signal})=>{
- const r=await fetch('/api/modules?module=checklists&checklistMode=headers&department='+encodeURIComponent(dept)+'&from='+start+'&to='+day,{signal,cache:'no-store'})
- const data=await r.json()
- if(!r.ok||data.canViewChecklistHistory===false||!Array.isArray(data.rows))throw Error('Không tải được kỳ này')
- return data.rows as Row115[]
+ return (await scoped115('checklists',scopes,{checklistMode:'headers',from:start,to:day},signal)).rows
+
+
+
  }})
  const source=more.isEnabled?more.data:rows
  if(!source)return <p>{more.isError?'Không tải được phiếu. ':'Đang tải…'}<button onClick={()=>set('Tháng')}>Về tháng này</button></p>
@@ -392,6 +412,7 @@ function QualityBars115({rows,issues,names,period,showChecks,showIssues}:{rows:R
  names.filter(Boolean).forEach(group)
  if(showChecks)rows.forEach(r=>group(r.department).checks.push(r))
  if(showIssues)issues.forEach(r=>group(r.department).errors.push(r))
+ const [expanded,setExpanded]=useState('')
  const pct=(v:number)=>v.toLocaleString('vi-VN',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'
  return <div className="q115">
  <style>{`
@@ -416,14 +437,14 @@ function QualityBars115({rows,issues,names,period,showChecks,showIssues}:{rows:R
  const {passed,failed,unknown,rate,criteria,applied}=summarizeQuality115(checks)
  const color=rate===null?'#8796a6':rate>=90?'#198450':rate>=80?'#cc8308':'#bd3b2a'
  const pending=errors.filter(x=>['Chưa xử lý','Đang xử lý'].includes(x.status)).length
- return <details key={name}><summary>
- <span className="qname">{name} {showChecks&&<em>(n={checks.length})</em>} {unknown>0&&<small> · {unknown} chưa xếp loại</small>} {showIssues&&<span className={pending?'qalert':''}><small> · {errors.length} vi phạm{pending?' · '+pending+' còn tồn':''}</small></span>}
+ return <details key={name} open={expanded===name}><summary onClick={e=>{e.preventDefault();setExpanded(expanded===name?'':name)}}>
+ <span className="qname">{name} {showChecks&&<em>(n={checks.length})</em>} {failed>0&&<span className="qalert">{failed} dưới C</span>} {unknown>0&&<small> · {unknown} chưa xếp loại</small>} {showIssues&&<span className={pending?'qalert':''}><small> · {errors.length} vi phạm{pending?' · '+pending+' còn tồn':''}</small></span>}
  {showChecks&&<span className="qtrack"><i style={{width:(rate??0)+'%',background:color}}/></span>}</span>
  <span className="qrate" style={{color}}>{showChecks?(rate===null?'—':pct(rate)):pending+' tồn'}</span></summary>
- <div className="qdetail">{showChecks&&<><strong>{passed} đạt · {failed} chưa đạt · {unknown} chưa xếp loại</strong><p>Tiêu chí đạt {criteria}/{applied} · {applied?pct(100*criteria/applied):'—'}</p>{!!checks.length&&<MonthlyBreakdown kind="Giám sát" rows={checks} period={period}/>}</>}
- {showIssues&&errors.length>0&&<MonthlyBreakdown kind="Vi phạm" rows={errors} period={period}/>}</div></details>
+ {expanded===name&&<div className="qdetail">{showChecks&&<><strong>{passed} đạt · {failed} chưa đạt · {unknown} chưa xếp loại</strong><p>Tiêu chí đạt {criteria}/{applied} · {applied?pct(100*criteria/applied):'—'}</p>{checks.length>0&&<Records115 items={checks} checks/>}</>}
+ {showIssues&&errors.length>0&&<><h4>Vi phạm trong kỳ</h4><Records115 items={errors} checks={false}/><MonthlyBreakdown kind="Vi phạm" rows={errors} period={period}/></>}</div>}</details>
  })}
- {showChecks&&<div className="qnote">n là tổng phiếu. Tỷ lệ đạt = số phiếu từ mức C trở lên / số phiếu đã xếp loại. Màu đỏ dưới 80% · Vàng 80–dưới 90% · Xanh từ 90% · Xám khi chưa có phiếu xếp loại. Bấm tên tổ để xem chi tiết.</div>}
+ {showChecks&&<div className="qnote">n là tổng phiếu. Một phiếu đạt vẫn có thể có tiêu chí lỗi. Tỷ lệ đạt = số phiếu từ mức C trở lên / số phiếu đã xếp loại. Màu đỏ dưới 80% · Vàng 80–dưới 90% · Xanh từ 90% · Xám khi chưa có phiếu xếp loại. Bấm tên tổ để xem chi tiết.</div>}
  </div>
 }
 
@@ -468,4 +489,92 @@ function Focus115({day,plans,reminders,canRemind,canPlan,scope,failed,retry,open
  {selected.list.filter(x=>!x.done).sort((a,b)=>(a.end||'9999').localeCompare(b.end||'9999')).map((x,i)=><p key={i}><strong style={{color:x.end&&x.end<day?'#c43c38':undefined}}>{fmt(x.end)}</strong> · {x.id?<button onClick={()=>open(x.id)}>{x.title}</button>:x.title} {x.who&&' · '+x.who}</p>)}
  {!!selected.i&&<button className="flowClose" onClick={go}>Mở Kế hoạch ↗</button>}</div>}
  </section>
+}
+
+function openIssue115(r:Row115){return ['Chưa xử lý','Đang xử lý'].includes(r.status)}
+function isBad115(r:Row115){
+ const code=String(r.result||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d').trim()
+ return code==='khong dat'||code==='kem'
+}
+function Criteria115({row}:{row:Row115}){
+ const query=useQuery({queryKey:['criteria115',row.department,row.id,row.row_no,row.date],gcTime:60000,queryFn:async({signal})=>{
+  const params=new URLSearchParams({module:'checklists',department:row.department||'',from:date(row.date),to:date(row.date),checklistRow:String(row.row_no)})
+  const response=await fetch('/api/modules?'+params,{signal,cache:'no-store'})
+  if(!response.ok)throw Error()
+  const d=await response.json()
+  if(!row.id||!row.row_no||!d.canViewChecklistHistory||!Array.isArray(d.details)||!Array.isArray(d.rows))throw Error()
+  const headers=d.rows.filter((x:Row115)=>x.id===row.id)
+  if(headers.length!==1||String(headers[0].row_no)!==String(row.row_no)||headers[0].staffId!==row.staffId||headers[0].department!==row.department)throw Error()
+  return (d.details as Row115[]).filter(x=>x.formId===row.id&&isBad115(x)).sort((a,b)=>Number(a.order)-Number(b.order))
+ }})
+ if(query.isPending)return <p role="status">Đang tải tiêu chí…</p>
+ if(query.isError)return <p role="alert">Chưa đối chiếu được phiếu này. <button onClick={()=>query.refetch()}>Thử lại</button></p>
+ return <>{query.data.length!==Number(row.fail)&&<p role="alert">Tìm thấy {query.data.length}/{row.fail} tiêu chí lỗi. Kiểm tra lại phiếu gốc.</p>}
+ {query.data.map((x,i)=><article key={i}><b>{x.order||i+1}. {x.content||x.criterionId} · {x.result}</b>
+ {x.detail&&<div>{x.detail}</div>}<div>{x.note||'Chưa có ghi chú lỗi'}</div></article>)}</>
+}
+function Records115({items,checks}:{items:Row115[];checks:boolean}){
+ const [limit,more]=useState(8),[id,select]=useState('')
+ const list=[...items].sort((a,b)=>Number(!checks&&openIssue115(b))-Number(!checks&&openIssue115(a))||date(b.date).localeCompare(date(a.date)))
+ return <div className="records115">
+ {!list.length&&<p>Không có mục trong nhóm này.</p>}
+ {list.slice(0,limit).map((r,i)=>{
+ const key=String(r.row_no||i)+'-'+r.id
+ const line=<><strong>{checks?r.formName||r.formCode||'Phiếu giám sát':r.errorName||r.errorId||'Vi phạm'}</strong>
+ <div>{[fmt(date(r.date)),r.department,r.person||r.staffId,checks?r.supervisor&&'Giám sát bởi '+r.supervisor:r.level].filter(Boolean).join(' · ')}</div>
+ <b style={{color:(checks?Number(r.fail)>0:openIssue115(r))?'#c23e30':'#24765f'}}>{checks?[r.percentRank,Number(r.fail||0)+' tiêu chí lỗi',Number(r.fail)>0?(id===key?'Thu gọn ▴':'Xem lỗi ▾'):''].filter(Boolean).join(' · '):r.status}</b></>
+ return <div key={key}>{checks&&Number(r.fail)>0?<button type="button" aria-expanded={id===key} onClick={()=>select(id===key?'':key)}>{line}</button>:line}
+ {r.note&&<div>{r.note}</div>}{checks&&id===key&&Number(r.fail)>0&&<Criteria115 row={r}/>}</div>
+ })}
+ {limit<list.length&&<button className="flowClose" onClick={()=>more(limit+8)}>Xem thêm · còn {list.length-limit}</button>}</div>
+}
+function Quick115({rows,issues,showChecks,showIssues,backlog}:{backlog:Row115[];rows:Row115[];issues:Row115[];showChecks:boolean;showIssues:boolean}){
+ const [selected,choose]=useState('')
+ const failed=rows.filter(r=>summarizeQuality115([r]).failed)
+ const faults=rows.filter(r=>Number(r.fail)>0)
+ const pending=issues.filter(openIssue115)
+ const cards=[
+ {title:'Phiếu giám sát',list:rows,checks:true,caption:summarizeQuality115(rows).passed+' đạt · '+summarizeQuality115(rows).unknown+' chưa xếp loại',ink:'#2266bd'},
+ {title:'Phiếu dưới mức C',list:failed,checks:true,caption:'Theo xếp loại của mẫu',ink:'#b83430'},
+ {title:'Phiếu có lỗi',list:faults,checks:true,caption:faults.reduce((n,r)=>n+Number(r.fail),0)+' tiêu chí chưa đạt',ink:'#b56806'},
+ {title:'Lỗi vi phạm',list:issues,checks:false,caption:'Tất cả trạng thái',ink:'#2266bd'},
+ {title:'Vi phạm còn tồn',list:pending,checks:false,caption:'Chưa hoặc đang xử lý',ink:'#b83430'},
+ {title:'Tồn mọi kỳ',list:backlog,checks:false,caption:'Gồm cả kỳ trước',ink:'#b83430'}
+ ].filter(c=>c.checks?showChecks:showIssues)
+ const current=cards.find(c=>c.title===selected)
+ return <><style>{`
+ .nk-board .quick115{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));gap:9px;margin:12px 0}
+ .nk-board .quick115 button{display:grid!important;gap:5px;align-content:start;border:1px solid #95aec64a!important;border-left:4px solid var(--ink)!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;color:inherit!important;border-radius:12px!important;text-align:left!important;white-space:normal!important;padding:12px!important;cursor:pointer}
+ .quick115 b{font-size:24px;color:var(--ink)}.quick115 button[aria-expanded=true]{outline:2px solid var(--ink)}
+ .records115{max-height:380px;overflow:auto;overflow-wrap:anywhere}
+ .records115>div{border-bottom:1px solid #96aac144;padding:10px 0;font-size:14px;line-height:1.6}
+ .nk-board .records115>div>button{background:none!important;text-align:left!important;white-space:normal!important;border:none!important;color:inherit!important;padding:0!important;width:100%;cursor:pointer}
+ .records115 article{padding:9px 12px;margin:5px 0;background:#ef8c3714;border-left:3px solid #ed9840}
+ .quickDetail115{padding:12px;border:1px solid #97b5d455;border-radius:12px}
+ @media(max-width:620px){.nk-board .quick115{grid-template-columns:repeat(2,minmax(0,1fr))}.quick115 button:last-child:nth-child(odd){grid-column:1/-1}}
+ `}</style>
+ <div className="quick115">{cards.map(c=><button type="button" key={c.title} style={{'--ink':c.list.length?c.ink:'#64748b'} as React.CSSProperties} aria-expanded={selected===c.title} onClick={()=>choose(selected===c.title?'':c.title)}><strong>{c.title} ▾</strong><b>{c.list.length}</b><small>{c.caption}</small></button>)}</div>
+ {current&&<div className="quickDetail115"><div className="hub-line"><strong>{selected} · {current.list.length}</strong><button className="flowClose" onClick={()=>choose('')}>Đóng ×</button></div><Records115 key={selected} items={current.list} checks={current.checks}/></div>}</>
+}
+
+async function scoped115(module:string,scope:string[],params:Record<string,string>,signal:AbortSignal){
+ const pages=await Promise.all(scope.map(async department=>{
+  const url=new URLSearchParams({module,...params,department})
+  const res=await fetch('/api/modules?'+url,{signal,cache:'no-store'})
+  if(!res.ok)throw Error('Không tải được dữ liệu trong phạm vi tài khoản.')
+  const data=await res.json()
+  if(!Array.isArray(data.rows)||module==='checklists'&&data.canViewChecklistHistory===false)throw Error('Không có dữ liệu hợp lệ trong quyền hiện tại.')
+  return data as {rows:Row115[];forms?:Row115[];staff?:Row115[];departments?:string[]}
+ }))
+ return {rows:pages.flatMap(x=>x.rows),forms:pages.flatMap(x=>x.forms||[]),staff:pages.flatMap(x=>x.staff||[]),names:[...new Set(pages.flatMap(x=>x.departments||[]))]}
+}
+
+function KpiOverview115({rows}:{rows:Row115[]}){
+ const tones:Record<string,string>={'XUẤT SẮC':'#2563eb','TỐT':'#15925b','KHÁ':'#0786a3','TRUNG BÌNH':'#cb8109','CHƯA ĐẠT':'#c83a33'}
+ return <div className="vgrid">{!rows.length&&<p>Chưa có KPI tháng này.</p>}{rows.map((r,i)=>{
+ const points=Number(r.total)||0,color=tones[String(r.ranking||'').trim().toUpperCase()]||'#3b74b7'
+ return <details key={r.staffId||i}><summary className="vrow" style={{cursor:'pointer'}}><span className="vline"><strong>{r.name||r.staffId}</strong><b style={{color}}>{points.toLocaleString('vi-VN')} điểm</b></span>
+ <span className="vtrack"><i style={{width:Math.min(100,Math.max(0,points))+'%',background:color}}/></span><small>{r.department} · {r.ranking||'Chưa xếp loại'}</small></summary>
+ <p>Giao việc {r.taskScore??'—'} · Giám sát {r.checklistScore??'—'} · Vi phạm {r.violationScore??'—'}</p></details>
+ })}</div>
 }
