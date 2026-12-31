@@ -20,9 +20,12 @@ import {effectiveSupabaseUrl} from '../../../lib/supabase'
 export async function POST(req:Request){
  const a=await actor(),key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
  const error=(msg:string)=>Response.json({error:msg},{status:400})
- if(!a||a.pending_login||!key||process.env.KSNK_AUTH_LINKS!=='enabled')return error('Chưa hỗ trợ tài khoản này.')
+ if(!a||a.pending_login||process.env.KSNK_AUTH_LINKS!=='enabled')return error('Chưa hỗ trợ tài khoản này.')
  const {password,email,secret,mode}=await req.json()
+ if(!['register','link','unlink'].includes(mode))return error('Thao tác không hợp lệ.')
  const server=db()
+ const ready=await server.from('nk_identity').select('uid,person').limit(0)
+ if(ready.error)return error('Chưa có bảng liên kết email. Vui lòng báo quản trị viên.')
  const throttle=await server.rpc('cx_attempt',{k:'link/'+a.id+'/'+Math.floor(Date.now()/60000)})
  if(throttle.error||!throttle.data||throttle.data>5)return error('Vui lòng thử lại sau một phút.')
  const account=await server.from('cx_people').select('credential').eq('id',a.id).eq('version',a.version).eq('active',true).single()
@@ -34,12 +37,12 @@ export async function POST(req:Request){
   return Response.json({ok:true})
  }
  if(typeof email!=='string'||!email.includes('@')||email.length>254||typeof secret!=='string'||!secret||Buffer.byteLength(secret)>72)return error('Kiểm tra email và mật khẩu Supabase.')
- const auth=createClient(effectiveSupabaseUrl(),key,{auth:{detectSessionInUrl:false,persistSession:false,autoRefreshToken:false}})
+ const auth=key?createClient(effectiveSupabaseUrl(),key,{auth:{detectSessionInUrl:false,persistSession:false,autoRefreshToken:false}}):db()
  if(mode==='register'){
   if(secret.length<12||secret===password)return error('Dùng mật khẩu riêng, ít nhất 12 ký tự.')
-  const created=await auth.auth.signUp({email,password:secret})
+  const created=await auth.auth.signUp({email,password:secret,options:{emailRedirectTo:'https://ql-ksnk-ngoai-khoa-pied.vercel.app/connect/index.html'}})
   if(created.error)return error('Không thể đăng ký. Kiểm tra cấu hình email hoặc liên kết tài khoản đã có.')
-  return Response.json({registered:true})
+  return Response.json({registered:true,confirmed:!!created.data.session})
  }
  const {data}=await auth.auth.signInWithPassword({email,password:secret})
  if(!data.session||!data.user?.email_confirmed_at)return error('Email chưa xác minh hoặc mật khẩu Supabase không đúng.')

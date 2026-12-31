@@ -17,7 +17,7 @@ async function cpuPOST(req:Request){
  const {username:raw,password,unit}=await req.json();
  const username=String(raw||'').trim().toLowerCase();
  const denied=()=>NextResponse.json({error:'Kiểm tra đơn vị, tên và mã đăng nhập.'},{status:401});
- const email=process.env.KSNK_AUTH_LINKS==='enabled'&&!!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY&&username.length<=254&&/^[^@\s]+@[^@\s]+$/.test(username)
+ const email=process.env.KSNK_AUTH_LINKS==='enabled'&&username.length<=254&&/^[^@\s]+@[^@\s]+$/.test(username)
  if(unit!=='general'||!email&&!/^[a-z0-9._-]{3,50}$/.test(username)||typeof password!=='string'||Buffer.byteLength(password)>72)return denied();
  step='config';
  const client=db(),minute=Math.floor(Date.now()/60000);
@@ -27,7 +27,7 @@ async function cpuPOST(req:Request){
  if(limit.data>10)return NextResponse.json({error:'Vui lòng thử lại sau một phút.'},{status:429});
  step='account';
  if(email){
-  const auth=createClient(effectiveSupabaseUrl(),process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,{auth:{persistSession:false,autoRefreshToken:false}})
+  const auth=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?createClient(effectiveSupabaseUrl(),process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,{auth:{persistSession:false,autoRefreshToken:false}}):db()
   const {data}=await auth.auth.signInWithPassword({email:username,password})
   if(!data.session||!data.user?.email_confirmed_at)return denied()
   const link=await client.from('nk_identity').select('person').eq('uid',data.user.id).maybeSingle()

@@ -11,7 +11,7 @@ async function verify() {
  } catch { log('configuration','INVALID_URL_OR_KEY'); return; }
  if (!client) { log('configuration','NO_SERVER_KEY'); return; }
  log('target',DEFAULT_SUPABASE_PROJECT_REF);
- const tests = Object.entries({...loginTables,...workTables});
+ const tests = Object.entries({...loginTables,...workTables,nk_identity:"uid,person",nk_signal:"person,kind"});
  await Promise.all(tests.map(async ([name, fields]) => log(name,await checkTable(client,name,fields))));
  // Gọi một lần với khóa riêng không thuộc tài khoản nào. Bộ đếm tự hết hạn sau 2 phút.
  const r = await client.rpc('cx_attempt',{k:'probe/'+randomUUID()}).abortSignal(AbortSignal.timeout(8000));
