@@ -7,6 +7,7 @@ export default function AccountLink(){
  return <details open={!!note||undefined} className="scope-board" style={{padding:16,marginBottom:14,background:"white",borderRadius:12,color:"#183859"}}><summary style={{cursor:"pointer",fontWeight:700}}>Liên kết email để nhận thông báo trực tiếp</summary>
  <p>Giữ nguyên tài khoản nội bộ. Dùng email đã xác minh để đăng nhập qua Supabase và nhận tin trực tiếp. Sau khi hết phiên trực tiếp, đăng nhập lại bằng email.</p>
  <p>Khi nút đồng bộ hiện <strong>● Trực tuyến</strong>, bạn có thể nhận thông báo ngay trong phần mềm.</p>
+ <MailPreference/>
  <form style={{display:'flex',gap:10,flexWrap:'wrap',alignItems:'end'}} onSubmit={async e=>{
  e.preventDefault()
  const form=e.currentTarget,mode=((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement)?.value
@@ -26,4 +27,23 @@ export default function AccountLink(){
  <label style={{display:'grid',gap:5,flex:'1 1 180px'}}>Mật khẩu Supabase<input style={{width:'100%',padding:10,border:'1px solid #b8cada',borderRadius:8}} name="secret" type="password" autoComplete="new-password" placeholder="Mật khẩu Supabase"/></label>
  <button style={{borderRadius:8,padding:10,background:"#15559b",color:"white"}} disabled={busy} value="link">Liên kết</button><button style={{borderRadius:8,padding:10,background:"#15559b",color:"white"}} disabled={busy} value="register">Đăng ký và gửi xác nhận</button><button style={{borderRadius:8,padding:10,background:"#15559b",color:"white"}} disabled={busy} value="unlink">Hủy liên kết</button>
  </form><small>Khi đăng ký, đặt mật khẩu Supabase riêng từ 12 ký tự. Không nhập mật khẩu hộp thư.</small><p role="status">{note}</p></details>
+}
+
+function MailPreference(){
+ const [prefs,setPrefs]=useState<{ready:boolean;linked:boolean;enabled:boolean}|null>(null)
+ const [busy,setBusy]=useState(false),[message,setMessage]=useState('')
+ async function update(enabled?:boolean){
+  setBusy(true)
+  try{
+   const r=await fetch('/api/live/mail',enabled===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled})})
+   const data=await r.json()
+   if(!r.ok)throw Error(data.error||'Không tải được tùy chọn email.')
+   setPrefs(data);setMessage('')
+  }catch(e){setMessage(e instanceof Error?e.message:'Kiểm tra kết nối mạng.')}finally{setBusy(false)}
+ }
+ useEffect(()=>{void update()},[])
+ return <section style={{background:'#eef6ff',padding:12,borderRadius:8,marginBottom:14}}>
+ <label style={{display:'flex',gap:8,alignItems:'center'}}><input type="checkbox" style={{width:18,height:18}} checked={!!prefs?.enabled} disabled={busy||!prefs?.linked||(!prefs.ready&&!prefs.enabled)} onChange={e=>void update(e.target.checked)}/>Nhận email khi được giao việc hoặc nhận nhắc việc mới</label>
+ <small role="status">{message||(prefs?(!prefs.ready?'Đang chờ quản trị viên cấu hình dịch vụ gửi thư.':!prefs.linked?'Liên kết email đã xác minh trước khi bật.':prefs.enabled?'Đã bật. Thư chỉ chứa thông báo và đường dẫn đăng nhập.':'Đã tắt gửi thư. Thông báo trong phần mềm vẫn hoạt động.'):'Đang kiểm tra…')}</small>
+ </section>
 }

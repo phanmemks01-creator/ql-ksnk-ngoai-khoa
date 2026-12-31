@@ -31,8 +31,10 @@ export async function POST(req:Request){
  const account=await server.from('cx_people').select('credential').eq('id',a.id).eq('version',a.version).eq('active',true).single()
  if(typeof password!=='string'||Buffer.byteLength(password)>72||!account.data||!await compare(password,account.data.credential))return error('Kiểm tra mật khẩu hiện tại.')
  if(mode==='unlink'){
+  const old=await server.from('nk_identity').select('uid').eq('person',a.id).maybeSingle()
   const r=await server.from('nk_identity').delete().eq('person',a.id)
   if(r.error)return error('Không thể hủy liên kết.')
+  if(old.data?.uid)await server.auth.admin.updateUserById(old.data.uid,{app_metadata:{nk115_work_mail:null}}).catch(()=>{})
   ;(await cookies()).delete('nk_live')
   return Response.json({ok:true})
  }

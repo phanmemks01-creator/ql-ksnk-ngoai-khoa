@@ -1,3 +1,4 @@
+import {notifyNewWork} from '../../../lib/work-mail'
 import {measured} from '../../../lib/cpu-budget'
 import {effectiveTaskCompleted} from '../../../lib/task-evaluation';
 import {managedDepartments,managesDepartment} from '../../../lib/feature-permissions';
@@ -246,7 +247,7 @@ async function dispatch(req:Request){
  if(kind!=='chat'&&(await featureScope(a,kind==='task'?'tasks':'reminders','create'))==='team'){must(managedDepartments(a).length&&selected.every(p=>managesDepartment(a,p.department)),'Chỉ được giao việc cho nhân viên trong bộ phận phụ trách.',403);}
  const u=[...new Set([a.unit,...selected.map(x=>x.unit)])],label=kind==='chat'&&p.length===1?'Trao đổi riêng':str(b.title,180);
  must(label);const d=b.due||null;must(!d||/^\d{4}-\d{2}-\d{2}$/.test(d));
- const id=await rpc('cx_create',{t:b.id,k:kind,label,who:a.id,p,o,u,d,details:str(b.note||'',6000),pk:kind==='chat'&&p.length===1?[a.id,p[0]].sort().join(':'):null,attachments:await attachments()});return {id};
+ const id=await rpc('cx_create',{t:b.id,k:kind,label,who:a.id,p,o,u,d,details:str(b.note||'',6000),pk:kind==='chat'&&p.length===1?[a.id,p[0]].sort().join(':'):null,attachments:await attachments()});if(kind!=='chat')notifyNewWork(String(id));return {id};
  }
  must(uuid(b.id));const t=checked(await client.from('cx_threads').select('*').eq('id',b.id).maybeSingle()) as Thread;
  const access=t&&await rpc('nk_check_work',{who:a.id,work_id:t.id});

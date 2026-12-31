@@ -1,3 +1,4 @@
+import {notifyNewWork} from '../../../lib/work-mail'
 import {nextWindow} from '../../../lib/briefing-window'
 import {resolved} from '../../../lib/operations'
 import {createHash} from 'node:crypto'
@@ -1180,6 +1181,7 @@ async function saveModule(req:Request){const user=await actor();if(!user)return 
  const created=await db().rpc('nk_create_work_with_checklist',{p_sheet:sheet,p_fields:data,p_actor:user.id,p_items:draft.map((x:any)=>({id:x.id,group_name:x.group_name.trim(),label:x.label.trim(),done:x.done}))});
  if(created.error)throw created.error;
  if(!created.data?.row_no||!created.data?.thread_id)throw Error('Không xác nhận được tác vụ đã lưu.');
+ notifyNewWork(created.data.thread_id);
  return NextResponse.json({ok:true,row_no:created.data.row_no,threadId:created.data.thread_id,id:text(data.ID||data['MÃ NHẮC VIỆC']),person:moduleName==='reminders'?data['NGƯỜI LIÊN QUAN']:undefined,assigner:chosen});
  }const rowNo=await saveRow(sheet,Number(body.row_no)||undefined,data);return NextResponse.json({ok:true,row_no:rowNo,id:text(data['Mã phiếu']||data['Mã KH']||data['Mã VP']||data['Mã TT']||data['MÃ NHẮC VIỆC']||data.ID||'')});
  }catch(error){console.error('[modules:post]',error);return NextResponse.json({ok:false,error:error instanceof Error?error.message:'Không lưu được dữ liệu'},{status:503});}}
