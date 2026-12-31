@@ -6,7 +6,7 @@ export default function AccountLink(){
  useEffect(()=>{const msg=sessionStorage.getItem('nk-link-status');if(msg){set(msg);sessionStorage.removeItem('nk-link-status')}},[])
  return <details open={!!note||undefined} className="scope-board" style={{padding:16,marginBottom:14,background:"white",borderRadius:12,color:"#183859"}}><summary style={{cursor:"pointer",fontWeight:700}}>Liên kết email để nhận thông báo trực tiếp</summary>
  <p>Giữ nguyên tài khoản nội bộ. Dùng email đã xác minh để đăng nhập qua Supabase và nhận tin trực tiếp. Sau khi hết phiên trực tiếp, đăng nhập lại bằng email.</p>
- {!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY&&<p role="status">Thông báo đang cập nhật theo chu kỳ. Kết nối trực tiếp đang chờ cấu hình Realtime.</p>}
+ <p>Khi nút đồng bộ hiện <strong>● Trực tuyến</strong>, bạn có thể nhận thông báo ngay trong phần mềm.</p>
  <form style={{display:'flex',gap:10,flexWrap:'wrap',alignItems:'end'}} onSubmit={async e=>{
  e.preventDefault()
  const form=e.currentTarget,mode=((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement)?.value

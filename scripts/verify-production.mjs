@@ -14,6 +14,17 @@ async function verify() {
  const tests = Object.entries({...loginTables,...workTables,nk_identity:"uid,person",nk_signal:"person,kind"});
  await Promise.all(tests.map(async ([name, fields]) => log(name,await checkTable(client,name,fields))));
  // Gọi một lần với khóa riêng không thuộc tài khoản nào. Bộ đếm tự hết hạn sau 2 phút.
+ if(process.env.KSNK_AUTH_LINKS==='enabled'){
+  try{
+   const test=client.channel('check-'+randomUUID()).on('postgres_changes',{event:'*',schema:'public',table:'nk_signal',filter:'person=eq.'+randomUUID()},()=>{})
+   const state=await new Promise(resolve=>{
+    const timeout=setTimeout(()=>resolve('TIMEOUT'),9000)
+    test.subscribe(status=>{clearTimeout(timeout);resolve(status)})
+   })
+   log('realtime',state)
+  }catch{log('realtime','UNAVAILABLE')}
+  finally{await client.removeAllChannels().catch(()=>{});client.realtime.disconnect()}
+ }
  const r = await client.rpc('cx_attempt',{k:'probe/'+randomUUID()}).abortSignal(AbortSignal.timeout(8000));
  log('cx_attempt',!r.error && r.data===1 ? 'OK' : failureCode(r.error,r.status));
  const admin = await client.from('cx_people').select('admin').eq('unit','general')

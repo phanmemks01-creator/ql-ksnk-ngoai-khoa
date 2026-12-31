@@ -7,12 +7,40 @@ function notify(work=true){
  window.dispatchEvent(new Event(work?'ksnk-live':'ksnk-chat'))
  document.querySelectorAll<HTMLIFrameElement>('iframe[src^="/connect/"]').forEach(frame=>frame.contentWindow?.postMessage({type:'ksnk-live'},location.origin))
 }
-export default function Live({who}:{who:string}){
+export default function Live({who,linked=false}:{who:string;linked?:boolean}){
  const [live,setLive]=useState(false)
  useEffect(()=>{
   const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if(!who)return
-  if(!key)return
+  if(!key){
+   if(!linked||!('EventSource' in window))return
+   let stream:EventSource|null=null,flush=0
+   const kinds=new Set<string>()
+   const connect=()=>{
+    stream?.close();stream=null;setLive(false)
+    if(document.hidden)return
+    const source=new EventSource('/api/live/stream')
+    stream=source
+    source.onerror=()=>{if(source===stream)setLive(false)}
+    source.onmessage=({data})=>{
+     if(source!==stream)return
+     if(data==='online'){setLive(true);return}
+     if(data==='offline'){setLive(false);source.close();return}
+     kinds.add(data)
+     if(!flush)flush=window.setTimeout(()=>{
+      flush=0
+      if(!document.hidden){
+       if(kinds.has('resource'))window.dispatchEvent(new Event('nk-resources'))
+       if(kinds.has('work')||kinds.has('chat'))notify(kinds.has('work'))
+      }
+      kinds.clear()
+     },600)
+    }
+   }
+   connect()
+   document.addEventListener('visibilitychange',connect)
+   return ()=>{document.removeEventListener('visibilitychange',connect);stream?.close();stream=null;clearTimeout(flush)}
+  }
   let stopped=false,timer=0,expires=0
   const client=createClient(DEFAULT_SUPABASE_URL,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
   let work=false,resource=false,chat=false
@@ -41,6 +69,6 @@ export default function Live({who}:{who:string}){
   }
   void start().catch(()=>{})
   return ()=>{stopped=true;clearTimeout(timer);clearTimeout(expires);void client.removeAllChannels()}
- },[who])
+ },[who,linked])
  return <><CpuNotice online={live}/><button className="nk-sync" onClick={()=>notify()} title="Làm mới thông báo và công việc">{live?'● Trực tuyến':'↻ Cập nhật'}</button></>
 }
