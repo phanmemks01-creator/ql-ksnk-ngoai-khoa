@@ -4,6 +4,7 @@ import { supabaseAdmin, DEFAULT_SUPABASE_PROJECT_REF, effectiveSupabaseUrl } fro
 import { checkTable, failureCode, loginTables, workTables } from '../lib/readiness.ts';
 const log = (name, result) => console.log('[KSNK-DB]',name,result);
 async function verify() {
+ log('work_mail',process.env.RESEND_API_KEY?.trim()&&process.env.KSNK_MAIL_FROM?.trim()?'CONFIGURED':'NOT_CONFIGURED')
  let client;
  try {
   effectiveSupabaseUrl();

@@ -29,14 +29,24 @@ async function deliver(id:string){
   try{
    const {data:{user}}=await client.auth.admin.getUserById(link.uid)
    if(!user?.email_confirmed_at||!user.email||user.app_metadata?.nk115_work_mail!==link.person)continue
-   const res=await fetch('https://api.resend.com/emails',{
-    method:'POST',signal:AbortSignal.timeout(8000),
-    headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'nk115-'+id+'-'+link.uid},
-    body:JSON.stringify({from:process.env.KSNK_MAIL_FROM,to:[user.email],subject:'KSNK Ngoại khoa 115 | '+title,
-     text:title+'. Đăng nhập để xem chi tiết tại https://ql-ksnk-ngoai-khoa-pied.vercel.app/ngoai-khoa?work='+t.kind+'\n\nBạn có thể tắt thư này trong Tài khoản → Liên kết email.'})
-   })
-   if(!res.ok)console.warn('[work-mail] provider',res.status)
+   await sendMail(user.email,title,title+'. Đăng nhập để xem chi tiết tại https://ql-ksnk-ngoai-khoa-pied.vercel.app/ngoai-khoa?work='+t.kind+'\n\nBạn có thể tắt thư này trong Tài khoản → Liên kết email.','nk115-'+id+'-'+link.uid)
    await new Promise(resolve=>setTimeout(resolve,550))
   }catch{console.warn('[work-mail] recipient unavailable')}
  }
+}
+
+async function sendMail(email:string,title:string,text:string,key:string){
+   if(!mailReady())return false
+   const res=await fetch('https://api.resend.com/emails',{
+    method:'POST',signal:AbortSignal.timeout(8000),
+    headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':key},
+    body:JSON.stringify({from:process.env.KSNK_MAIL_FROM,to:[email],subject:'KSNK Ngoại khoa 115 | '+title,
+     text})
+   })
+   if(!res.ok)console.warn('[work-mail] provider',res.status)
+   return res.ok
+}
+
+export function testMail(email:string,uid:string,minute:number){
+ return sendMail(email,'Kiểm tra nhận thông báo','Đây là thư thử do bạn yêu cầu từ phần mềm KSNK Ngoại khoa 115. Thao tác này không thay đổi tùy chọn nhận thông báo.','nk115-test-'+uid+'-'+minute)
 }

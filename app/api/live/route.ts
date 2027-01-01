@@ -18,10 +18,11 @@ import {createClient} from '@supabase/supabase-js'
 import {sessionCookie} from '../../../lib/auth'
 import {effectiveSupabaseUrl} from '../../../lib/supabase'
 export async function POST(req:Request){
+ if(req.headers.get('origin')!==new URL(req.url).origin||req.headers.get('content-type')!=='application/json')return new Response(null,{status:403})
  const a=await actor(),key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
  const error=(msg:string)=>Response.json({error:msg},{status:400})
  if(!a||a.pending_login||process.env.KSNK_AUTH_LINKS!=='enabled')return error('Chưa hỗ trợ tài khoản này.')
- const {password,email,secret,mode}=await req.json()
+ const {password,email,secret,mode}=await req.json().catch(()=>null)??{}
  if(!['register','link','unlink'].includes(mode))return error('Thao tác không hợp lệ.')
  const server=db()
  const ready=await server.from('nk_identity').select('uid,person').limit(0)
@@ -43,6 +44,7 @@ export async function POST(req:Request){
  if(mode==='register'){
   if(secret.length<12||secret===password)return error('Dùng mật khẩu riêng, ít nhất 12 ký tự.')
   const created=await auth.auth.signUp({email,password:secret,options:{emailRedirectTo:'https://ql-ksnk-ngoai-khoa-pied.vercel.app/connect/index.html'}})
+  if(created.error?.status===429)return error('Supabase đang giới hạn đăng ký. Vui lòng chờ trước khi thử lại.')
   if(created.error)return error('Không thể đăng ký. Kiểm tra cấu hình email hoặc liên kết tài khoản đã có.')
   return Response.json({registered:true,confirmed:!!created.data.session})
  }
