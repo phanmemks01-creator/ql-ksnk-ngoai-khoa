@@ -259,7 +259,11 @@ function plan(row:LegacyRow,type:string){const d=row.data;const saved=pick(d,['T
 function issue(row:LegacyRow,map?:Map<string,string>){const d=row.data;const owner=pick(d,['Người phụ trách']);return {row_no:row.row_no,legacy_id:row.legacy_id||'',id:pick(d,['Mã TT','ID']),date:ymd(d['Ngày ghi nhận']??d['Ngày']),department:pick(d,['Bộ phận'])||map?.get(norm(owner))||'',issue:pick(d,['Tồn tại / Sự cố / Kiến nghị','Nội dung']),cause:pick(d,['Nguyên nhân']),action:pick(d,['Phương án khắc phục']),owner,deadline:ymd(d['Hạn xử lý']??d['Hạn']),status:pick(d,['Trạng thái'])||'CHƯA KHẮC PHỤC',recommendation:pick(d,['Kiến nghị']),note:pick(d,['Ghi chú']),kind:pick(d,['Loại nội dung','Loại']),imageName:pick(d,['Ảnh minh chứng','Hình ảnh']),documentName:pick(d,['Tài liệu minh chứng','Tài liệu đính kèm']),data:d};}
 function opinion(row:LegacyRow){const d=row.data;return {row_no:row.row_no,legacy_id:row.legacy_id||'',opinionId:pick(d,['Mã ý kiến','Mã ý kiến báo cáo','ID']),fromDate:ymd(d['Từ ngày']),toDate:ymd(d['Đến ngày']),department:pick(d,['Bộ phận']),person:pick(d,['Nhân viên']),reportId:pick(d,['Mã phiếu','Mã báo cáo']),formCode:pick(d,['Mã phiếu']),formName:pick(d,['Tên phiếu']),opinion:pick(d,['Ý kiến khắc phục của tổ trưởng','Ý kiến','Nội dung góp ý','Ghi chú']),enteredBy:pick(d,['Người nhập','Người thực hiện']),status:pick(d,['Trạng thái'])||'Đã lưu',data:d};}
 function checklist(row:LegacyRow){const d=row.data;return {row_no:row.row_no,legacy_id:row.legacy_id||'',id:pick(d,['Mã phiếu','ID']),date:ymd(d['Ngày giám sát']??d['Ngày']),staffId:pick(d,['Mã NV']),person:pick(d,['Họ tên','Họ và tên']),name:pick(d,['Họ tên','Họ và tên']),department:pick(d,['Bộ phận']),supervisor:pick(d,['Người giám sát']),area:pick(d,['Khu vực']),shift:pick(d,['Ca']),formCode:pick(d,['Mã mẫu phiếu','Mã phiếu']),formName:pick(d,['Tên phiếu']),applied:num(d['Tổng áp dụng']),pass:num(d['Đạt']),fail:num(d['Không đạt']),rate:num(d['Tỷ lệ %']),kpi:num(d['Điểm KPI']??d['KPI bảng kiểm áp dụng']),note:pick(d,['Ghi chú']),imageName:pick(d,['Ảnh minh chứng','Hình ảnh']),documentName:pick(d,['Tài liệu minh chứng','Tài liệu đính kèm']),na:num(d['Không áp dụng']),data:d};}
-function formMaster(row:LegacyRow){const d=row.data;return {until:d['Áp dụng đến']||'',quotaOwner:d['Người thực hiện chỉ tiêu']||'',quotaOwnerId:d['Mã NV chỉ tiêu']||'',deptCode:d['Mã bộ phận chỉ tiêu']||'',quota:d['Chỉ tiêu phiếu']||'',cycle:d['Chu kỳ phiếu']||'Tháng',since:d['Áp dụng từ']||'',row_no:row.row_no,legacy_id:row.legacy_id||'',code:pick(d,['Mã phiếu','Mã mẫu phiếu']),name:pick(d,['Tên phiếu','Tên mẫu phiếu']),department:pick(d,['Bộ phận']),description:pick(d,['Mô tả','Nội dung']),criteriaCount:pick(d,['Số tiêu chí']),status:pick(d,['Trạng thái'])||'Hoạt động',data:d};}
+function templateDepartment(data:AnyRecord){
+ return pick(data,['Bộ phận'])||pick(data,['Thuộc bộ phận','department'])
+}
+function templateCode(data:AnyRecord){return pick(data,['Mã phiếu','Mã mẫu phiếu'])}
+function formMaster(row:LegacyRow){const d=row.data;return {until:d['Áp dụng đến']||'',quotaOwner:d['Người thực hiện chỉ tiêu']||'',quotaOwnerId:d['Mã NV chỉ tiêu']||'',deptCode:d['Mã bộ phận chỉ tiêu']||'',quota:d['Chỉ tiêu phiếu']||'',cycle:d['Chu kỳ phiếu']||'Tháng',since:d['Áp dụng từ']||'',row_no:row.row_no,legacy_id:row.legacy_id||'',code:pick(d,['Mã phiếu','Mã mẫu phiếu']),name:pick(d,['Tên phiếu','Tên mẫu phiếu']),department:templateDepartment(d),description:pick(d,['Mô tả','Nội dung']),criteriaCount:pick(d,['Số tiêu chí']),status:pick(d,['Trạng thái'])||'Hoạt động',data:d};}
 function criterion(row:LegacyRow){const d=row.data;return {row_no:row.row_no,legacy_id:row.legacy_id||'',id:pick(d,['Mã tiêu chí','ID']),formCode:pick(d,['Mã phiếu','Mã mẫu phiếu']),department:pick(d,['Bộ phận']),group:pick(d,['Nhóm tiêu chí','Nhóm']),content:pick(d,['Nội dung tiêu chí','Nội dung']),detail:pick(d,['Nội dung chi tiết','Chi tiết']),order:pick(d,['STT','Thứ tự']),allowImage:pick(d,['Cho phép hình ảnh','Cho phép ảnh'])||'Có',status:pick(d,['Trạng thái'])||'Hoạt động',data:d};}
 
 function hasAssignee(list:unknown,name:unknown){return text(list).split(/[,;|]/).some(x=>same(x.trim(),name));}
@@ -867,11 +871,11 @@ async function saveModule(req:Request){const user=await actor();if(!user)return 
    body.since=body.since??original?.['Áp dụng từ']??''
    if(!['Ngày','Tuần','Tháng','Quý','Năm'].includes(body.cycle)||body.quota!==''&&(!/^[1-9]\d{0,5}$/.test(String(body.quota))||!text(input.department||original?.['Bộ phận']))||body.since&&(!/^\d{4}-\d{2}-\d{2}$/.test(body.since)||!Number.isFinite(Date.parse(body.since))||new Date(body.since).toISOString().slice(0,10)!==body.since))return NextResponse.json({ok:false,error:'Kiểm tra bộ phận, số phiếu, chu kỳ và ngày áp dụng.'},{status:400})
   }
-  const oldDept=original&&text(original['Bộ phận']||original['Thuộc bộ phận']||original.department);
+  const oldDept=original&&(editFeature==='checklistTemplates'?templateDepartment(original):text(original['Bộ phận']||original['Thuộc bộ phận']||original.department));
   const requestedDept=text(input.department||input['Bộ phận']||input['Thuộc bộ phận']);
   let dept=oldDept||requestedDept;
   if(['checklistCriterion','checklistConfig'].includes(moduleName)){
-   const formCode=text(input.formCode||input['Mã phiếu']||original?.['Mã phiếu']);
+   const formCode=text(input.formCode||input['Mã phiếu']||(original?templateCode(original):''));
    const master=(await readSheet(S.checklistForms,true)).map(formMaster).find(x=>same(x.code,formCode));
    if(!master)return NextResponse.json({ok:false,error:'Không tìm thấy mẫu phiếu cần cấu hình.'},{status:404});
    dept=text(master.department);
@@ -879,12 +883,19 @@ async function saveModule(req:Request){const user=await actor();if(!user)return 
    if(original&&oldDept&&!same(oldDept,dept))return NextResponse.json({ok:false,error:'Không được chuyển tiêu chí/KPI sang mẫu phiếu thuộc bộ phận khác.'},{status:403});
   }
   if(['checklistConfig','checklistCriterion'].includes(moduleName)){
-   if(original&&!same(original['Mã phiếu'],input.formCode||input['Mã phiếu']||original['Mã phiếu']))
+   if(original&&!same(templateCode(original),input.formCode||input['Mã phiếu']||templateCode(original)))
     return NextResponse.json({ok:false,error:'Không được chuyển tiêu chí hoặc cấu hình sang mẫu phiếu khác.'},{status:403});
    body.department=dept;
   }
-  if(moduleName==='checklistForm'&&original&&requestedDept&&!same(oldDept,requestedDept))
-   return NextResponse.json({ok:false,error:'Không được chuyển mẫu phiếu sang bộ phận khác.'},{status:403});
+  if(moduleName==='checklistForm'&&original&&op==='save'){
+   const storedCode=templateCode(original)
+   if(!storedCode||text(body.code)!==storedCode)
+    return NextResponse.json({ok:false,error:'Mã mẫu không khớp. Hãy tải lại danh mục và chọn lại mẫu cần sửa.'},{status:409})
+   if(requestedDept&&!same(oldDept,requestedDept))
+    return NextResponse.json({ok:false,error:'Không được chuyển mẫu phiếu sang bộ phận khác. Hãy mở lại mẫu để tải bộ phận gốc.'},{status:403})
+   body.department=oldDept||''
+   body.code=storedCode
+  }
   const staffId=original?text(original['Mã NV']):text(input.staffId||input['Mã NV']);
   const person=original?text(original['Họ tên']||original['Họ và tên']||original['Người phụ trách']||original['Người thực hiện']):text(input.person||input.staffName||input.owner||input['Người phụ trách']||input['Họ tên']);
   if(!inFeatureScope(user,granted,dept,staffId,person))
@@ -892,7 +903,7 @@ async function saveModule(req:Request){const user=await actor();if(!user)return 
   if(original&&requestedDept&&oldDept&&!same(requestedDept,oldDept))
    return NextResponse.json({ok:false,error:'Không được chuyển hồ sơ sang bộ phận khác.'},{status:403});
   if(moduleName==='checklistForm'&&op==='save'&&body.quotaOnly===true){
-   if(!original||!existing||!same(original['Mã phiếu']||original['Mã mẫu phiếu'],body.code)||!oldDept)return NextResponse.json({ok:false,error:'Tải lại danh mục và chọn mẫu đã gắn tổ.'},{status:409})
+   if(!original||!existing||!same(templateCode(original),body.code)||!oldDept)return NextResponse.json({ok:false,error:'Tải lại danh mục và chọn mẫu đã gắn tổ.'},{status:409})
    const until=text(body.until)
    if(until&&(!/^\d{4}-\d{2}-\d{2}$/.test(until)||!Number.isFinite(Date.parse(until))||new Date(until).toISOString().slice(0,10)!==until||until<body.since))return NextResponse.json({ok:false,error:'Ngày kết thúc không hợp lệ.'},{status:400})
    const departmentRow=(await readSheet(S.departments,true)).find(x=>same(pick(x.data,['Tên bộ phận','Tên','Bộ phận']),oldDept))
